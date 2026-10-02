@@ -1,0 +1,13 @@
+.DS_Store
+/core/target/
+/app/.build/
+/app/.swiftpm/
+/app/Resources/AppIcon.icns
+/dist/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite*

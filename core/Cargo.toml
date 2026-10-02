@@ -1,0 +1,32 @@
+[package]
+name = "ytmd_core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Native engine for the ytmd macOS app: caption parsing, the local library, and lexical evidence retrieval."
+license = "MIT"
+publish = false
+
+[lib]
+name = "ytmd_core"
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "ytmd-core"
+path = "src/bin/ytmd_core.rs"
+
+[dependencies]
+# System SQLite on macOS ships with FTS5, so the app does not bundle a second copy.
+rusqlite = { version = "0.32", default-features = false }
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip is required for parity: cue timings must parse to the same
+# double as Python's json module, or search windows can drift by one ULP.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+regex = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = true
