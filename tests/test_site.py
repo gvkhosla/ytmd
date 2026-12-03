@@ -84,6 +84,11 @@ class LandingPage(unittest.TestCase):
         self.assertTrue(any(a.get('href') == './blog/michael-dell-ai-native-company/' for _, a in self.doc.elements))
         self.assertIn(url, (SITE / 'sitemap.xml').read_text())
         self.assertEqual(sum(tag == 'h1' for tag, _ in article.elements), 1)
+        videos = [a for tag, a in article.elements if tag == 'iframe']
+        self.assertEqual(len(videos), 1)
+        self.assertEqual(videos[0]['src'], 'https://www.youtube-nocookie.com/embed/eRiXHKfFoM8?start=707')
+        self.assertTrue(videos[0]['title'])
+        self.assertIn('allowfullscreen', videos[0])
         citations = [a['href'] for tag, a in article.elements if a.get('class') == 'citation']
         self.assertEqual(citations, [f'https://www.youtube.com/watch?v=eRiXHKfFoM8&t={t}s' for t in (597, 772, 829, 972, 1058)])
         for tag, attrs in article.elements:
