@@ -72,6 +72,35 @@ class LandingPage(unittest.TestCase):
         for path in re.findall(r"url\(['\"]?([^)'\"]+)", (SITE / "style.css").read_text()):
             self.assertTrue((SITE / path).exists(), path)
 
+    def test_michael_dell_article_is_discoverable_and_shareable(self):
+        article_path = SITE / 'blog/michael-dell-ai-native-company/index.html'
+        article = Document()
+        article.feed(article_path.read_text())
+        url = 'https://gvkhosla.github.io/ytmd/blog/michael-dell-ai-native-company/'
+        meta = {a.get('property', a.get('name')): a.get('content') for tag, a in article.elements if tag == 'meta'}
+        self.assertEqual(meta['og:url'], url)
+        self.assertEqual(meta['og:type'], 'article')
+        self.assertIn('twitter:card', meta)
+        self.assertTrue(any(a.get('href') == './blog/michael-dell-ai-native-company/' for _, a in self.doc.elements))
+        self.assertIn(url, (SITE / 'sitemap.xml').read_text())
+        self.assertEqual(sum(tag == 'h1' for tag, _ in article.elements), 1)
+        citations = [a['href'] for tag, a in article.elements if a.get('class') == 'citation']
+        self.assertEqual(citations, [f'https://www.youtube.com/watch?v=eRiXHKfFoM8&t={t}s' for t in (597, 772, 829, 972, 1058)])
+        for tag, attrs in article.elements:
+            for field in ('href', 'src'):
+                value = attrs.get(field, '')
+                if not value:
+                    continue
+                parsed = urlparse(value)
+                if parsed.scheme or parsed.netloc:
+                    continue
+                target = article_path.parent / unquote(parsed.path) if parsed.path else article_path
+                self.assertTrue(target.exists(), value)
+                if parsed.fragment:
+                    target_doc = Document()
+                    target_doc.feed((target / 'index.html' if target.is_dir() else target).read_text())
+                    self.assertIn(parsed.fragment, target_doc.ids)
+
     def test_copy_targets_and_accessible_controls(self):
         copies = []
         for tag, attrs in self.doc.elements:

@@ -1,0 +1,20 @@
+.reading-page { max-width: 760px; }
+.article-body { padding-block: 32px 48px; font-size: 1rem; line-height: 1.75; overflow-wrap: break-word; }
+.article-body > header { padding-bottom: 32px; margin-bottom: 32px; border-bottom: 1px solid var(--line); }
+.article-deck { margin-top: 20px; font-size: 1.25rem; line-height: 1.55; color: var(--muted); }
+.article-meta { margin-top: 18px; font-size: .875rem; color: var(--muted); }
+.article-body h2 { margin-top: 40px; line-height: 1.3; }
+.article-body > p + p, .article-body h2 + p, .article-body li + li, .article-body li + p, .article-body section > p { margin-top: 14px; }
+.article-body ol, .article-body ul { margin-block: 16px; padding-left: 26px; }
+.article-body li::marker { color: var(--green); }
+.article-conclusion { font-size: 1.25rem; font-weight: 600; line-height: 1.5; }
+.article-source { margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--line); }
+.article-source h2 { margin-top: 0; }
+.article-prompt { padding: 20px; border-radius: 4px; background: var(--selected); color: var(--ink); overflow-wrap: anywhere; }
+.article-cta { margin-top: 24px; text-decoration: none; }
+.article-cta:hover { color: var(--on-green); }
+@media (max-width: 600px) {
+  .article-body { padding-block: 20px 32px; }
+  .article-body h2 { margin-top: 32px; }
+  .article-source h2 { margin-top: 0; }
+}
