@@ -23,6 +23,7 @@ struct WindowConfigurator: NSViewRepresentable {
 
 struct ContentView: View {
     @Environment(AppState.self) private var state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var state = state
@@ -35,7 +36,9 @@ struct ContentView: View {
             // size, which pushes both panes' headers out of the window.
             GeometryReader { proxy in
                 Group {
-                    if state.videos.isEmpty && state.searchText.isEmpty && state.doctor?.videos == 0 {
+                    if state.showingInbox {
+                        InboxView()
+                    } else if state.videos.isEmpty && state.searchText.isEmpty && state.doctor?.videos == 0 {
                         EmptyLibraryView()
                     } else if state.transcript == nil {
                         NoSelectionView()
@@ -64,9 +67,9 @@ struct ContentView: View {
                     .environment(state)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: state.banner)
-        .sheet(isPresented: $state.showAddSheet) {
-            AddVideoSheet()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: state.banner)
+        .sheet(isPresented: $state.showAddSheet, onDismiss: { state.addVideoURL = "" }) {
+            AddVideoSheet(prefill: state.addVideoURL)
                 .environment(state)
         }
     }
@@ -79,7 +82,7 @@ struct EmptyLibraryView: View {
     var body: some View {
         VStack(spacing: Theme.Metrics.group) {
             Image(systemName: "text.book.closed")
-                .font(.system(size: 40, weight: .light))
+                .font(.largeTitle.weight(.medium))
                 .foregroundStyle(Theme.muted)
             VStack(spacing: 6) {
                 Text("Nothing saved yet")
@@ -117,7 +120,7 @@ struct NoSelectionView: View {
     var body: some View {
         VStack(spacing: Theme.Metrics.compact) {
             Image(systemName: "text.alignleft")
-                .font(.system(size: 32, weight: .light))
+                .font(.largeTitle.weight(.medium))
                 .foregroundStyle(Theme.muted)
             Text("Choose a video")
                 .font(.title3.weight(.semibold))

@@ -39,7 +39,17 @@ struct LibrarySidebar: View {
 
     private var header: some View {
         @Bindable var state = state
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 10) {
+            Picker("View", selection: $state.showingInbox) {
+                Label("Inbox", systemImage: "tray").tag(true)
+                Label("Library", systemImage: "books.vertical").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel("Inbox or Library")
+
+            Divider()
+
             Picker("Search scope", selection: $state.searchScope) {
                 ForEach(SearchScope.allCases) { scope in
                     Text(scope.label).tag(scope)

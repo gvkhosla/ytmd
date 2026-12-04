@@ -1,8 +1,16 @@
 # ytmd for Mac
 
-A small native macOS app for [ytmd](https://github.com/gvkhosla/ytmd): SwiftUI interface, statically linked Rust engine, and system SQLite with FTS5. No Electron, WebView, server, model API, or account.
+Follow public YouTube channels in a native Mac inbox. Save the videos worth coming back to, then search what was actually said. SwiftUI, Rust, and SQLite with FTS5. No account or model API required.
 
-**Early development build, not a finished release.** The locally measured Apple Silicon release bundle is about **4.6 MB**, excluding the separately installed yt-dlp dependency. Other architectures and toolchains may produce different sizes. Import speed still depends on YouTube.
+**[Download the Mac preview](https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.1)** · macOS 14+ · Apple silicon · ad-hoc signed, not notarized. The source also builds on compatible Intel Macs. macOS may block the downloaded preview; build from source if you prefer not to open a non-notarized build.
+
+## First run
+
+1. In **Inbox**, follow a public channel by ID or paste its `https://www.youtube.com/channel/UC…` link. On YouTube, use **Share channel → Copy channel ID** if you only have an @handle. Follow up to 12 channels; public uploads from the last seven days appear together. No cookies or login are sent for feeds.
+2. Choose **Save captions…** on an upload or **Add a video…** to paste a link. Saving YouTube captions still needs yt-dlp and an available caption track; opening an upload on YouTube does not.
+3. Switch to **Library** to search and read saved captions offline. Unfollowing a channel leaves already saved captions alone.
+
+The preview keeps followed channel IDs in Mac settings. It doesn’t automatically save captions, read watch history, import your whole YouTube account, or generate AI briefs. The optional [Executor handoff](integrations/executor/README.md) imports a file of selected channel IDs, not account credentials.
 
 ## Features
 
@@ -44,7 +52,7 @@ make test
 make parity CLI=/path/to/ytmd
 ```
 
-The engine has 34 unit tests. The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
+The engine has 34 unit tests. `make test` also checks the Inbox’s ID parsing, JSON import, feed parsing, safe links, and seven-day window without using the network. The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 
 `tests/parity.py` requires the Python ytmd CLI and a saved library. It follows read cursors and exports comparison Markdown to a temporary directory; it does not intentionally change a schema-2 library. Older libraries may be migrated by the Python CLI.
 

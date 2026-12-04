@@ -6,11 +6,15 @@ struct AddVideoSheet: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
 
-    @State private var url = ""
+    @State private var url: String
     @State private var language = ""
     @State private var useCookies = false
     @State private var browser = "safari"
     @FocusState private var urlFocused: Bool
+
+    init(prefill: String = "") {
+        _url = State(initialValue: prefill)
+    }
 
     private let browsers = ["safari", "chrome", "edge", "firefox", "brave", "chromium", "opera", "vivaldi", "whale"]
 
@@ -84,25 +88,26 @@ struct AddVideoSheet: View {
     }
 
     private var cookiesDisclosure: some View {
-        DisclosureGroup(isExpanded: .constant(useCookies)) {
-            VStack(alignment: .leading, spacing: 8) {
-                Picker("Browser", selection: $browser) {
-                    ForEach(browsers, id: \.self) { name in
-                        Text(name.capitalized).tag(name)
-                    }
-                }
-                .frame(maxWidth: 240)
-                .accessibilityLabel("Browser to read cookies from")
-                Text("Only for videos YouTube will not serve captions for otherwise. Reading browser cookies is a privacy decision: cookies are not a guaranteed fix and are not a transcription fallback.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, 8)
-        } label: {
+        VStack(alignment: .leading, spacing: 8) {
             Toggle("Use browser cookies", isOn: $useCookies)
                 .toggleStyle(.checkbox)
                 .accessibilityHint("Reads cookies from a browser you choose")
+            if useCookies {
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker("Browser", selection: $browser) {
+                        ForEach(browsers, id: \.self) { name in
+                            Text(name.capitalized).tag(name)
+                        }
+                    }
+                    .frame(maxWidth: 240)
+                    .accessibilityLabel("Browser to read cookies from")
+                    Text("This reads session cookies from the browser you select. It may still fail if captions are unavailable.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.leading, Theme.Metrics.group)
+            }
         }
     }
 
@@ -153,10 +158,11 @@ struct AddVideoSheet: View {
             case .existing:
                 Image(systemName: "checkmark.circle").foregroundStyle(Theme.muted)
             case .failed:
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.ink)
             }
         }
         .font(.callout)
+        .accessibilityHidden(true)
     }
 
     private var footer: some View {

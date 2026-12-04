@@ -1,7 +1,7 @@
 # ytmd — a native macOS app for the ytmd library.
 #
 #   make            build the engine and the app bundle
-#   make test       Rust unit tests
+#   make test       Rust unit tests and offline Swift Inbox checks
 #   make parity     compare the Rust engine against the Python CLI on your library
 #   make run        launch the built app
 #   make clean
@@ -28,6 +28,8 @@ icon:
 
 test: core
 	cd core && cargo test --release
+	@dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
+	  swiftc -o "$$dir/inbox-checks" app/Sources/Ytmd/InboxFeed.swift tests/inbox.swift && "$$dir/inbox-checks"
 
 parity: core
 	python3 tests/parity.py --cli $(CLI)

@@ -139,6 +139,8 @@ final class AppState {
     var isImporting = false
     var importItems: [ImportItem] = []
     var showAddSheet = false
+    var addVideoURL = ""
+    var showingInbox = true
 
     private static let libraryKey = "libraryPath"
     private static let ytDlpKey = "ytDlpPath"
@@ -223,6 +225,7 @@ final class AppState {
             outline = nil
             return
         }
+        showingInbox = false
         guard selection != id else { return }
         selection = id
         highlightedPassage = nil
@@ -295,6 +298,7 @@ final class AppState {
 
     /// Open a search hit: load its video and highlight the passage.
     func open(hit: SearchHit) async {
+        showingInbox = false
         let target = hit.videoId
         if selection != target {
             selection = target
@@ -354,7 +358,7 @@ final class AppState {
                     title: saved > 0 ? "Saved \(saved) video\(saved == 1 ? "" : "s")" : "Already saved",
                     message: existing > 0 && saved == 0 ? "\(existing) video\(existing == 1 ? " was" : "s were") already in the library." : "Captions are stored locally and ready to read."
                 )
-                if let first = importItems.first(where: { $0.status == .saved })?.id {
+                if let first = importItems.first(where: { $0.status == .saved || $0.status == .existing })?.id {
                     await select(first)
                 }
                 showAddSheet = false
@@ -379,6 +383,16 @@ final class AppState {
         panel.canChooseDirectories = false
         panel.allowedContentTypes = []
         guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let confirmation = NSAlert()
+        confirmation.messageText = "Replace the saved captions?"
+        confirmation.informativeText = "This replaces the current captions and generated Markdown for this video."
+        let cancel = confirmation.addButton(withTitle: "Keep Current Captions")
+        cancel.keyEquivalent = "\r"
+        let replace = confirmation.addButton(withTitle: "Replace Captions")
+        replace.hasDestructiveAction = true
+        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
+
         isImporting = true
         defer { isImporting = false }
         do {
