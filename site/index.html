@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fafafa">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a">
   <meta name="color-scheme" content="light dark">
-  <script src="./theme.js?v=0.5.0-clarity1"></script>
+  <script src="./theme.js?v=0.7.0-mac-preview"></script>
   <title>ytmd — Put YouTube videos to work</title>
   <meta name="description" content="Give your agent a YouTube video and a task. Get practical next steps, with timestamps you can check. For Pi, Codex, and Claude Code.">
   <link rel="canonical" href="https://gvkhosla.github.io/ytmd/">
@@ -33,7 +34,7 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header page-width">
-    <a class="brand" href="./" aria-label="Homepage"><img class="brand-light" src="./assets/wordmark.svg" width="94" height="29" alt="ytmd"><img class="brand-dark" src="./assets/wordmark-dark.svg" width="94" height="29" alt=""></a>
+    <a class="brand" href="./" aria-label="ytmd home"><img class="brand-light" src="./assets/wordmark.svg" width="94" height="29" alt=""><img class="brand-dark" src="./assets/wordmark-dark.svg" width="94" height="29" alt=""></a>
     <nav class="header-actions" aria-label="Site">
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -41,6 +42,7 @@
           <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>
         </svg>
       </button>
+      <a href="./mac/">Mac app</a>
       <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
     </nav>
   </header>
@@ -50,7 +52,7 @@
       <div class="pitch">
         <p>Give your agent a video and a task. Get a plan with timestamps, not a summary.</p>
         <button class="button" type="button" data-copy="agent-prompt" hidden>Copy setup prompt</button>
-        <p class="compatibility">For Pi, Codex, and Claude Code.</p>
+        <p class="compatibility">For Pi, Codex, and Claude Code. Prefer a desktop app? <a href="./mac/">Try ytmd for Mac</a>.</p>
         <a href="#first-use">Already set up? Try your first video</a>
         <noscript><a href="#install">Set up ytmd</a></noscript>
       </div>

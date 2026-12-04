@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a">
+  <meta name="color-scheme" content="light dark">
+  <script src="../theme.js?v=0.7.0-mac-preview"></script>
+  <title>ytmd for Mac — A quieter way to keep up with YouTube</title>
+  <meta name="description" content="Follow your favorite YouTube channels in a native Mac inbox. Save timestamped captions, then search them offline. No sign-in required.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/mac/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ytmd for Mac — A quieter way to keep up with YouTube">
+  <meta property="og:description" content="New uploads from channels you follow, plus a searchable local caption library. No account required.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/mac/">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="stylesheet" href="../style.css?v=0.7.0-first-use1">
+  <link rel="stylesheet" href="./mac.css?v=1">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header page-width">
+    <a class="brand" href="../" aria-label="ytmd home"><img class="brand-light" src="../assets/wordmark.svg" width="94" height="29" alt=""><img class="brand-dark" src="../assets/wordmark-dark.svg" width="94" height="29" alt=""></a>
+    <nav class="header-actions" aria-label="Site">
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/>
+          <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>
+        </svg>
+      </button>
+      <a href="../">CLI &amp; skill</a>
+    </nav>
+  </header>
+
+  <main id="main" class="page-width">
+    <section class="mac-hero" aria-labelledby="mac-title">
+      <h1 id="mac-title">A quieter way to keep up with YouTube.</h1>
+      <p class="mac-lede">Follow the channels you care about in ytmd for Mac. Save the videos worth coming back to, then search what was actually said.</p>
+      <div class="mac-actions">
+        <a class="button" href="https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.1">Get the Mac preview</a>
+        <a class="mac-source" href="https://github.com/gvkhosla/ytmd-app">View source</a>
+      </div>
+      <p class="mac-requirements">macOS 14+ · Apple silicon download · Not notarized</p>
+    </section>
+
+    <section class="mac-workflow" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">From a new upload to a passage you can find again.</h2>
+      <ol class="mac-steps" role="list">
+        <li><h3>Follow</h3><p>Add a public channel by ID or paste a video link. Inbox shows public uploads from the last seven days, not recommendations.</p></li>
+        <li><h3>Save</h3><p>Choose which videos enter your library. Read captions by chapter and jump straight to any linked timestamp.</p></li>
+        <li><h3>Find</h3><p>Search saved captions across videos, even offline. SQLite and Markdown stay on your Mac.</p></li>
+      </ol>
+    </section>
+
+    <section class="mac-details" aria-labelledby="preview-title">
+      <h2 id="preview-title">What’s in the preview</h2>
+      <p>No Google sign-in or watch-history import. The app searches captions, not AI briefs. You can browse public feeds without extra software; saving YouTube captions needs yt-dlp and an available caption track.</p>
+      <p><a href="https://github.com/gvkhosla/ytmd-app#readme">Setup and build instructions</a></p>
+    </section>
+  </main>
+
+  <footer class="site-footer page-width">
+    <nav aria-label="More about ytmd">
+      <a href="../">ytmd home</a>
+      <a href="../llms.txt">Agent guide</a>
+    </nav>
+    <a href="https://github.com/gvkhosla/ytmd-app/blob/main/LICENSE">MIT licensed</a>
+  </footer>
+</body>
+</html>

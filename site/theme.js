@@ -11,7 +11,8 @@
 
   function apply(theme) {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0a0a0a' : '#fafafa';
+    const color = theme === 'dark' ? '#0a0a0a' : '#fafafa';
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = color;
     const button = document.getElementById('theme-toggle');
     if (button) {
       const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';

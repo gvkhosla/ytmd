@@ -74,7 +74,7 @@ async function checkContrast(page) {
       await page.locator('#theme-toggle').focus(); await page.keyboard.press('Enter');
       assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
       assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'),'Switch to light mode');
-      assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#0a0a0a');
+      assert.deepEqual(await page.locator('meta[name="theme-color"]').evaluateAll(tags=>tags.map(tag=>tag.content)),['#0a0a0a','#0a0a0a']);
       assert.equal(await page.evaluate(()=>localStorage.getItem('ytmd-theme')),'dark');
       assert.equal(await page.locator('.thumbnail img').first().evaluate(el=>getComputedStyle(el).filter),'none');
       await checkContrast(page);

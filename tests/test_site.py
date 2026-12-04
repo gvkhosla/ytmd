@@ -72,6 +72,31 @@ class LandingPage(unittest.TestCase):
         for path in re.findall(r"url\(['\"]?([^)'\"]+)", (SITE / "style.css").read_text()):
             self.assertTrue((SITE / path).exists(), path)
 
+    def test_mac_preview_is_discoverable_and_works_without_javascript(self):
+        path = SITE / "mac/index.html"
+        page = Document()
+        page.feed(path.read_text())
+        self.assertEqual(sum(tag == "h1" for tag, _ in page.elements), 1)
+        self.assertTrue(any(a.get("href") == "./mac/" for _, a in self.doc.elements))
+        self.assertIn("https://gvkhosla.github.io/ytmd/mac/", (SITE / "sitemap.xml").read_text())
+        hrefs = {a["href"] for tag, a in page.elements if tag == "a"}
+        self.assertIn("https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.1", hrefs)
+        self.assertIn("Not notarized", page.text["main"])
+        self.assertIn("No Google sign-in", page.text["main"])
+        for tag, attrs in page.elements:
+            for field in ("href", "src"):
+                value = attrs.get(field, "")
+                if not value:
+                    continue
+                parsed = urlparse(value)
+                if parsed.scheme or parsed.netloc:
+                    continue
+                if parsed.path:
+                    self.assertFalse(parsed.path.startswith("/"), value)
+                    self.assertTrue((path.parent / unquote(parsed.path)).exists(), value)
+                if parsed.fragment:
+                    self.assertIn(parsed.fragment, page.ids)
+
     def test_michael_dell_article_is_discoverable_and_shareable(self):
         article_path = SITE / 'blog/michael-dell-ai-native-company/index.html'
         article = Document()
