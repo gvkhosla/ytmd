@@ -1,30 +1,58 @@
-.mac-hero { padding-block: clamp(32px, 7vw, 94px) 48px; }
-.mac-hero h1 { max-width: 17ch; }
+.mac-hero { padding-block: clamp(32px, 7vw, 88px) 36px; }
+.mac-hero h1 { max-width: 14ch; }
 .mac-lede {
-  max-width: 45ch;
-  margin-top: 24px;
+  max-width: 52ch;
+  margin-top: 22px;
   color: var(--muted);
-  font-size: clamp(1.125rem, 2vw, 1.25rem);
+  font-size: clamp(1.125rem, 2vw, 1.3rem);
 }
 .mac-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 28px; }
 .mac-actions .button { text-decoration: none; }
 .mac-actions .button:hover { color: var(--on-green); }
 .mac-source { display: inline-flex; align-items: center; min-height: 48px; text-decoration: underline; }
 .mac-requirements { margin-top: 10px; color: var(--muted); }
-.mac-workflow {
-  border-block: 1px solid var(--line);
-  padding-block: 32px;
+
+/* Real app screenshots. The window already has its own rounded frame. */
+.mac-shot { margin: 0; }
+/* .page-width sets margin-inline: auto; keep it when this is also a figure. */
+.page-width.mac-shot { margin-inline: auto; }
+.mac-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 1px 0 var(--line), 0 24px 60px -24px rgb(0 0 0 / 35%);
 }
-.mac-workflow h2 { max-width: 36ch; line-height: 1.22; }
-.mac-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; list-style: none; padding: 0; margin-top: 26px; }
-.mac-steps li { min-width: 0; }
-.mac-steps p, .mac-details p { max-width: 62ch; margin-top: 8px; color: var(--muted); }
-.mac-details { padding-top: 32px; }
-.mac-details p + p { margin-top: 16px; }
+.page-width.mac-shot { width: min(100% - 32px, 1180px); }
+.shot-dark { display: none !important; }
+:root[data-theme="dark"] .shot-light { display: none !important; }
+:root[data-theme="dark"] .shot-dark { display: block !important; }
+
+.mac-points { padding-block: 56px 40px; }
+.mac-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; list-style: none; padding: 0; margin: 0; }
+.mac-grid li { min-width: 0; border-top: 2px solid var(--green); padding-top: 14px; }
+.mac-grid p { margin-top: 8px; color: var(--muted); }
+
+.mac-gallery { padding-top: 24px; border-top: 1px solid var(--line); }
+.mac-gallery h2 { margin-top: 28px; }
+.mac-gallery .mac-second { margin-top: 64px; }
+.mac-sub { max-width: 62ch; margin: 8px 0 24px; color: var(--muted); }
+
+.mac-details { padding-block: 56px 24px; }
+.mac-details ul { max-width: 68ch; margin: 14px 0 0; padding-left: 1.1em; color: var(--muted); }
+.mac-details li + li { margin-top: 8px; }
 .mac-details a { color: var(--green); }
 .mac-details a:hover { color: var(--green-hover); }
-@media (max-width: 640px) {
-  .mac-hero { padding-bottom: 36px; }
-  .mac-steps { grid-template-columns: 1fr; gap: 12px; }
-  .mac-steps li + li { border-top: 1px solid var(--line); padding-top: 12px; }
+.mac-details code { font-size: .92em; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .mac-hero { padding-bottom: 28px; }
+  .mac-grid { grid-template-columns: 1fr; gap: 20px; }
+  .page-width.mac-shot { width: min(100% - 24px, 1180px); }
+  .mac-shot img { border-radius: 8px; }
 }

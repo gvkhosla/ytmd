@@ -80,9 +80,15 @@ class LandingPage(unittest.TestCase):
         self.assertTrue(any(a.get("href") == "./mac/" for _, a in self.doc.elements))
         self.assertIn("https://gvkhosla.github.io/ytmd/mac/", (SITE / "sitemap.xml").read_text())
         hrefs = {a["href"] for tag, a in page.elements if tag == "a"}
-        self.assertIn("https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.1", hrefs)
-        self.assertIn("Not notarized", page.text["main"])
+        self.assertIn("https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.2", hrefs)
+        self.assertIn("not notarized", page.text["main"])
         self.assertIn("No Google sign-in", page.text["main"])
+        # Briefs are the headline; their limits must stay visible.
+        self.assertIn("Quotes are checked; interpretations aren’t", page.text["main"])
+        for tag, attrs in page.elements:
+            if tag == "img" and "shots/" in attrs.get("src", ""):
+                self.assertTrue(attrs.get("alt"), attrs.get("src"))
+                self.assertTrue(attrs.get("width") and attrs.get("height"), attrs.get("src"))
         for tag, attrs in page.elements:
             for field in ("href", "src"):
                 value = attrs.get(field, "")

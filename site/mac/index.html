@@ -7,17 +7,18 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a">
   <meta name="color-scheme" content="light dark">
   <script src="../theme.js?v=0.7.0-mac-preview"></script>
-  <title>ytmd for Mac — A quieter way to keep up with YouTube</title>
-  <meta name="description" content="Follow your favorite YouTube channels in a native Mac inbox. Save timestamped captions, then search them offline. No sign-in required.">
+  <title>ytmd for Mac — Know what’s worth watching</title>
+  <meta name="description" content="Follow the YouTube channels you learn from. Save a video in one click and your own coding agent writes a brief with timestamps, so you know what’s worth watching and where to start.">
   <link rel="canonical" href="https://gvkhosla.github.io/ytmd/mac/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ytmd for Mac — A quieter way to keep up with YouTube">
-  <meta property="og:description" content="New uploads from channels you follow, plus a searchable local caption library. No account required.">
+  <meta property="og:title" content="ytmd for Mac — Know what’s worth watching">
+  <meta property="og:description" content="One-click briefs for YouTube talks and podcasts, written by the coding agent you already use. Every quote is checked against the captions.">
   <meta property="og:url" content="https://gvkhosla.github.io/ytmd/mac/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/mac/shots/brief-light.webp">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
   <link rel="stylesheet" href="../style.css?v=0.7.0-first-use1">
-  <link rel="stylesheet" href="./mac.css?v=1">
+  <link rel="stylesheet" href="./mac.css?v=3">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -34,30 +35,62 @@
     </nav>
   </header>
 
-  <main id="main" class="page-width">
-    <section class="mac-hero" aria-labelledby="mac-title">
-      <h1 id="mac-title">A quieter way to keep up with YouTube.</h1>
-      <p class="mac-lede">Follow the channels you care about in ytmd for Mac. Save the videos worth coming back to, then search what was actually said.</p>
+  <main id="main">
+    <section class="mac-hero page-width" aria-labelledby="mac-title">
+      <h1 id="mac-title">Know what’s worth watching.</h1>
+      <p class="mac-lede">Follow the channels you learn from. Save a video in one click and the coding agent you already use writes a brief: the argument, where to start, and the moments that matter, each linked to the second it’s said.</p>
       <div class="mac-actions">
-        <a class="button" href="https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.1">Get the Mac preview</a>
+        <a class="button" href="https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.2">Get ytmd for Mac</a>
         <a class="mac-source" href="https://github.com/gvkhosla/ytmd-app">View source</a>
       </div>
-      <p class="mac-requirements">macOS 14+ · Apple silicon download · Not notarized</p>
+      <p class="mac-requirements">Free · macOS 14+ · Apple silicon · Preview, not notarized</p>
     </section>
 
-    <section class="mac-workflow" aria-labelledby="workflow-title">
-      <h2 id="workflow-title">From a new upload to a passage you can find again.</h2>
-      <ol class="mac-steps" role="list">
-        <li><h3>Follow</h3><p>Add a public channel by ID or paste a video link. Inbox shows public uploads from the last seven days, not recommendations.</p></li>
-        <li><h3>Save</h3><p>Choose which videos enter your library. Read captions by chapter and jump straight to any linked timestamp.</p></li>
-        <li><h3>Find</h3><p>Search saved captions across videos, even offline. SQLite and Markdown stay on your Mac.</p></li>
-      </ol>
+    <figure class="mac-shot page-width">
+      <img class="shot-light" src="./shots/brief-light.webp" width="1600" height="1110" alt="ytmd for Mac showing a brief of Armin Ronacher’s talk Build the Workshop Before the Software Factory: a short summary, a card suggesting where to start if you have five minutes, and key moments with timestamps and quotes checked against the captions.">
+      <img class="shot-dark" src="./shots/brief-dark.webp" width="1600" height="1110" alt="ytmd for Mac in dark mode showing a brief of the podcast Why Bots are Hot, with a summary, a suggested starting point, and timestamped key moments.">
+    </figure>
+
+    <section class="mac-points page-width" aria-labelledby="points-title">
+      <h2 id="points-title" class="visually-hidden">What you get</h2>
+      <ul class="mac-grid" role="list">
+        <li>
+          <h3>Briefs you can check</h3>
+          <p>Every key moment comes with a short quote. ytmd looks for it word for word in the saved captions and tells you if it isn’t there. Click any timestamp to watch from that second.</p>
+        </li>
+        <li>
+          <h3>Your agent, not another subscription</h3>
+          <p>Briefs are written by Pi, Claude Code, or Codex, whichever you have, with its tools switched off. No API key, no account, nothing new to pay for.</p>
+        </li>
+        <li>
+          <h3>Search what was said</h3>
+          <p>Every saved talk is searchable offline, across your whole library. Find the passage you half-remember, read the transcript around it, jump to the video.</p>
+        </li>
+      </ul>
     </section>
 
-    <section class="mac-details" aria-labelledby="preview-title">
-      <h2 id="preview-title">What’s in the preview</h2>
-      <p>No Google sign-in or watch-history import. The app searches captions, not AI briefs. You can browse public feeds without extra software; saving YouTube captions needs yt-dlp and an available caption track.</p>
-      <p><a href="https://github.com/gvkhosla/ytmd-app#readme">Setup and build instructions</a></p>
+    <section class="mac-gallery page-width" aria-labelledby="gallery-title">
+      <h2 id="gallery-title">An inbox for the channels you follow</h2>
+      <p class="mac-sub">Paste an @handle or any video link to follow a channel. New uploads from the last seven days show up together; hover one and choose <strong>Save &amp; Brief</strong>.</p>
+      <figure class="mac-shot">
+        <img src="./shots/inbox-light.webp" width="1600" height="1033" loading="lazy" alt="The ytmd Inbox: a grid of recent uploads from Latent Space with thumbnails, durations, and a green ‘Brief ready’ label on videos that have been briefed.">
+      </figure>
+      <h2 class="mac-second">Search everything you’ve saved</h2>
+      <p class="mac-sub">Type in the toolbar to search titles and every caption at once. Results show the moment, the video, and the words around your match.</p>
+      <figure class="mac-shot">
+        <img src="./shots/search-light.webp" width="1600" height="1033" loading="lazy" alt="Search results for ‘attention’ across a saved library, each with a thumbnail, timestamp, video title, and the matching sentence with the word in bold.">
+      </figure>
+    </section>
+
+    <section class="mac-details page-width" aria-labelledby="preview-title">
+      <h2 id="preview-title">What to know about the preview</h2>
+      <ul role="list">
+        <li>Saving captions needs <a href="https://github.com/yt-dlp/yt-dlp#installation">yt-dlp</a> and a video with captions. ytmd never downloads audio or transcribes.</li>
+        <li>Briefs need Pi, Claude Code, or Codex installed and signed in. Without one, everything else still works.</li>
+        <li>A brief is your agent’s reading of the captions. Quotes are checked; interpretations aren’t. Long podcasts are cut at about 45,000 tokens and the brief says so.</li>
+        <li>No Google sign-in or watch-history import. Captions, briefs and Markdown stay in <code>~/ytmd</code> on your Mac.</li>
+        <li>The download isn’t notarized yet. If macOS blocks it, right-click the app and choose Open, or <a href="https://github.com/gvkhosla/ytmd-app#readme">build it from source</a>.</li>
+      </ul>
     </section>
   </main>
 
