@@ -45,6 +45,12 @@ cp "$root/app/Info.plist" "$app/Contents/Info.plist"
 cp "$root/app/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 # Inter (SIL OFL 1.1) is registered at launch from the bundle; see Fonts.swift.
 cp -R "$root/app/Resources/Fonts" "$app/Contents/Resources/Fonts"
+# The ytmd CLI and its agent skill ship inside the app; see BundledCLI.swift.
+mkdir -p "$app/Contents/Resources/cli"
+for file in ytmd SKILL.md LICENSE; do
+  cp "$root/../$file" "$app/Contents/Resources/cli/$file"
+done
+chmod 755 "$app/Contents/Resources/cli/ytmd"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
 codesign --force --sign - --timestamp=none "$app" >/dev/null 2>&1 || \

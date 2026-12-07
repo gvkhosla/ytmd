@@ -1,9 +1,9 @@
 name: Mac app
 on:
   push:
-    paths: ['mac/**', '.github/workflows/mac.yml']
+    paths: ['mac/**', 'ytmd', 'SKILL.md', 'LICENSE', '.github/workflows/mac.yml']
   pull_request:
-    paths: ['mac/**', '.github/workflows/mac.yml']
+    paths: ['mac/**', 'ytmd', 'SKILL.md', 'LICENSE', '.github/workflows/mac.yml']
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,5 @@ jobs:
         run: make test
       - name: Build the app bundle
         run: make bundle
+      - name: Bundled CLI runs
+        run: /usr/bin/python3 dist/ytmd.app/Contents/Resources/cli/ytmd --version
