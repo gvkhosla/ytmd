@@ -49,6 +49,8 @@ struct SettingsView: View {
                 }
             }
 
+            briefs
+
             agentIntegration
 
             Section("yt-dlp") {
@@ -120,6 +122,29 @@ struct SettingsView: View {
         } message: {
             Text("Runs the selected CLI's skill installer. It writes or refreshes user-level SKILL.md files for these agents. No dependencies, shell profiles, or library records are changed.")
         }
+    }
+
+    @ViewBuilder
+    private var briefs: some View {
+        @Bindable var state = state
+        Section("Briefs") {
+            Picker("Write briefs with", selection: $state.briefAgentChoice) {
+                Text(automaticLabel).tag("")
+                ForEach(BriefAgent.allCases) { agent in
+                    Text(agent.executable() == nil ? "\(agent.label) (not installed)" : agent.label)
+                        .tag(agent.rawValue)
+                }
+            }
+            Toggle("Write a brief whenever I save a video", isOn: $state.autoBrief)
+            Text("Your agent reads only the saved captions, with its tools turned off, and prints a brief. Nothing is uploaded by ytmd. Briefs are saved as JSON in \(state.activeLibrary)/briefs.")
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var automaticLabel: String {
+        BriefAgent.resolve(preferred: nil).map { "Automatic (\($0.0.label))" } ?? "Automatic (none found)"
     }
 
     @ViewBuilder

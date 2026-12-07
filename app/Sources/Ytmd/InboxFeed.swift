@@ -11,6 +11,12 @@ struct InboxVideo: Identifiable, Equatable, Sendable {
         // The parser only accepts an 11-character YouTube identifier.
         URL(string: "https://www.youtube.com/watch?v=\(id)")!
     }
+
+    var thumbnail: URL { InboxVideo.thumbnail(id) }
+
+    static func thumbnail(_ id: String) -> URL {
+        URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg")!
+    }
 }
 
 struct PublicChannelFeed: Equatable, Sendable {
@@ -52,6 +58,73 @@ struct PublicChannelFeed: Equatable, Sendable {
             .filter { $0.published >= since && $0.published <= now }
             .sorted { $0.published == $1.published ? $0.id < $1.id : $0.published > $1.published }
             .filter { seen.insert($0.id).inserted }
+    }
+
+    /// Turns what people actually copy — `@handle`, a channel URL, or a video
+    /// URL — into a channel ID. Only YouTube pages are fetched, without cookies.
+    static func resolveChannel(_ text: String) async throws -> String {
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let id = channelID(input) { return id }
+        let page: URL
+        if input.hasPrefix("@"), input.count > 1, !input.contains("/") {
+            guard let url = URL(string: "https://www.youtube.com/" + (input.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? input)) else { throw InboxFeedError.invalidChannel }
+            page = url
+        } else if var parts = URLComponents(string: input.contains("://") ? input : "https://" + input),
+                  let host = parts.host?.lowercased(),
+                  ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"].contains(host) {
+            parts.scheme = "https"
+            if host == "youtu.be" {
+                parts.host = "www.youtube.com"
+                parts.queryItems = [URLQueryItem(name: "v", value: String(parts.path.dropFirst()))]
+                parts.path = "/watch"
+            } else {
+                parts.host = "www.youtube.com"
+            }
+            guard let url = parts.url else { throw InboxFeedError.invalidChannel }
+            page = url
+        } else {
+            throw InboxFeedError.invalidChannel
+        }
+        let html = try await fetchPage(page)
+        let watch = page.path == "/watch" || page.path.hasPrefix("/shorts/") || page.path.hasPrefix("/live/")
+        // On channel pages the canonical link names the channel. On video pages
+        // the owner's ID is the most frequent channelId in the page data.
+        if !watch, let id = firstMatch(#"<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[A-Za-z0-9_-]{22})""#, in: html) {
+            return id
+        }
+        if let id = firstMatch(#"<meta itemprop="channelId" content="(UC[A-Za-z0-9_-]{22})""#, in: html) { return id }
+        let counts = allMatches(#""channelId":"(UC[A-Za-z0-9_-]{22})""#, in: html).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+        if let id = counts.max(by: { $0.value < $1.value })?.key { return id }
+        if let id = firstMatch(#""externalId":"(UC[A-Za-z0-9_-]{22})""#, in: html) { return id }
+        throw InboxFeedError.unavailable
+    }
+
+    private static func fetchPage(_ url: URL) async throws -> String {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.timeoutIntervalForRequest = 10
+        let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
+        var request = URLRequest(url: url)
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
+        request.setValue("en", forHTTPHeaderField: "Accept-Language")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              http.url?.host?.hasSuffix("youtube.com") == true else { throw InboxFeedError.unavailable }
+        return String(decoding: data.prefix(4_000_000), as: UTF8.self)
+    }
+
+    private static func firstMatch(_ pattern: String, in text: String) -> String? {
+        allMatches(pattern, in: text, limit: 1).first
+    }
+
+    private static func allMatches(_ pattern: String, in text: String, limit: Int = 200) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let range = NSRange(text.startIndex..., in: text)
+        return regex.matches(in: text, range: range).prefix(limit).compactMap {
+            Range($0.range(at: 1), in: text).map { String(text[$0]) }
+        }
     }
 
     static func fetch(_ id: String) async throws -> Self {
@@ -109,11 +182,13 @@ struct PublicChannelFeed: Equatable, Sendable {
 }
 
 enum InboxFeedError: LocalizedError {
-    case invalidChannel, unavailable, invalidFeed, invalidList
+    case invalidChannel, unavailable, invalidFeed, invalidList, alreadyFollowing, tooMany
 
     var errorDescription: String? {
         switch self {
-        case .invalidChannel: "Use a public YouTube channel ID or a youtube.com/channel/… link. @handles aren’t supported in this preview."
+        case .alreadyFollowing: "You already follow this channel."
+        case .tooMany: "You can follow up to \(PublicChannelFeed.maximumChannels) channels. Unfollow one first."
+        case .invalidChannel: "Paste a channel @handle, a channel link, or a link to any of its videos."
         case .unavailable: "YouTube didn’t return a public feed for this channel. Check the link or try again later."
         case .invalidFeed: "YouTube returned a feed ytmd couldn’t read."
         case .invalidList: "Choose a JSON file with a channels array of up to \(PublicChannelFeed.maximumChannels) valid channel IDs."

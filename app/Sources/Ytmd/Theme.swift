@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Design tokens shared with the ytmd site and CLI documentation: near-white
-/// paper, true black ink, one emerald action colour, hairline borders, and
-/// monospace only for timestamps and durations.
+/// Design tokens. The app follows macOS: system materials, system text
+/// colours, and one green accent for timestamps, verification and the primary
+/// action. Serif is reserved for reading (titles, briefs, transcripts).
 enum Theme {
     static func adaptive(_ light: NSColor, _ dark: NSColor) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -11,24 +11,43 @@ enum Theme {
         })
     }
 
-    static let paper = adaptive(NSColor(srgbRed: 0.985, green: 0.976, blue: 0.951, alpha: 1), NSColor(srgbRed: 0.108, green: 0.112, blue: 0.104, alpha: 1))
-    static let ink = adaptive(NSColor(srgbRed: 0.067, green: 0.067, blue: 0.067, alpha: 1), NSColor(srgbRed: 0.980, green: 0.980, blue: 0.980, alpha: 1))
-    static let muted = adaptive(NSColor(srgbRed: 0.247, green: 0.247, blue: 0.275, alpha: 1), NSColor(srgbRed: 0.631, green: 0.631, blue: 0.667, alpha: 1))
-    static let green = adaptive(NSColor(srgbRed: 0.016, green: 0.471, blue: 0.341, alpha: 1), NSColor(srgbRed: 0.204, green: 0.827, blue: 0.600, alpha: 1))
-    static let greenHover = adaptive(NSColor(srgbRed: 0.024, green: 0.373, blue: 0.275, alpha: 1), NSColor(srgbRed: 0.431, green: 0.906, blue: 0.718, alpha: 1))
+    /// Reading surface: warm paper in light mode, soft graphite in dark.
+    static let paper = adaptive(NSColor(srgbRed: 0.988, green: 0.984, blue: 0.972, alpha: 1), NSColor(srgbRed: 0.118, green: 0.118, blue: 0.122, alpha: 1))
+    static let ink = Color.primary
+    static let muted = Color.secondary
+    static let faint = Color(nsColor: .tertiaryLabelColor)
+    static let green = adaptive(NSColor(srgbRed: 0.016, green: 0.471, blue: 0.341, alpha: 1), NSColor(srgbRed: 0.290, green: 0.851, blue: 0.627, alpha: 1))
     static let selected = adaptive(NSColor(srgbRed: 0.820, green: 0.980, blue: 0.898, alpha: 1), NSColor(srgbRed: 0.024, green: 0.306, blue: 0.231, alpha: 1))
     static let onGreen = adaptive(NSColor.white, NSColor(srgbRed: 0.020, green: 0.180, blue: 0.086, alpha: 1))
-    static let hairline = adaptive(NSColor(white: 0.067, alpha: 0.10), NSColor(white: 0.980, alpha: 0.12))
+    static let hairline = Color.primary.opacity(0.09)
+    static let well = Color.primary.opacity(0.045)
     static let highlight = adaptive(NSColor(srgbRed: 0.996, green: 0.949, blue: 0.780, alpha: 1), NSColor(srgbRed: 0.259, green: 0.220, blue: 0.043, alpha: 1))
 
     enum Metrics {
-        static let controlRadius: CGFloat = 4
-        static let citationRadius: CGFloat = 3
+        static let controlRadius: CGFloat = 6
+        static let cardRadius: CGFloat = 10
+        static let citationRadius: CGFloat = 4
         static let hairline: CGFloat = 1
         static let compact: CGFloat = 12
         static let group: CGFloat = 20
-        static let wide: CGFloat = 28
+        static let wide: CGFloat = 32
         static let section: CGFloat = 48
+        /// Comfortable measure for reading text.
+        static let readingWidth: CGFloat = 680
+        static let gridMin: CGFloat = 232
+    }
+
+    enum Fonts {
+        static let pageTitle = Font.system(size: 26, weight: .bold)
+        static let videoTitle = Font.system(size: 30, weight: .semibold, design: .serif)
+        static let lede = Font.system(size: 18, design: .serif)
+        static let reading = Font.system(size: 16.5, design: .serif)
+        static let sectionLabel = Font.system(size: 11, weight: .semibold)
+    }
+
+    /// One spring for everything that moves. Critically damped: no bounce.
+    static func motion(_ reduce: Bool) -> Animation? {
+        reduce ? nil : .spring(response: 0.3, dampingFraction: 1)
     }
 
     static func timestampFont() -> Font {
@@ -48,9 +67,14 @@ extension View {
                 .strokeBorder(color, lineWidth: Theme.Metrics.hairline)
         )
     }
+
+    /// Small uppercase label above a group, like Finder and Notes.
+    func sectionLabelStyle() -> some View {
+        font(Theme.Fonts.sectionLabel).tracking(0.6).textCase(.uppercase).foregroundStyle(Theme.muted)
+    }
 }
 
-/// Timestamps are the product's citation primitive: monospace, emerald, and
+/// Timestamps are the product's citation primitive: monospace, green, and
 /// always a real link to the second in the video.
 struct TimestampButton: View {
     let seconds: Double
@@ -58,6 +82,7 @@ struct TimestampButton: View {
     var compact: Bool = false
 
     @Environment(\.openURL) private var openURL
+    @State private var hovering = false
 
     private var label: String { Format.timestamp(seconds) }
 
@@ -65,18 +90,59 @@ struct TimestampButton: View {
         Button {
             if let target = URL(string: url) { openURL(target) }
         } label: {
-            Text(label)
-                .font(compact ? Theme.durationFont() : Theme.timestampFont())
-                .foregroundStyle(Theme.green)
-                .monospacedDigit()
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .frame(minWidth: compact ? 0 : 52, alignment: .leading)
+            HStack(spacing: 3) {
+                Image(systemName: "play.fill").font(.system(size: compact ? 7 : 8)).opacity(hovering ? 1 : 0.7)
+                Text(label)
+                    .font(compact ? Theme.durationFont() : Theme.timestampFont())
+                    .monospacedDigit()
+            }
+            .foregroundStyle(Theme.green)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Theme.green.opacity(hovering ? 0.16 : 0.09), in: RoundedRectangle(cornerRadius: Theme.Metrics.citationRadius, style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
         .help("Play from \(label) on YouTube")
         .accessibilityLabel("Play from \(Format.spoken(seconds))")
         .accessibilityHint("Opens YouTube at this timestamp")
+    }
+}
+
+/// A YouTube thumbnail that loads lazily and keeps a calm placeholder.
+struct Thumbnail: View {
+    let id: String
+    var duration: Double?
+    var radius: CGFloat = Theme.Metrics.controlRadius
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay {
+                AsyncImage(url: InboxVideo.thumbnail(id), transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        ZStack {
+                            Theme.well
+                            Image(systemName: "play.rectangle").font(.title2).foregroundStyle(Theme.faint)
+                        }
+                    }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let duration, duration > 0 {
+                    Text(Format.timestamp(duration))
+                        .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .padding(6)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(.primary.opacity(0.06)))
+            .accessibilityHidden(true)
     }
 }
 
@@ -93,6 +159,14 @@ enum Format {
             : String(format: "%d:%02d", minutes, secs)
     }
 
+    /// "1 hr 15 min" / "19 min" for headers, where seconds are noise.
+    static func length(_ seconds: Double) -> String {
+        let minutes = Int((seconds / 60).rounded())
+        if minutes < 60 { return "\(max(minutes, 1)) min" }
+        let rest = minutes % 60
+        return rest == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(rest) min"
+    }
+
     /// Spoken form for VoiceOver, because "1:15" is read as a ratio.
     static func spoken(_ seconds: Double) -> String {
         let total = max(0, Int(seconds))
@@ -104,6 +178,16 @@ enum Format {
         if minutes > 0 { parts.append("\(minutes) minute\(minutes == 1 ? "" : "s")") }
         if secs > 0 || parts.isEmpty { parts.append("\(secs) second\(secs == 1 ? "" : "s")") }
         return parts.joined(separator: " ")
+    }
+
+    static func ago(_ date: Date, now: Date = Date()) -> String {
+        let hours = now.timeIntervalSince(date) / 3600
+        if hours < 1 { return "just now" }
+        if hours < 24 { return "\(Int(hours)) hr ago" }
+        let days = Int(hours / 24)
+        if days == 1 { return "yesterday" }
+        if days < 7 { return "\(days) days ago" }
+        return date.formatted(.dateTime.month(.abbreviated).day())
     }
 
     static func uploaded(_ value: String) -> String? {
@@ -120,14 +204,11 @@ enum Format {
     static func relative(_ iso: String) -> String? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        var date = formatter.date(from: iso)
-        if date == nil {
+        let date = formatter.date(from: iso) ?? {
             formatter.formatOptions = [.withInternetDateTime]
-            date = formatter.date(from: iso)
-        }
+            return formatter.date(from: iso)
+        }()
         guard let date else { return nil }
-        let relative = RelativeDateTimeFormatter()
-        relative.unitsStyle = .full
-        return relative.localizedString(for: date, relativeTo: Date())
+        return RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date())
     }
 }

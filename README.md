@@ -1,23 +1,30 @@
 # ytmd for Mac
 
-Follow public YouTube channels in a native Mac inbox. Save the videos worth coming back to, then search what was actually said. SwiftUI, Rust, and SQLite with FTS5. No account or model API required.
+Know what’s worth watching. Follow the YouTube channels you learn from, save a video in one click, and the coding agent you already use writes a brief: the argument, where to start, and the key moments, each linked to the second it’s said. Every quote in a brief is checked word for word against the saved captions. SwiftUI, Rust, and SQLite with FTS5. No account or model API key.
 
-**[Download the Mac preview](https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.1)** · macOS 14+ · Apple silicon · ad-hoc signed, not notarized. The source also builds on compatible Intel Macs. macOS may block the downloaded preview; build from source if you prefer not to open a non-notarized build.
+**[Download the Mac preview](https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.2)** · macOS 14+ · Apple silicon · ad-hoc signed, not notarized. If macOS blocks it, right-click the app and choose Open, or build from source.
 
 ## First run
 
-1. In **Inbox**, follow a public channel by ID or paste its `https://www.youtube.com/channel/UC…` link. On YouTube, use **Share channel → Copy channel ID** if you only have an @handle. Follow up to 12 channels; public uploads from the last seven days appear together. No cookies or login are sent for feeds.
-2. Choose **Save captions…** on an upload or **Add a video…** to paste a link. Saving YouTube captions still needs yt-dlp and an available caption track; opening an upload on YouTube does not.
-3. Switch to **Library** to search and read saved captions offline. Unfollowing a channel leaves already saved captions alone.
+1. **Follow a channel.** Click **Follow a Channel…** in the sidebar and paste an `@handle`, a channel link, or a link to any of its videos. Up to 12 channels. Feeds are public RSS; no cookies or login are sent.
+2. **Save & Brief.** Hover a video in the Inbox and click **Save & Brief**. ytmd saves its captions (with yt-dlp), then asks your agent for a brief in the background. Two briefs run at a time; more are queued.
+3. **Read the brief.** Open the video: summary, who it’s for, where to start if you have five minutes, and 4–7 key moments with timestamps and quotes. Click a timestamp to watch from there, or switch to **Transcript** to read around it.
+4. **Search.** Type in the toolbar to search titles and every saved caption at once.
 
-The preview keeps followed channel IDs in Mac settings. It doesn’t automatically save captions, read watch history, import your whole YouTube account, or generate AI briefs. The optional [Executor handoff](integrations/executor/README.md) imports a file of selected channel IDs, not account credentials.
+### How briefs work
 
-Saved videos open in a reading view. **Use with Agent** hands a passage to your existing Pi, Codex, or Claude Code agent, and **Apply to Repo** asks it to write a decision note under `.ytmd/decisions/` that ytmd shows when you come back. The app and CLI remain independently usable.
+ytmd sends the saved captions (up to about 45,000 tokens; longer videos are cut and the brief says so) on stdin to Pi, Claude Code, or Codex, whichever is installed, chosen in **Settings → Briefs**. Tools are disabled and nothing is persisted by the agent. The agent replies with JSON; ytmd then checks each quote against the captions, snaps each timestamp to a real passage, and marks unmatched quotes as **Paraphrased**. Briefs are stored as JSON in `<library>/briefs/VIDEO_ID.json`. A brief is the agent’s interpretation: quotes are verified, conclusions are not.
+
+`swift run --package-path app BriefProbe VIDEO_ID [pi|claude|codex] [--save ~/ytmd]` writes a brief from the command line through the same code path.
+
+Saved videos also keep the agent handoffs: **Ask Your Agent** copies a request with this video as evidence, and **Apply to a Repo…** asks your agent to write a decision note under `.ytmd/decisions/` that ytmd shows when you come back. The optional [Executor handoff](integrations/executor/README.md) imports a file of selected channel IDs, not account credentials.
 
 ## Features
 
-- Browse the existing local library, read timestamped passages, and open YouTube at a specific second.
-- Filter titles or search captions across the library or within the selected video.
+- Inbox of recent uploads from followed channels, a Library grid, and per-channel pages, with thumbnails.
+- One-click **Save & Brief**, a brief queue, and **Brief N more** to brief an existing library.
+- Briefs with verified quotes, a suggested starting point, and caveats; rewrite with any installed agent.
+- Search titles and captions across the library from the toolbar, with matches highlighted.
 - Publisher chapters or generated five-minute sections, with opening previews.
 - Copy transcripts, quotes with citations, or Markdown; regenerate Markdown files.
 - Import YouTube captions through your installed yt-dlp, including bounded playlists/channels.
@@ -77,7 +84,7 @@ make parity CLI=/path/to/ytmd
 YTMD_TEST_CLI=/path/to/ytmd make integration
 ```
 
-`make test` runs 34 Rust unit tests, offline Inbox checks (ID parsing, JSON import, feed parsing, safe links, and the seven-day window, without the network), and Swift integration checks (handoff scopes, multi-source limits, shell quoting, CLI diagnostics/skill argv, process time/output limits, and safe deep links). No XCTest or full Xcode required; mock setup checks do not install anything into your home directory.
+`make test` runs 35 Rust unit tests, offline Inbox checks (ID parsing, JSON import, feed parsing, safe links, and the seven-day window, without the network), and 29 Swift integration checks (brief parsing, quote verification, truncation, the brief store, agent process failures and cancellation, handoff scopes, multi-source limits, shell quoting, CLI diagnostics/skill argv, process time/output limits, and safe deep links). No XCTest or full Xcode required; mock setup checks do not install anything into your home directory.
 
 The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 

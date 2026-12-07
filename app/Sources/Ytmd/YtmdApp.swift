@@ -17,11 +17,13 @@ struct YtmdApp: App {
                 }
         }
         .handlesExternalEvents(matching: ["*"])
-        .defaultSize(width: 1180, height: 760)
+        .defaultSize(width: 1240, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Add Video…") { state.showAddSheet = true }
                     .keyboardShortcut("n", modifiers: .command)
+                Button("Follow Channel…") { state.showFollowSheet = true }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
             }
             CommandGroup(after: .saveItem) {
                 Button("Export All Markdown") { Task { await state.exportAll() } }
@@ -34,7 +36,12 @@ struct YtmdApp: App {
                 .disabled(state.selection == nil)
                 Button("Copy Transcript") { state.copyTranscript() }
                     .disabled(state.transcript == nil)
-                Button("Use with Agent…") { state.prepareHandoff() }
+                Button(state.selection.flatMap { state.brief(for: $0) } == nil ? "Write Brief" : "Rewrite Brief") {
+                    if let id = state.selection { state.writeBrief(for: id) }
+                }
+                .keyboardShortcut("b", modifiers: [.command, .option])
+                .disabled(state.path.isEmpty || state.transcript == nil)
+                Button("Ask Your Agent…") { state.prepareHandoff() }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
                     .disabled(state.transcript == nil)
             }
@@ -42,8 +49,18 @@ struct YtmdApp: App {
                 Button(state.isReloading ? "Refreshing Library…" : "Refresh Library") { Task { await state.reload() } }
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(state.isReloading)
-                Button("Search Transcripts") { state.searchScope = .transcripts }
-                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                Divider()
+                Button("Inbox") { state.destination = .inbox }
+                    .keyboardShortcut("1", modifiers: .command)
+                Button("Library") { state.destination = .library }
+                    .keyboardShortcut("2", modifiers: .command)
+                Divider()
+                Button("Brief") { state.detailTab = .brief }
+                    .keyboardShortcut("b", modifiers: [.command, .shift])
+                    .disabled(state.path.isEmpty)
+                Button("Transcript") { state.detailTab = .transcript }
+                    .keyboardShortcut("t", modifiers: [.command, .shift])
+                    .disabled(state.path.isEmpty)
             }
             CommandGroup(replacing: .help) {
                 Link("ytmd on GitHub", destination: URL(string: "https://github.com/gvkhosla/ytmd")!)

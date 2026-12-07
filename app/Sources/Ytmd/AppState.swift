@@ -4,30 +4,28 @@ import Observation
 import SwiftUI
 import YtmdIntegration
 
-/// What the sidebar search field is searching.
-enum SearchScope: String, CaseIterable, Identifiable {
-    case titles
-    case transcripts
-    case thisVideo
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .titles: return "Titles"
-        case .transcripts: return "Transcripts"
-        case .thisVideo: return "This Video"
-        }
-    }
+/// What the sidebar has selected.
+enum Destination: Hashable {
+    case inbox
+    case library
+    case channel(String)
 }
 
 enum DetailTab: String, CaseIterable, Identifiable {
+    case brief
     case transcript
     case outline
     case info
 
     var id: String { rawValue }
-    var label: String { rawValue.capitalized }
+    var label: String {
+        switch self {
+        case .brief: return "Brief"
+        case .transcript: return "Transcript"
+        case .outline: return "Outline"
+        case .info: return "Details"
+        }
+    }
 }
 
 enum BannerKind {
@@ -89,7 +87,9 @@ final class AppState {
             transcript = nil
             outline = nil
             doctor = nil
-            videos = []
+            allVideos = []
+            briefs = [:]
+            briefIDs = []
             searchHits = []
             highlightedPassage = nil
             handoff = nil
@@ -107,8 +107,32 @@ final class AppState {
 
     // MARK: Library state
 
-    var videos: [VideoSummary] = []
+    /// Every saved video. The list filters this in memory as you type.
+    var allVideos: [VideoSummary] = []
     var doctor: DoctorPayload?
+    var destination: Destination = .inbox {
+        didSet { if destination != oldValue { path = [] } }
+    }
+    /// Video pages pushed over the current destination.
+    var path: [String] = []
+    var autoBrief: Bool {
+        didSet { UserDefaults.standard.set(autoBrief, forKey: "autoBrief") }
+    }
+
+    var searchQuery: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var isSearching: Bool { !searchQuery.isEmpty }
+
+    var videos: [VideoSummary] {
+        guard isSearching else { return allVideos }
+        let words = searchQuery.lowercased().split(separator: " ")
+        return allVideos.filter { video in
+            let haystack = (video.title + " " + video.channel).lowercased()
+            return words.allSatisfy { haystack.contains($0) }
+        }
+    }
+
+    func isSaved(_ id: String) -> Bool { allVideos.contains { $0.id == id } }
+    func savedVideo(_ id: String) -> VideoSummary? { allVideos.first { $0.id == id } }
 
     /// Reopening the app returns to the video you were reading.
     var selection: String? {
@@ -124,17 +148,11 @@ final class AppState {
 
     var transcript: TranscriptPayload?
     var outline: MapPayload?
-    var detailTab: DetailTab = .transcript
+    var detailTab: DetailTab = .brief
     var highlightedPassage: Int?
 
     var searchText: String = "" {
         didSet { scheduleSearch() }
-    }
-    var searchScope: SearchScope = .titles {
-        didSet {
-            guard searchScope != oldValue else { return }
-            scheduleSearch(immediate: true)
-        }
     }
     var searchHits: [SearchHit] = []
 
@@ -151,7 +169,36 @@ final class AppState {
     var importItems: [ImportItem] = []
     var showAddSheet = false
     var addVideoURL = ""
-    var showingInbox = true
+    var showFollowSheet = false
+    /// A saved video waiting for remove confirmation.
+    var pendingRemoval: String?
+
+    // MARK: Inbox
+
+    /// Followed channel IDs, in the order they were followed.
+    var channels: [String] {
+        didSet { UserDefaults.standard.set(channels.joined(separator: ","), forKey: Self.channelsKey) }
+    }
+    var feeds: [String: PublicChannelFeed] = [:]
+    var failedFeeds: Set<String> = []
+    var isLoadingFeeds = false
+    var savingIDs: Set<String> = []
+
+    // MARK: Briefs
+
+    var briefs: [String: Brief] = [:]
+    var briefIDs: Set<String> = []
+    /// Video ID → when its brief started, for elapsed-time feedback.
+    var writingBriefs: [String: Date] = [:]
+    var briefErrors: [String: String] = [:]
+    private var briefTasks: [String: Task<Void, Never>] = [:]
+    /// Videos waiting for a free agent slot, oldest first.
+    var queuedBriefs: [String] = []
+    private let maxConcurrentBriefs = 2
+    /// Empty means the first installed agent.
+    var briefAgentChoice: String {
+        didSet { UserDefaults.standard.set(briefAgentChoice, forKey: Self.briefAgentKey) }
+    }
 
     // MARK: Agent integration
 
@@ -175,6 +222,8 @@ final class AppState {
     private var didStart = false
     private var isStarting = false
     private var pendingEvidenceLink: EvidenceLink?
+    private var pendingBrief = false
+    private var pendingTab: DetailTab?
 
     var cliExecutable: String? { CLIIntegration.findExecutable(override: cliPath) }
     var canInstallAgentSkill: Bool {
@@ -190,12 +239,20 @@ final class AppState {
     private static let libraryKey = "libraryPath"
     private static let ytDlpKey = "ytDlpPath"
     private static let selectionKey = "selectedVideoID"
+    private static let channelsKey = "inboxFollowedChannels"
+    private static let briefAgentKey = "briefAgent"
     private var searchTask: Task<Void, Never>?
 
     init() {
         libraryPath = UserDefaults.standard.string(forKey: Self.libraryKey) ?? ""
         ytDlpPath = UserDefaults.standard.string(forKey: Self.ytDlpKey) ?? ""
         cliPath = UserDefaults.standard.string(forKey: "agentCLIPath") ?? ""
+        briefAgentChoice = UserDefaults.standard.string(forKey: Self.briefAgentKey) ?? ""
+        autoBrief = UserDefaults.standard.object(forKey: "autoBrief") as? Bool ?? true
+        var seen = Set<String>()
+        channels = (UserDefaults.standard.string(forKey: Self.channelsKey) ?? "")
+            .split(separator: ",").map(String.init)
+            .filter { PublicChannelFeed.validChannelID($0) && seen.insert($0).inserted }
     }
 
     // MARK: Requests
@@ -222,15 +279,30 @@ final class AppState {
         isStarting = true
         await loadDoctor()
         await loadList()
-        if let stored = UserDefaults.standard.string(forKey: Self.selectionKey) {
-            selection = stored
-            await loadDetail(id: stored)
+        if channels.isEmpty && !allVideos.isEmpty { destination = .library }
+        #if DEBUG
+        // Screenshot routes: -qa.route library|inbox, -qa.search WORDS, -qa.tab transcript.
+        let qa = UserDefaults.standard
+        if qa.string(forKey: "qa.route") == "library" { destination = .library }
+        if let words = qa.string(forKey: "qa.search") { searchText = words }
+        if let tab = qa.string(forKey: "qa.tab").flatMap(DetailTab.init(rawValue:)) { pendingTab = tab }
+        if let id = qa.string(forKey: "qa.save") {
+            Task {
+                await refreshFeeds()
+                if let video = inboxVideo(id) { await save(video) }
+            }
         }
+        if let link = qa.string(forKey: "qa.open").flatMap(URL.init(string:)), let parsed = EvidenceLink(url: link) {
+            pendingEvidenceLink = parsed
+            pendingBrief = !(link.query?.contains("t=") ?? false)
+        }
+        #endif
         didStart = true
+        Task { await refreshFeeds() }
         isStarting = false
         if let link = pendingEvidenceLink {
             pendingEvidenceLink = nil
-            await openEvidence(link)
+            await openEvidence(link, brief: pendingBrief)
         }
     }
 
@@ -264,23 +336,27 @@ final class AppState {
     func loadList() async {
         isLoadingList = true
         defer { isLoadingList = false }
-        let filter = searchScope == .titles ? searchText.trimmingCharacters(in: .whitespaces) : ""
         do {
             let library = activeLibrary
             var all: [VideoSummary] = []
             var offset = 0
             while true {
                 let payload: ListPayload = try await Engine.shared.call(
-                    request("list").with("query", filter.isEmpty ? nil : filter).with("limit", 100).with("offset", offset).document
+                    request("list").with("limit", 100).with("offset", offset).document
                 )
-                guard library == activeLibrary,
-                      filter == (searchScope == .titles ? searchText.trimmingCharacters(in: .whitespaces) : "") else { return }
+                guard library == activeLibrary else { return }
                 all.append(contentsOf: payload.videos)
                 if payload.videos.count < 100 { break }
                 offset += payload.videos.count
             }
             var seen: Set<String> = []
-            videos = all.filter { seen.insert($0.id).inserted }
+            allVideos = all.filter { seen.insert($0.id).inserted }
+            let store = BriefStore(library: library)
+            let ids = store.ids()
+            var loaded: [String: Brief] = [:]
+            for id in ids { loaded[id] = briefs[id] ?? store.load(id) }
+            briefIDs = ids
+            briefs = loaded
         } catch {
             report(error, title: "Could not list saved videos")
         }
@@ -293,10 +369,14 @@ final class AppState {
             outline = nil
             return
         }
-        showingInbox = false
         guard selection != id else { return }
         selection = id
         highlightedPassage = nil
+        guard isSaved(id) else {
+            transcript = nil
+            outline = nil
+            return
+        }
         await loadDetail(id: id)
     }
 
@@ -322,43 +402,34 @@ final class AppState {
 
     func scheduleSearch(immediate: Bool = false) {
         searchTask?.cancel()
-        let scope = searchScope
-        let text = searchText
+        let text = searchQuery
+        guard text.count >= 2 else {
+            searchHits = []
+            return
+        }
         searchTask = Task { [weak self] in
             if !immediate {
                 try? await Task.sleep(nanoseconds: 220_000_000)
             }
             guard !Task.isCancelled, let self else { return }
-            if scope == .titles {
-                await self.loadList()
-            } else if text.trimmingCharacters(in: .whitespaces).count < 2 {
-                self.searchHits = []
-            } else {
-                await self.performSearch()
-            }
+            await self.performSearch()
         }
     }
 
     func performSearch() async {
-        let words = searchText.trimmingCharacters(in: .whitespaces)
+        let words = searchQuery
         guard words.count >= 2 else {
             searchHits = []
             return
         }
-        var request = request("search")
+        let request = request("search")
             .with("query", words)
-            .with("limit", 60)
+            .with("limit", 40)
             .with("context", 15)
             .with("match", "all")
-        if searchScope == .thisVideo {
-            guard let selection else {
-                searchHits = []
-                return
-            }
-            request = request.with("video", selection)
-        }
         do {
             let payload: SearchPayload = try await Engine.shared.call(request.document)
+            guard words == searchQuery else { return }
             searchHits = payload.hits
         } catch let error as EngineErrorBody where error.code == "invalid_query" {
             searchHits = []
@@ -370,8 +441,8 @@ final class AppState {
 
     /// Open a search hit: load its video and highlight the passage.
     func open(hit: SearchHit) async {
-        showingInbox = false
         let target = hit.videoId
+        path = [target]
         if selection != target {
             selection = target
             await loadDetail(id: target)
@@ -444,7 +515,8 @@ final class AppState {
                     message: existing > 0 && saved == 0 ? "\(existing) video\(existing == 1 ? " was" : "s were") already in the library." : "Captions are stored locally and ready to read."
                 )
                 if let first = importItems.first(where: { $0.status == .saved || $0.status == .existing })?.id {
-                    await select(first)
+                    if autoBrief, brief(for: first) == nil { writeBrief(for: first) }
+                    open(first)
                 }
                 showAddSheet = false
             } else if failed == 0 {
@@ -513,6 +585,161 @@ final class AppState {
         change(&importItems[index])
     }
 
+    // MARK: Inbox
+
+    /// Uploads from the last seven days across followed channels, newest first.
+    var inboxVideos: [InboxVideo] {
+        let now = Date()
+        return PublicChannelFeed.recent(Array(feeds.values), since: now.addingTimeInterval(-7 * 86_400), now: now)
+    }
+
+    func uploads(for channel: String) -> [InboxVideo] {
+        feeds[channel]?.videos.sorted { $0.published > $1.published } ?? []
+    }
+
+    func channelName(_ id: String) -> String { feeds[id]?.title ?? "Channel" }
+
+    func refreshFeeds() async {
+        let ids = channels
+        guard !ids.isEmpty, !isLoadingFeeds else { return }
+        isLoadingFeeds = true
+        defer { isLoadingFeeds = false }
+        await withTaskGroup(of: (String, PublicChannelFeed?).self) { group in
+            for id in ids { group.addTask { (id, try? await PublicChannelFeed.fetch(id)) } }
+            for await (id, feed) in group {
+                guard channels.contains(id) else { continue }
+                if let feed { feeds[id] = feed; failedFeeds.remove(id) } else { failedFeeds.insert(id) }
+            }
+        }
+    }
+
+    /// Accepts a channel ID, a /channel/ link, an @handle, or any video link.
+    func follow(_ input: String) async throws {
+        let id = try await PublicChannelFeed.resolveChannel(input)
+        guard !channels.contains(id) else { throw InboxFeedError.alreadyFollowing }
+        guard channels.count < PublicChannelFeed.maximumChannels else { throw InboxFeedError.tooMany }
+        let feed = try await PublicChannelFeed.fetch(id)
+        channels.append(id)
+        feeds[id] = feed
+        failedFeeds.remove(id)
+    }
+
+    func follow(ids: [String]) async {
+        let additions = ids.filter { !channels.contains($0) }.prefix(PublicChannelFeed.maximumChannels - channels.count)
+        channels.append(contentsOf: additions)
+        await refreshFeeds()
+    }
+
+    func unfollow(_ id: String) {
+        channels.removeAll { $0 == id }
+        feeds[id] = nil
+        failedFeeds.remove(id)
+        if destination == .channel(id) { destination = .inbox }
+    }
+
+    /// One-click save from the Inbox: captions are fetched, then a brief is
+    /// written in the background. No sheet, no form.
+    func save(_ video: InboxVideo) async {
+        guard !savingIDs.contains(video.id), !isSaved(video.id) else { return }
+        savingIDs.insert(video.id)
+        defer { savingIDs.remove(video.id) }
+        do {
+            let _: SavedVideo = try await Engine.shared.call(request("add").with("url", video.url.absoluteString).document)
+            await loadList()
+            await loadDoctor()
+            if autoBrief { writeBrief(for: video.id) }
+            if selection == video.id { await loadDetail(id: video.id) }
+        } catch {
+            report(error, title: "Couldn’t save “\(video.title)”")
+        }
+    }
+
+    // MARK: Briefs
+
+    var briefAgent: BriefAgent? { BriefAgent(rawValue: briefAgentChoice) }
+    var resolvedBriefAgent: BriefAgent? { BriefAgent.resolve(preferred: briefAgent)?.0 }
+
+    func brief(for id: String) -> Brief? { briefs[id] }
+
+    func isWritingBrief(_ id: String) -> Bool { writingBriefs[id] != nil }
+
+    func inboxVideo(_ id: String) -> InboxVideo? {
+        for feed in feeds.values { if let video = feed.videos.first(where: { $0.id == id }) { return video } }
+        return nil
+    }
+
+    /// Show a video page: its brief by default, or a transcript position.
+    func open(_ id: String, tab: DetailTab = .brief, at seconds: Double? = nil) {
+        searchText = ""
+        detailTab = tab
+        path = [id]
+        Task {
+            await select(id)
+            if let seconds { jumpTo(seconds: seconds) }
+        }
+    }
+
+    /// Writes (or rewrites) a brief with the user's own agent. Runs in the
+    /// background; several can run at once.
+    func writeBrief(for id: String) {
+        guard writingBriefs[id] == nil, !queuedBriefs.contains(id) else { return }
+        guard writingBriefs.count < maxConcurrentBriefs else {
+            briefErrors[id] = nil
+            queuedBriefs.append(id)
+            return
+        }
+        guard let (agent, executable) = BriefAgent.resolve(preferred: briefAgent) else {
+            briefErrors[id] = BriefError.noAgent.localizedDescription
+            return
+        }
+        briefErrors[id] = nil
+        writingBriefs[id] = Date()
+        let library = activeLibrary
+        let request = request("transcript").with("video", id).document
+        briefTasks[id] = Task { [weak self] in
+            do {
+                let payload: TranscriptPayload = try await Engine.shared.call(request)
+                let source = BriefSource(
+                    videoID: id,
+                    title: payload.video.title,
+                    channel: payload.video.channel,
+                    duration: payload.video.durationS,
+                    chapters: payload.video.chapters.map { ($0.start, $0.title) },
+                    passages: payload.passages.map { .init(start: $0.start, text: $0.text) }
+                )
+                let brief = try await BriefWriter.write(source: source, agent: agent, executable: executable)
+                try BriefStore(library: library).save(brief)
+                guard let self, self.activeLibrary == library else { return }
+                self.briefs[id] = brief
+                self.briefIDs.insert(id)
+            } catch IntegrationError.cancelled {
+            } catch {
+                guard let self else { return }
+                self.briefErrors[id] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+            guard let self else { return }
+            self.writingBriefs[id] = nil
+            self.briefTasks[id] = nil
+            if !self.queuedBriefs.isEmpty { self.writeBrief(for: self.queuedBriefs.removeFirst()) }
+        }
+    }
+
+    /// Queue briefs for every saved video that doesn't have one.
+    func writeMissingBriefs() {
+        for video in allVideos where briefs[video.id] == nil && writingBriefs[video.id] == nil {
+            writeBrief(for: video.id)
+        }
+    }
+
+    var missingBriefCount: Int { allVideos.filter { briefs[$0.id] == nil }.count }
+
+    func cancelBrief(for id: String) {
+        queuedBriefs.removeAll { $0 == id }
+        briefTasks[id]?.cancel()
+    }
+
+    func isQueued(_ id: String) -> Bool { queuedBriefs.contains(id) }
+
     // MARK: Agent handoff and evidence navigation
 
     func prepareHandoff(scope: EvidenceScope = .video, forRepo: Bool = false) {
@@ -532,20 +759,31 @@ final class AppState {
             banner = Banner(kind: .error, title: "Invalid evidence link", message: "Use ytmd://video/VIDEO_ID?t=SECONDS. Links can only open saved videos in the current library.")
             return
         }
+        // Without a timestamp, a link opens the video's brief.
+        let brief = !(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "t" } ?? false)
         if !didStart {
             pendingEvidenceLink = link
+            pendingBrief = brief
         } else {
-            Task { await openEvidence(link) }
+            Task { await openEvidence(link, brief: brief) }
         }
     }
 
-    private func openEvidence(_ link: EvidenceLink) async {
+    private func openEvidence(_ link: EvidenceLink, brief: Bool = false) async {
+        path = [link.videoID]
         selection = link.videoID
         highlightedPassage = nil
         await loadDetail(id: link.videoID)
         guard selection == link.videoID, transcript?.video.id == link.videoID else { return }
-        detailTab = .transcript
-        jumpTo(seconds: link.seconds)
+        if let tab = pendingTab {
+            pendingTab = nil
+            detailTab = tab
+            if tab == .transcript { jumpTo(seconds: link.seconds) }
+        } else if brief {
+            detailTab = .brief
+        } else {
+            jumpTo(seconds: link.seconds)
+        }
     }
 
     func jumpTo(seconds: Double) {
@@ -675,6 +913,9 @@ final class AppState {
                 transcript = nil
                 outline = nil
             }
+            BriefStore(library: activeLibrary).remove(payload.id)
+            briefs[payload.id] = nil
+            briefIDs.remove(payload.id)
             await loadDoctor()
             await loadList()
             banner = Banner(kind: .success, title: "Removed from the library", message: title)

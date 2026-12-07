@@ -1,94 +1,164 @@
 import SwiftUI
 import YtmdIntegration
 
+/// One video: a header with the thumbnail and the actions that matter, then
+/// the Brief, Transcript, Outline, or Details below it.
 struct VideoDetailView: View {
     @Environment(AppState.self) private var state
-    @State private var confirmingRemoval = false
+    let id: String
 
     var body: some View {
-        @Bindable var state = state
-        if let payload = state.transcript {
-            // Leading alignment keeps the section picker, header, and reading
-            // column on the same left edge.
-            VStack(alignment: .leading, spacing: 0) {
-                header(payload)
-                Divider()
+        Group {
+            if let payload = state.transcript, payload.video.id == id {
                 content(payload)
-            }
-            .confirmationDialog(
-                "Remove “\(payload.video.title)”?",
-                isPresented: $confirmingRemoval,
-                titleVisibility: .visible
-            ) {
-                Button("Remove from Library", role: .destructive) {
-                    Task { await state.remove(videoID: payload.video.id, title: payload.video.title) }
-                }
-                Button("Keep", role: .cancel) {}
-            } message: {
-                Text("Deletes the saved captions and generated Markdown for this video. It cannot be undone.")
+            } else if !state.isSaved(id), let video = state.inboxVideo(id) {
+                UnsavedVideoView(video: video)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .task(id: id) { await state.select(id) }
+        .navigationTitle(state.transcript?.video.title ?? "")
     }
 
-    private func header(_ payload: TranscriptPayload) -> some View {
-        let video = payload.video
+    private func content(_ payload: TranscriptPayload) -> some View {
         @Bindable var state = state
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Rectangle().fill(Theme.green).frame(width: 20, height: 2)
-                Text("FIELD NOTES").tracking(2)
-                Spacer()
-                Text(video.durationS.map(Format.timestamp) ?? "")
-            }.font(.caption.monospaced()).foregroundStyle(Theme.muted)
-            Text(video.title)
-                .font(.system(size: 32, weight: .medium, design: .serif))
-                .foregroundStyle(Theme.ink).textSelection(.enabled)
-                .lineLimit(3).help(video.title)
-            HStack(spacing: 10) {
-                Picker("Reading view", selection: $state.detailTab) {
+        return VStack(spacing: 0) {
+            switch state.detailTab {
+            case .brief:
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            VideoHeader(video: payload.video)
+                            BriefView(video: payload.video)
+                        }
+                        .frame(maxWidth: Theme.Metrics.readingWidth, alignment: .leading)
+                        .padding(.horizontal, Theme.Metrics.wide)
+                        .padding(.bottom, Theme.Metrics.section)
+                        .frame(maxWidth: .infinity)
+                    }
+                    #if DEBUG
+                    .task(id: state.brief(for: payload.video.id)?.createdAt) {
+                        // `-qa.anchor moments` scrolls to the key moments for screenshots.
+                        if let anchor = UserDefaults.standard.string(forKey: "qa.anchor") {
+                            try? await Task.sleep(nanoseconds: 300_000_000)
+                            proxy.scrollTo(anchor, anchor: .top)
+                        }
+                    }
+                    #endif
+                }
+            case .transcript:
+                TranscriptView(payload: payload)
+            case .outline:
+                OutlineView(payload: payload)
+            case .info:
+                InfoView(payload: payload)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("View", selection: $state.detailTab) {
                     ForEach(DetailTab.allCases) { tab in Text(tab.label).tag(tab) }
-                }.labelsHidden().pickerStyle(.menu).fixedSize().accessibilityLabel("Reading view")
-                Text(video.channel).font(.callout).foregroundStyle(Theme.muted).lineLimit(1)
-                Spacer()
-                Button("Apply to Repo…") { state.prepareHandoff(forRepo: true) }
-                    .buttonStyle(.borderedProminent)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    state.prepareHandoff()
+                } label: {
+                    Label("Ask Your Agent", systemImage: "bubble.left.and.text.bubble.right")
+                }
+                .help("Copy a request for Pi, Codex, or Claude Code with this video as evidence (⇧⌘A)")
                 Menu {
-                    Button("Use with Agent…") { state.prepareHandoff() }
-                    Button("Open on YouTube") { if let url = URL(string: video.url) { NSWorkspace.shared.open(url) } }
+                    Button("Open on YouTube") { if let url = URL(string: payload.video.url) { NSWorkspace.shared.open(url) } }
+                    Button("Apply to a Repo…") { state.prepareHandoff(forRepo: true) }
                     Divider()
                     Button("Copy Transcript") { state.copyTranscript() }
-                    Button("Copy Markdown") { Task { await state.copyMarkdown(videoID: video.id) } }
-                    Divider()
-                    Button("Reveal Markdown in Finder") { state.reveal(video.path) }
+                    Button("Copy Markdown") { Task { await state.copyMarkdown(videoID: payload.video.id) } }
+                    Button("Reveal Markdown in Finder") { state.reveal(payload.video.path) }
                     Button("Import Captions File…") {
-                        Task { await state.importCaptionsFile(videoID: video.id, title: video.title, language: video.lang) }
+                        Task { await state.importCaptionsFile(videoID: payload.video.id, title: payload.video.title, language: payload.video.lang) }
                     }
                     Divider()
-                    Button("Remove from Library…", role: .destructive) { confirmingRemoval = true }
+                    Button("Remove from Library…", role: .destructive) { state.pendingRemoval = payload.video.id }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("More actions for this video")
-
+                .help("More actions")
             }
-            .controlSize(.regular)
         }
-        .padding(.horizontal, Theme.Metrics.wide)
-        .padding(.vertical, Theme.Metrics.group)
     }
+}
 
-    @ViewBuilder
-    private func content(_ payload: TranscriptPayload) -> some View {
-        switch state.detailTab {
-        case .transcript:
-            TranscriptView(payload: payload)
-        case .outline:
-            OutlineView(payload: payload)
-        case .info:
-            InfoView(payload: payload)
+struct VideoHeader: View {
+    @Environment(\.openURL) private var openURL
+    let video: VideoInfo
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 20) {
+            Button {
+                if let url = URL(string: video.url) { openURL(url) }
+            } label: {
+                Thumbnail(id: video.id, duration: video.durationS, radius: Theme.Metrics.cardRadius)
+                    .frame(width: 200)
+                    .overlay {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(.black.opacity(0.55), in: Circle())
+                    }
+            }
+            .buttonStyle(.plain)
+            .help("Watch on YouTube")
+            .accessibilityLabel("Watch on YouTube")
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(video.title)
+                    .font(Theme.Fonts.videoTitle)
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                HStack(spacing: 6) {
+                    Text(video.channel.isEmpty ? "Unknown channel" : video.channel).fontWeight(.medium)
+                    if let length = video.durationS { Text("·"); Text(Format.length(length)) }
+                    if let uploaded = Format.uploaded(video.uploadedAt) { Text("·"); Text(uploaded) }
+                }
+                .font(.callout)
+                .foregroundStyle(Theme.muted)
+                ProvenanceBadge(captions: video.captions, lang: video.lang, format: video.captionFormat)
+            }
         }
+        .padding(.top, 28)
+        .padding(.bottom, 26)
+    }
+}
+
+/// Shown when a feed video is opened before it is saved.
+struct UnsavedVideoView: View {
+    @Environment(AppState.self) private var state
+    let video: InboxVideo
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Thumbnail(id: video.id, radius: Theme.Metrics.cardRadius).frame(width: 360)
+            Text(video.title).font(Theme.Fonts.videoTitle).multilineTextAlignment(.center).frame(maxWidth: 520)
+            Text("\(video.channel) · \(Format.ago(video.published))").foregroundStyle(Theme.muted)
+            HStack {
+                Link("Watch on YouTube", destination: video.url).controlSize(.large)
+                Button {
+                    Task { await state.save(video) }
+                } label: {
+                    if state.savingIDs.contains(video.id) { ProgressView().controlSize(.small) } else { Label("Save & Brief", systemImage: "sparkles") }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -155,15 +225,15 @@ struct TranscriptView: View {
         }
     }
 
+    /// Chapter headings go before the first passage that starts at or after
+    /// the chapter, so a heading never sits above earlier speech.
     private var rows: [Row] {
         var rows: [Row] = []
-        var seen: Set<Int> = []
+        var chapters = payload.video.chapters.sorted { $0.start < $1.start }[...]
         for passage in payload.passages {
-            for number in passage.chapters where !seen.contains(number) {
-                if let chapter = payload.video.chapters.first(where: { $0.number == number }) {
-                    seen.insert(number)
-                    rows.append(.chapter(chapter))
-                }
+            while let next = chapters.first, next.start <= passage.start + 1 {
+                rows.append(.chapter(next))
+                chapters = chapters.dropFirst()
             }
             rows.append(.passage(passage))
         }
