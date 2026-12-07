@@ -793,6 +793,10 @@ final class AppState {
     }
 
     func jumpTo(seconds: Double) {
+        if isPlayerVisible, let id = playerVideoID, id == transcript?.video.id {
+            seek(to: seconds)
+            return
+        }
         detailTab = .transcript
         highlightedPassage = transcript?.passages.last(where: { $0.start <= seconds + 0.001 })?.passageIndex ?? transcript?.passages.first?.passageIndex
     }
@@ -994,5 +998,48 @@ final class AppState {
     /// Inbox uploads whose brief says they are worth watching or skimming.
     var inboxWorthCount: Int {
         inboxVideos.filter { Digest.isWorthYourTime(brief(for: $0.id)) }.count
+    }
+
+    // MARK: Player
+
+    /// The video whose playhead is tracked. Kept when the player is hidden so
+    /// returning to the page resumes where it was.
+    var playerVideoID: String?
+    /// Player views on screen; layout changes can briefly show two.
+    private var attachedPlayers = 0
+    var isPlayerVisible: Bool { attachedPlayers > 0 }
+    /// Seconds into the video, reported by the embedded player about four times a second.
+    var playhead: Double = 0
+    var isPlaying = false
+    /// The next request for the player. The player clears it once applied.
+    var playerCommand: PlayerCommand?
+
+    func attachPlayer(_ videoID: String) {
+        if playerVideoID != videoID {
+            playerVideoID = videoID
+            playhead = 0
+            isPlaying = false
+            playerCommand = nil
+        }
+        attachedPlayers += 1
+    }
+
+    func detachPlayer() {
+        attachedPlayers = max(0, attachedPlayers - 1)
+        if !isPlayerVisible { isPlaying = false }
+    }
+
+    /// Seeks the in-app player and, by default, plays from there. The player
+    /// lives on the brief, so other views return to it.
+    func seek(to seconds: Double, play: Bool = true) {
+        detailTab = .brief
+        // From the transcript tab the player is off screen; it resumes here when shown.
+        if !isPlayerVisible, let id = transcript?.video.id { playerVideoID = id }
+        playhead = seconds
+        playerCommand = PlayerCommand(action: .seek(seconds, play: play))
+    }
+
+    func togglePlayback() {
+        playerCommand = PlayerCommand(action: .toggle)
     }
 }

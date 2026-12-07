@@ -104,6 +104,7 @@ struct ContentView: View {
                 else { AgentHandoffView(handoff: handoff) }
             }.environment(state)
         }
+        .setupGate()
         .confirmationDialog(
             "Remove “\(state.pendingRemoval.flatMap { state.savedVideo($0)?.title } ?? "this video")”?",
             isPresented: Binding(get: { state.pendingRemoval != nil }, set: { if !$0 { state.pendingRemoval = nil } }),
