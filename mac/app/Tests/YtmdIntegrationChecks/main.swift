@@ -211,6 +211,87 @@ var checks: [(String, () async throws -> Void)] = [
     ("invalid override does not silently fall back", {
         try expect(CLIIntegration.findExecutable(override: "/no/such/ytmd") == nil)
     }),
+    ("bundled CLI is found only when nothing is on PATH", {
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent("ytmd-bundle-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let resources = root.appendingPathComponent("ytmd.app/Contents/Resources")
+        let bin = root.appendingPathComponent("bin")
+        try fm.createDirectory(at: resources.appendingPathComponent("cli"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+        try "#!/bin/sh\n".write(to: resources.appendingPathComponent("cli/ytmd"), atomically: true, encoding: .utf8)
+        let bundled = BundledCLI.script(resources: resources)
+        try expect(bundled?.hasSuffix("ytmd.app/Contents/Resources/cli/ytmd") == true && BundledCLI.isBundled(bundled ?? ""))
+        try expect(BundledCLI.usableScript(resources: resources, pythonSupported: false) == nil, "old Python hides the bundled copy")
+        let empty = ["PATH": bin.path]
+        try expect(CLIIntegration.findExecutable(environment: empty, fallback: bundled) == bundled)
+        try expect(CLIIntegration.findExecutable(override: "/no/such/ytmd", environment: empty, fallback: bundled) == nil)
+        let installed = bin.appendingPathComponent("ytmd")
+        try "#!/bin/sh\n".write(to: installed, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: installed.path)
+        try expect(CLIIntegration.findExecutable(environment: empty, fallback: bundled) == installed.path)
+        try expect(BundledCLI.script(resources: root) == nil)
+    }),
+    ("bundled CLI runs with the system Python, not its shebang", {
+        guard BundledCLI.systemPythonSupported else { print("SKIP system Python 3.9+ not available"); return }
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent("ytmd-py-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let script = root.appendingPathComponent("ytmd.app/Contents/Resources/cli/ytmd")
+        try fm.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Not executable and with a bogus shebang: only `python3 script` works.
+        try "#!/no/such/interpreter\nimport json\nprint(json.dumps(dict(version='0.7.0', ok=True, library='/tmp/l', fts5=True)))\n".write(to: script, atomically: true, encoding: .utf8)
+        let diagnostics = try await CLIIntegration.diagnose(executable: script.path)
+        try expect(diagnostics.version == "0.7.0")
+    }),
+    ("Python version gate requires 3.9 or newer", {
+        for ok in ["Python 3.9.6", "Python 3.12.1\n", "Python 4.0"] { try expect(BundledCLI.supports(pythonVersion: ok), ok) }
+        for bad in ["Python 3.8.18", "Python 2.7.18", "python 3.11", "", "Python", "xcrun: error: invalid active developer path"] {
+            try expect(!BundledCLI.supports(pythonVersion: bad), bad)
+        }
+    }),
+    ("setup copies the CLI to Application Support and links it in a temp HOME", {
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent("ytmd-setup-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let home = root.appendingPathComponent("home"), source = root.appendingPathComponent("cli")
+        try fm.createDirectory(at: source, withIntermediateDirectories: true)
+        for name in BundledCLI.files { try "v1 \(name)".write(to: source.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+        let link = BundledCLI.link(home: home)
+        let script = BundledCLI.stableDirectory(home: home).appendingPathComponent("ytmd")
+        try expect(try BundledCLI.install(from: source, home: home) == .linked(link.path))
+        try expect(try fm.destinationOfSymbolicLink(atPath: link.path) == script.path)
+        try expect(fm.isExecutableFile(atPath: link.path))
+        try expect(try String(contentsOf: BundledCLI.stableDirectory(home: home).appendingPathComponent("SKILL.md"), encoding: .utf8) == "v1 SKILL.md")
+        try "v2 ytmd".write(to: source.appendingPathComponent("ytmd"), atomically: true, encoding: .utf8)
+        try expect(try BundledCLI.install(from: source, home: home) == .linked(link.path), "rerun refreshes in place")
+        try expect(try String(contentsOf: link, encoding: .utf8) == "v2 ytmd")
+        try fm.removeItem(at: link)
+        try "someone else's".write(to: link, atomically: true, encoding: .utf8)
+        try expect(try BundledCLI.install(from: source, home: home) == .keptExisting(link.path))
+        try expect(try String(contentsOf: link, encoding: .utf8) == "someone else's", "never replaces a file it did not create")
+        try fm.removeItem(at: link)
+        try fm.createSymbolicLink(atPath: link.path, withDestinationPath: root.appendingPathComponent("gone").path)
+        try expect(try BundledCLI.install(from: source, home: home) == .linked(link.path), "replaces a dangling link")
+        try expect(BundledCLI.path("/usr/bin:\(home.path)/.local/bin/", contains: home.path + "/.local/bin"))
+        try expect(!BundledCLI.path("/usr/bin:/bin", contains: home.path + "/.local/bin"))
+    }),
+    ("setup is offered only when the CLI or skill is missing", {
+        let fm = FileManager.default, home = fm.temporaryDirectory.appendingPathComponent("ytmd-home-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+        let bin = home.appendingPathComponent("bin")
+        try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+        let env = ["PATH": bin.path]
+        try expect(!BundledCLI.setupNeeded(home: home, environment: env, bundled: nil), "nothing to offer without a bundled CLI")
+        try expect(BundledCLI.setupNeeded(home: home, environment: env, bundled: "/x"))
+        let cli = bin.appendingPathComponent("ytmd")
+        try "#!/bin/sh\n".write(to: cli, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli.path)
+        try expect(BundledCLI.setupNeeded(home: home, environment: env, bundled: "/x"), "skill still missing")
+        let skill = home.appendingPathComponent(".claude/skills/ytmd/SKILL.md")
+        try fm.createDirectory(at: skill.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "skill".write(to: skill, atomically: true, encoding: .utf8)
+        try expect(!BundledCLI.setupNeeded(home: home, environment: env, bundled: "/x"))
+        try fm.createDirectory(at: home.appendingPathComponent(".codex"), withIntermediateDirectories: true)
+        try expect(BundledCLI.detectedAgents(home: home, environment: env) == [.claude, .codex], "found by their home folders")
+    }),
     ("canonical library comparison", {
         try expect(CLIIntegration.sameLibrary("/tmp/foo/../lib", "/tmp/lib/"))
         try expect(!CLIIntegration.sameLibrary("/tmp/one", "/tmp/two"))

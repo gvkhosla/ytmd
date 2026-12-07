@@ -159,7 +159,9 @@ public enum CLIIntegration {
         return result
     }
 
-    public static func findExecutable(override: String = "", environment: [String: String] = environment()) -> String? {
+    /// A chosen override, else the first ytmd on PATH, else the copy bundled
+    /// in the app (when the system Python can run it).
+    public static func findExecutable(override: String = "", environment: [String: String] = environment(), fallback: @autoclosure () -> String? = BundledCLI.usableScript()) -> String? {
         if !override.isEmpty {
             let path = (override as NSString).expandingTildeInPath
             return FileManager.default.isExecutableFile(atPath: path) ? path : nil
@@ -168,11 +170,25 @@ public enum CLIIntegration {
             let path = String(directory) + "/ytmd"
             if FileManager.default.isExecutableFile(atPath: path) { return path }
         }
-        return nil
+        return fallback()
+    }
+
+    /// The copy inside the app bundle, if it ships one.
+    public static var bundledCLI: String? { BundledCLI.script() }
+
+    /// The bundled copy runs with the system Python whose version was
+    /// checked, not whatever `python3` its shebang finds first on PATH.
+    static func invocation(_ executable: String, _ arguments: [String]) -> (String, [String]) {
+        BundledCLI.isBundled(executable) ? (BundledCLI.python, [executable] + arguments) : (executable, arguments)
+    }
+
+    static func run(_ executable: String, _ arguments: [String], environment: [String: String] = environment()) async throws -> CommandResult {
+        let (program, argv) = invocation(executable, arguments)
+        return try await CommandRunner.run(executable: program, arguments: argv, environment: environment)
     }
 
     public static func diagnose(executable: String) async throws -> CLIDiagnostics {
-        let result = try await CommandRunner.run(executable: executable, arguments: ["doctor", "--json"], environment: environment())
+        let result = try await run(executable, ["doctor", "--json"])
         guard result.status == 0 || result.status == 1,
               let data = try? JSONDecoder().decode(CLIDiagnostics.self, from: result.stdout) else {
             throw IntegrationError.invalidResponse
@@ -181,7 +197,7 @@ public enum CLIIntegration {
     }
 
     public static func skillStatus(executable: String) async throws -> [InstalledSkill] {
-        let result = try await CommandRunner.run(executable: executable, arguments: ["skill", "--agent", "all", "--status", "--json"], environment: environment())
+        let result = try await run(executable, ["skill", "--agent", "all", "--status", "--json"])
         struct Status: Decodable { let files: [InstalledSkill] }
         guard result.status == 0 else {
             struct Failure: Decodable {
@@ -205,7 +221,7 @@ public enum CLIIntegration {
     public static func installSkill(executable: String, target: AgentTarget, library: String) async throws {
         var env = environment()
         env["YTMD_DIR"] = library
-        let result = try await CommandRunner.run(executable: executable, arguments: ["skill", "--agent", target.rawValue, "--json"], environment: env)
+        let result = try await run(executable, ["skill", "--agent", target.rawValue, "--json"], environment: env)
         guard result.status == 0 else {
             let message = String(data: result.stderr, encoding: .utf8) ?? "Skill installation failed."
             throw IntegrationError.commandFailed(message.isEmpty ? "Skill installation failed." : message)
