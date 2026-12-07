@@ -67,7 +67,8 @@ struct DigestRow: View {
     private var meta: some View {
         HStack(spacing: 0) {
             if gist != nil {
-                Text(item.title + "  ·  ").lineLimit(1).truncationMode(.tail)
+                Text(item.title).lineLimit(1).truncationMode(.tail)
+                Text("  ·  ").fixedSize()
             }
             Text(metaParts.joined(separator: "  ·  ")).lineLimit(1).fixedSize()
         }

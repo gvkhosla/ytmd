@@ -80,8 +80,8 @@ class LandingPage(unittest.TestCase):
         self.assertTrue(any(a.get("href") == "./mac/" for _, a in self.doc.elements))
         self.assertIn("https://gvkhosla.github.io/ytmd/mac/", (SITE / "sitemap.xml").read_text())
         hrefs = {a["href"] for tag, a in page.elements if tag == "a"}
-        self.assertIn("https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.2", hrefs)
-        self.assertIn("not notarized", page.text["main"])
+        self.assertIn("https://github.com/gvkhosla/ytmd/releases/tag/mac-v0.3.0", hrefs)
+        self.assertIn("not notarized", page.text["main"].lower())
         self.assertIn("No Google sign-in", page.text["main"])
         # Briefs are the headline; their limits must stay visible.
         self.assertIn("Quotes are checked; interpretations aren’t", page.text["main"])

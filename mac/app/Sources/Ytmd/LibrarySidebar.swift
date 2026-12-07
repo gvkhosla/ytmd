@@ -30,7 +30,7 @@ struct LibrarySidebar: View {
                 Button {
                     following = true
                 } label: {
-                    Label("Follow a Channel…", systemImage: "plus")
+                    Label { Text("Follow a Channel…") } icon: { Image(systemName: "plus").foregroundStyle(Theme.muted) }
                         .foregroundStyle(Theme.muted)
                 }
                 .buttonStyle(.plain)
@@ -53,7 +53,8 @@ struct LibrarySidebar: View {
         Label {
             Text(title).lineLimit(1)
         } icon: {
-            Image(systemName: icon)
+            // Monochrome: the accent colour is reserved for time and "verified".
+            Image(systemName: icon).foregroundStyle(Theme.muted)
         }
         .badge(count > 0 ? Text("\(count)").font(Theme.Fonts.caption).monospacedDigit().foregroundStyle(quiet ? Theme.faint : Theme.muted) : nil)
         .tag(destination)
