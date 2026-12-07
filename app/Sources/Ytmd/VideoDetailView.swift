@@ -1,4 +1,5 @@
 import SwiftUI
+import YtmdIntegration
 
 struct VideoDetailView: View {
     @Environment(AppState.self) private var state
@@ -11,20 +12,7 @@ struct VideoDetailView: View {
             // column on the same left edge.
             VStack(alignment: .leading, spacing: 0) {
                 header(payload)
-                Divider().overlay(Theme.hairline)
-                Picker("Section", selection: $state.detailTab) {
-                    ForEach(DetailTab.allCases) { tab in
-                        Text(tab.label).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .padding(.horizontal, Theme.Metrics.wide)
-                .padding(.vertical, 10)
-                .frame(maxWidth: 340, alignment: .leading)
-                .accessibilityLabel("Video detail section")
-
-                Divider().overlay(Theme.hairline)
+                Divider()
                 content(payload)
             }
             .confirmationDialog(
@@ -44,41 +32,30 @@ struct VideoDetailView: View {
 
     private func header(_ payload: TranscriptPayload) -> some View {
         let video = payload.video
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(video.title)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-
+        @Bindable var state = state
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                if !video.channel.isEmpty {
-                    Text(video.channel).fontWeight(.medium)
-                }
-                if let duration = video.durationS {
-                    Text("·")
-                    Text(Format.timestamp(duration)).font(Theme.durationFont())
-                }
-                Text("·")
-                ProvenanceBadge(captions: video.captions, lang: video.lang, format: video.captionFormat)
-                if let uploaded = Format.uploaded(video.uploadedAt) {
-                    Text("·")
-                    Text("Uploaded \(uploaded)")
-                }
+                Rectangle().fill(Theme.green).frame(width: 20, height: 2)
+                Text("FIELD NOTES").tracking(2)
                 Spacer()
-            }
-            .font(.caption)
-            .foregroundStyle(Theme.muted)
-
-            HStack(spacing: 8) {
-                Button {
-                    if let url = URL(string: video.url) { NSWorkspace.shared.open(url) }
-                } label: {
-                    Label("Open on YouTube", systemImage: "play.rectangle")
-                }
-                .help("Open this video on YouTube")
-
+                Text(video.durationS.map(Format.timestamp) ?? "")
+            }.font(.caption.monospaced()).foregroundStyle(Theme.muted)
+            Text(video.title)
+                .font(.system(size: 32, weight: .medium, design: .serif))
+                .foregroundStyle(Theme.ink).textSelection(.enabled)
+                .lineLimit(3).help(video.title)
+            HStack(spacing: 10) {
+                Picker("Reading view", selection: $state.detailTab) {
+                    ForEach(DetailTab.allCases) { tab in Text(tab.label).tag(tab) }
+                }.labelsHidden().pickerStyle(.menu).fixedSize().accessibilityLabel("Reading view")
+                Text(video.channel).font(.callout).foregroundStyle(Theme.muted).lineLimit(1)
+                Spacer()
+                Button("Apply to Repo…") { state.prepareHandoff(forRepo: true) }
+                    .buttonStyle(.borderedProminent)
                 Menu {
+                    Button("Use with Agent…") { state.prepareHandoff() }
+                    Button("Open on YouTube") { if let url = URL(string: video.url) { NSWorkspace.shared.open(url) } }
+                    Divider()
                     Button("Copy Transcript") { state.copyTranscript() }
                     Button("Copy Markdown") { Task { await state.copyMarkdown(videoID: video.id) } }
                     Divider()
@@ -95,11 +72,6 @@ struct VideoDetailView: View {
                 .fixedSize()
                 .help("More actions for this video")
 
-                Spacer()
-
-                Text("\(payload.passageCount) passages · \(payload.cueCount) caption cues")
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
             }
             .controlSize(.regular)
         }
@@ -168,6 +140,7 @@ struct ProvenanceBadge: View {
 /// Timestamped passages, with chapter headings folded in so scanning is cheap.
 struct TranscriptView: View {
     @Environment(AppState.self) private var state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let payload: TranscriptPayload
 
     private enum Row: Identifiable {
@@ -218,9 +191,12 @@ struct TranscriptView: View {
                 .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .onAppear {
+                if let value = state.highlightedPassage { proxy.scrollTo(value, anchor: .center) }
+            }
             .onChange(of: state.highlightedPassage) { _, value in
                 guard let value else { return }
-                withAnimation(.easeInOut(duration: 0.25)) {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
                     proxy.scrollTo(value, anchor: .center)
                 }
             }
@@ -262,23 +238,14 @@ struct PassageRow: View {
         HStack(alignment: .top, spacing: 12) {
             TimestampButton(seconds: passage.start, url: passage.url)
             Text(passage.text)
-                .font(.body)
+                .font(.system(size: 17, design: .serif))
+                .lineSpacing(4)
                 .foregroundStyle(Theme.ink)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if isHovering {
-                Button {
-                    state.copyPassage(passage)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                }
-                .buttonStyle(.borderless)
-                .help("Copy this passage")
-                .accessibilityLabel("Copy passage from \(Format.spoken(passage.start))")
-            }
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, 11)
         .padding(.horizontal, 8)
         .background(
             RoundedRectangle(cornerRadius: Theme.Metrics.controlRadius)
@@ -289,6 +256,9 @@ struct PassageRow: View {
         .contextMenu {
             Button("Copy Passage") { state.copyPassage(passage) }
             Button("Copy as Quote with Link") { state.copyCitation(passage, title: title) }
+            Button("Copy Local Evidence Link") { state.copyEvidenceLink(passage) }
+            Button("Apply This Passage to Repo…") { state.prepareHandoff(scope: .timeRange(start: passage.start, end: passage.end), forRepo: true) }
+            Button("Use This Passage with Agent…") { state.prepareHandoff(scope: .timeRange(start: passage.start, end: passage.end)) }
             Divider()
             if let url = URL(string: passage.url) {
                 Button("Play from \(Format.timestamp(passage.start))") { NSWorkspace.shared.open(url) }
@@ -349,11 +319,16 @@ struct OutlineCard: View {
                 Text("\(section.captionChars) chars")
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
+                Button("Use with Agent…") {
+                    let scope: EvidenceScope = state.outline?.sectionKind == "publisher_chapters"
+                        ? .chapter(section.number)
+                        : .timeRange(start: section.start, end: section.end)
+                    state.prepareHandoff(scope: scope)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Use section \(section.number) with your agent")
                 Button("Read") {
-                    state.detailTab = .transcript
-                    if let match = state.transcript?.passages.last(where: { $0.start <= section.start + 0.001 }) {
-                        state.highlightedPassage = match.passageIndex
-                    }
+                    state.jumpTo(seconds: section.start)
                 }
                 .buttonStyle(.borderless)
                 .help("Jump to this part of the transcript")

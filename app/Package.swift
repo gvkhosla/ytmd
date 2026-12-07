@@ -12,10 +12,14 @@ let package = Package(
         .executable(name: "ytmd", targets: ["YtmdApp"])
     ],
     targets: [
+        .target(name: "YtmdIntegration", path: "Sources/YtmdIntegration"),
+        // Command-line tools do not ship XCTest. Keep these checks runnable
+        // with the same toolchain that builds the app, without full Xcode.
+        .executableTarget(name: "YtmdIntegrationChecks", dependencies: ["YtmdIntegration"], path: "Tests/YtmdIntegrationChecks"),
         .target(name: "CYtmd", path: "Sources/CYtmd"),
         .executableTarget(
             name: "YtmdApp",
-            dependencies: ["CYtmd"],
+            dependencies: ["CYtmd", "YtmdIntegration"],
             path: "Sources/Ytmd",
             linkerSettings: [
                 .unsafeFlags(["-L\(coreDirectory)"]),

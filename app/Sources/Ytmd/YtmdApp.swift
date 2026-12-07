@@ -3,13 +3,20 @@ import SwiftUI
 @main
 struct YtmdApp: App {
     @State private var state = AppState()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environment(state)
                 .task { await state.start() }
+                .onOpenURL { state.receiveEvidenceURL($0) }
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { Task { await state.refreshWhenActive() } }
+                }
         }
+        .handlesExternalEvents(matching: ["*"])
         .defaultSize(width: 1180, height: 760)
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -27,10 +34,14 @@ struct YtmdApp: App {
                 .disabled(state.selection == nil)
                 Button("Copy Transcript") { state.copyTranscript() }
                     .disabled(state.transcript == nil)
+                Button("Use with Agent…") { state.prepareHandoff() }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                    .disabled(state.transcript == nil)
             }
             CommandGroup(after: .sidebar) {
-                Button("Refresh Library") { Task { await state.reload() } }
+                Button(state.isReloading ? "Refreshing Library…" : "Refresh Library") { Task { await state.reload() } }
                     .keyboardShortcut("r", modifiers: .command)
+                    .disabled(state.isReloading)
                 Button("Search Transcripts") { state.searchScope = .transcripts }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
             }

@@ -39,23 +39,20 @@ struct LibrarySidebar: View {
 
     private var header: some View {
         @Bindable var state = state
-        return VStack(alignment: .leading, spacing: 8) {
-            Picker("Search scope", selection: $state.searchScope) {
-                ForEach(SearchScope.allCases) { scope in
-                    Text(scope.label).tag(scope)
-                }
+        return HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Library").font(.system(size: 23, weight: .medium, design: .serif))
+                Text(subtitle).font(.caption).foregroundStyle(Theme.muted)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel("Search scope")
-            .accessibilityHint("Titles filters your library, Transcripts searches every saved caption, This Video searches the open video.")
-
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(Theme.muted)
-        }
-        .padding(.horizontal, Theme.Metrics.compact)
-        .padding(.vertical, 10)
+            Spacer()
+            Menu {
+                Picker("Search in", selection: $state.searchScope) {
+                    ForEach(SearchScope.allCases) { scope in Text(scope.label).tag(scope) }
+                }
+            } label: { Image(systemName: "line.3.horizontal.decrease") }
+                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Search scope: " + state.searchScope.label)
+                .help("Search in titles, saved captions, or this video")
+        }.padding(.horizontal, 16).padding(.vertical, 14)
     }
 
     private var subtitle: String {
@@ -151,13 +148,6 @@ struct LibrarySidebar: View {
             .accessibilityLabel("Add a video")
 
             Spacer()
-
-            if let doctor = state.doctor {
-                Text("\(doctor.videos) saved · \(doctor.passages) passages")
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-                    .accessibilityLabel("\(doctor.videos) saved videos, \(doctor.passages) transcript passages")
-            }
 
             Button {
                 Task { await state.reload() }

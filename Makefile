@@ -1,7 +1,7 @@
 # ytmd — a native macOS app for the ytmd library.
 #
 #   make            build the engine and the app bundle
-#   make test       Rust unit tests
+#   make test       Rust unit tests and Swift integration checks
 #   make parity     compare the Rust engine against the Python CLI on your library
 #   make run        launch the built app
 #   make clean
@@ -9,7 +9,7 @@
 ROOT := $(shell pwd)
 CLI ?= ytmd
 
-.PHONY: all core app bundle test parity run icon clean
+.PHONY: all core app bundle test integration parity run icon clean
 
 all: bundle
 
@@ -28,6 +28,10 @@ icon:
 
 test: core
 	cd core && cargo test --release
+	swift run --package-path app YtmdIntegrationChecks
+
+integration:
+	swift run --package-path app YtmdIntegrationChecks
 
 parity: core
 	python3 tests/parity.py --cli $(CLI)

@@ -153,10 +153,13 @@ struct AddVideoSheet: View {
             case .existing:
                 Image(systemName: "checkmark.circle").foregroundStyle(Theme.muted)
             case .failed:
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.ink)
+            case .skipped:
+                Image(systemName: "minus.circle").foregroundStyle(Theme.muted)
             }
         }
         .font(.callout)
+        .accessibilityHidden(true)
     }
 
     private var footer: some View {
@@ -173,7 +176,7 @@ struct AddVideoSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if let command = banner.command {
                         Text(command)
-                            .font(.system(.caption2, design: .monospaced))
+                            .font(.caption2.monospaced())
                             .foregroundStyle(Theme.muted)
                             .textSelection(.enabled)
                             .lineLimit(1)
@@ -187,8 +190,13 @@ struct AddVideoSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Button("Cancel") { dismiss() }
-                .keyboardShortcut(.cancelAction)
+            Button(state.isImporting ? (state.importStopRequested ? "Stopping…" : "Stop After Current") : "Close") {
+                if state.isImporting { state.importStopRequested = true }
+                else { dismiss() }
+            }
+            .keyboardShortcut(.cancelAction)
+            .disabled(state.isImporting && state.importStopRequested)
+            .help("During import, the current request finishes; remaining videos are not requested.")
 
             Button {
                 startImport()
@@ -219,7 +227,7 @@ struct AddVideoSheet: View {
         let browserChoice = useCookies ? browser : nil
         Task {
             await state.importVideo(url: trimmed, language: language, browser: browserChoice)
-            if state.importItems.contains(where: { $0.status == .saved }) || state.importItems.allSatisfy({ $0.status == .existing }) {
+            if !state.importItems.isEmpty && state.importItems.allSatisfy({ $0.status == .saved || $0.status == .existing }) {
                 dismiss()
             }
         }
