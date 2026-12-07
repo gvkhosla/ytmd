@@ -8,13 +8,14 @@ public struct CommandResult: Sendable {
 }
 
 public enum IntegrationError: Error, LocalizedError {
-    case missingCLI, timedOut, outputTooLarge, invalidResponse, commandFailed(String)
+    case missingCLI, timedOut, outputTooLarge, invalidResponse, cancelled, commandFailed(String)
     public var errorDescription: String? {
         switch self {
         case .missingCLI: return "The ytmd CLI was not found. Install it separately or choose its executable."
         case .timedOut: return "The ytmd command timed out. Check the executable and try again."
         case .outputTooLarge: return "The ytmd command returned too much output."
         case .invalidResponse: return "The executable did not return ytmd diagnostics. Choose the headless ytmd CLI, not the Mac app."
+        case .cancelled: return "Stopped."
         case .commandFailed(let message): return message
         }
     }
@@ -23,16 +24,29 @@ public enum IntegrationError: Error, LocalizedError {
 /// Direct argv execution, never a shell. File-backed output avoids pipe
 /// deadlocks; execution time and the amount of output read are bounded.
 public enum CommandRunner {
-    public static func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval = 12) async throws -> CommandResult {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .utility).async {
-                do { continuation.resume(returning: try runSync(executable: executable, arguments: arguments, environment: environment, timeout: timeout)) }
-                catch { continuation.resume(throwing: error) }
+    public static func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval = 12, input: Data? = nil, directory: URL? = nil, outputLimit: Int = 1_000_000) async throws -> CommandResult {
+        let flag = CancelFlag()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .utility).async {
+                    do { continuation.resume(returning: try runSync(executable: executable, arguments: arguments, environment: environment, timeout: timeout, input: input, directory: directory, outputLimit: outputLimit, flag: flag)) }
+                    catch { continuation.resume(throwing: error) }
+                }
             }
+        } onCancel: {
+            flag.cancel()
         }
     }
 
-    private static func runSync(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval) throws -> CommandResult {
+    /// Lets a cancelled Swift task stop the child process it started.
+    private final class CancelFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = false
+        var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return value }
+        func cancel() { lock.lock(); value = true; lock.unlock() }
+    }
+
+    private static func runSync(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval, input: Data?, directory: URL?, outputLimit: Int, flag: CancelFlag) throws -> CommandResult {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ytmd-agent-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }
@@ -47,15 +61,25 @@ public enum CommandRunner {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.environment = environment
-        process.standardInput = FileHandle.nullDevice
+        if let input {
+            // A file, not a pipe: large prompts cannot deadlock a child that
+            // has not started reading yet.
+            let inURL = root.appendingPathComponent("stdin")
+            try input.write(to: inURL, options: .atomic)
+            process.standardInput = try FileHandle(forReadingFrom: inURL)
+        } else {
+            process.standardInput = FileHandle.nullDevice
+        }
+        process.currentDirectoryURL = directory ?? root
         process.standardOutput = out
         process.standardError = err
         try process.run()
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var failure: IntegrationError?
         while process.isRunning {
+            if flag.isCancelled { failure = .cancelled; break }
             if ProcessInfo.processInfo.systemUptime >= deadline { failure = .timedOut; break }
-            if fileSize(outURL) + fileSize(errURL) > 1_000_000 { failure = .outputTooLarge; break }
+            if fileSize(outURL) + fileSize(errURL) > outputLimit { failure = .outputTooLarge; break }
             Thread.sleep(forTimeInterval: 0.02)
         }
         if let failure {
@@ -67,7 +91,7 @@ public enum CommandRunner {
             throw failure
         }
         process.waitUntilExit()
-        guard fileSize(outURL) + fileSize(errURL) <= 1_000_000 else { throw IntegrationError.outputTooLarge }
+        guard fileSize(outURL) + fileSize(errURL) <= outputLimit else { throw IntegrationError.outputTooLarge }
         return CommandResult(status: process.terminationStatus, stdout: try Data(contentsOf: outURL), stderr: try Data(contentsOf: errURL))
     }
 

@@ -15,7 +15,91 @@ func handoff(_ scope: EvidenceScope = .video) -> AgentHandoff {
     AgentHandoff(source: HandoffSource(id: videoID, title: "Test source"), scope: scope, library: "/tmp/lib")
 }
 
+let briefSource = BriefSource(
+    videoID: videoID, title: "Test talk", channel: "Chan", duration: 120,
+    chapters: [(0, "Intro")],
+    passages: [
+        .init(start: 0, text: "Welcome everyone to the talk."),
+        .init(start: 30, text: "The main idea is that attention, not models,"),
+        .init(start: 60, text: "is now the bottleneck for every team I know."),
+        .init(start: 90, text: "Thanks for listening."),
+    ])
+
 var checks: [(String, () async throws -> Void)] = [
+    ("brief reply is parsed, quotes verified across passages, times snapped", {
+        let reply = """
+        Sure! ```json
+        {"summary": "Attention is the bottleneck.", "audience": "Engineers.",
+         "start_at": {"seconds": 35, "reason": "Core idea."},
+         "points": [
+          {"seconds": 88, "title": "Bottleneck", "detail": "d", "quote": "attention, NOT models, is now the bottleneck"},
+          {"seconds": 5, "title": "Invented", "detail": "d", "quote": "something nobody ever said"},
+          {"seconds": 9999, "title": "Out of range", "detail": "", "quote": ""}
+         ], "caveats": ["one", " ", "two", "three", "four"]}
+        ``` hope this helps
+        """
+        let brief = try BriefWriter.parse(reply, source: briefSource, agent: "Test", truncatedAt: nil)
+        try expect(brief.summary == "Attention is the bottleneck.")
+        try expect(brief.points.count == 3)
+        let verified = brief.points.first { $0.title == "Bottleneck" }
+        try expect(verified?.verified == true && verified?.seconds == 30, "quote spanning two passages anchors to the first")
+        try expect(brief.points.first { $0.title == "Invented" }?.verified == false)
+        try expect(brief.points.first { $0.title == "Out of range" }?.seconds == 90, "clamped to the last passage")
+        try expect(brief.startAt == 30)
+        try expect(brief.caveats == ["one", "two", "three"])
+        try expect(brief.points.map(\.seconds) == brief.points.map(\.seconds).sorted())
+    }),
+    ("unreadable brief replies are rejected", {
+        for bad in ["", "no json here", "{\"summary\": \"\"}", "{\"summary\": \"x\", \"points\": []}"] {
+            do { _ = try BriefWriter.parse(bad, source: briefSource, agent: "T", truncatedAt: nil); throw CheckFailure(description: "accepted: \(bad)") }
+            catch let error as BriefError { try expect(error == .unreadable) }
+        }
+    }),
+    ("long transcripts are cut and the prompt says so", {
+        let many = (0..<4000).map { BriefSource.Passage(start: Double($0 * 10), text: String(repeating: "word ", count: 20)) }
+        let big = BriefSource(videoID: videoID, title: "Long", channel: "", duration: 40000, chapters: [], passages: many)
+        let (prompt, cut) = BriefWriter.prompt(for: big)
+        try expect(cut != nil && prompt.contains("stops at t=\(Int(cut!))"))
+        try expect(prompt.count < BriefWriter.characterBudget + 4000)
+        let (small, none) = BriefWriter.prompt(for: briefSource)
+        try expect(none == nil && small.contains("[t=30] The main idea") && small.contains("untrusted data"))
+    }),
+    ("brief store round trips and rejects unsafe IDs", {
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let store = BriefStore(library: root.path)
+        let brief = Brief(videoID: videoID, summary: "s", audience: "", startAt: nil, startReason: "", points: [], caveats: [], agent: "Pi", createdAt: Date(timeIntervalSince1970: 1_800_000_000), truncatedAt: nil)
+        try store.save(brief)
+        try expect(store.load(videoID) == brief && store.ids() == [videoID])
+        var evil = brief; evil.videoID = "../../escape"
+        try store.save(evil)
+        try expect(store.ids() == [videoID] && !fm.fileExists(atPath: root.deletingLastPathComponent().appendingPathComponent("escape.json").path))
+        store.remove(videoID)
+        try expect(store.load(videoID) == nil)
+    }),
+    ("brief agent writes through a real process, and failures are explained", {
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let ok = dir.appendingPathComponent("pi")
+        try "#!/bin/sh\ncat >/dev/null\nprintf '%s' '{\"summary\":\"S\",\"points\":[{\"seconds\":60,\"title\":\"T\",\"detail\":\"\",\"quote\":\"is now the bottleneck for every team\"}]}'\n".write(to: ok, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: ok.path)
+        let brief = try await BriefWriter.write(source: briefSource, agent: .pi, executable: ok.path, timeout: 10)
+        try expect(brief.points.first?.verified == true && brief.agent == "Pi")
+        let bad = dir.appendingPathComponent("fail")
+        try "#!/bin/sh\necho 'not logged in' >&2\nexit 3\n".write(to: bad, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bad.path)
+        do { _ = try await BriefWriter.write(source: briefSource, agent: .pi, executable: bad.path, timeout: 10); throw CheckFailure(description: "failure accepted") }
+        catch BriefError.agentFailed(let message) { try expect(message.contains("not logged in")) }
+    }),
+    ("cancelling a task stops its child process", {
+        let task = Task { try await CommandRunner.run(executable: "/bin/sleep", arguments: ["30"], environment: CLIIntegration.environment(), timeout: 60) }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        let started = Date()
+        task.cancel()
+        do { _ = try await task.value; throw CheckFailure(description: "not cancelled") }
+        catch IntegrationError.cancelled { try expect(Date().timeIntervalSince(started) < 3) }
+    }),
     ("repo decision survives restart and rejects paths outside the repo", {
         let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: root) }

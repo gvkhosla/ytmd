@@ -16,6 +16,9 @@ let package = Package(
         // Command-line tools do not ship XCTest. Keep these checks runnable
         // with the same toolchain that builds the app, without full Xcode.
         .executableTarget(name: "YtmdIntegrationChecks", dependencies: ["YtmdIntegration"], path: "Tests/YtmdIntegrationChecks"),
+        // Writes a brief for a saved video from the command line, through the
+        // same code path as the app. Used to try agents and prompts quickly.
+        .executableTarget(name: "BriefProbe", dependencies: ["YtmdIntegration"], path: "Tools/BriefProbe"),
         .target(name: "CYtmd", path: "Sources/CYtmd"),
         .executableTarget(
             name: "YtmdApp",
