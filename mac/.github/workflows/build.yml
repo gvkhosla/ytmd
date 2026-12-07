@@ -1,0 +1,21 @@
+name: macOS build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path core/Cargo.toml -- --check
+      - name: Test Rust engine
+        run: make test
+      - name: Build app bundle
+        run: make

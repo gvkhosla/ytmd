@@ -1,0 +1,76 @@
+import SwiftUI
+
+@main
+struct YtmdApp: App {
+    @State private var state = AppState()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environment(state)
+                .task { await state.start() }
+                .onOpenURL { state.receiveEvidenceURL($0) }
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { Task { await state.refreshWhenActive() } }
+                }
+        }
+        .handlesExternalEvents(matching: ["*"])
+        .defaultSize(width: 1240, height: 820)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Add Video…") { state.showAddSheet = true }
+                    .keyboardShortcut("n", modifiers: .command)
+                Button("Follow Channel…") { state.showFollowSheet = true }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+            CommandGroup(after: .saveItem) {
+                Button("Export All Markdown") { Task { await state.exportAll() } }
+                Divider()
+                Button("Copy Video Markdown") {
+                    guard let selection = state.selection else { return }
+                    Task { await state.copyMarkdown(videoID: selection) }
+                }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(state.selection == nil)
+                Button("Copy Transcript") { state.copyTranscript() }
+                    .disabled(state.transcript == nil)
+                Button(state.selection.flatMap { state.brief(for: $0) } == nil ? "Write Brief" : "Rewrite Brief") {
+                    if let id = state.selection { state.writeBrief(for: id) }
+                }
+                .keyboardShortcut("b", modifiers: [.command, .option])
+                .disabled(state.path.isEmpty || state.transcript == nil)
+                Button("Ask Your Agent…") { state.prepareHandoff() }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                    .disabled(state.transcript == nil)
+            }
+            CommandGroup(after: .sidebar) {
+                Button(state.isReloading ? "Refreshing Library…" : "Refresh Library") { Task { await state.reload() } }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .disabled(state.isReloading)
+                Divider()
+                Button("Inbox") { state.destination = .inbox }
+                    .keyboardShortcut("1", modifiers: .command)
+                Button("Library") { state.destination = .library }
+                    .keyboardShortcut("2", modifiers: .command)
+                Divider()
+                Button("Brief") { state.detailTab = .brief }
+                    .keyboardShortcut("b", modifiers: [.command, .shift])
+                    .disabled(state.path.isEmpty)
+                Button("Transcript") { state.detailTab = .transcript }
+                    .keyboardShortcut("t", modifiers: [.command, .shift])
+                    .disabled(state.path.isEmpty)
+            }
+            CommandGroup(replacing: .help) {
+                Link("ytmd on GitHub", destination: URL(string: "https://github.com/gvkhosla/ytmd")!)
+                Link("Agent guide", destination: URL(string: "https://gvkhosla.github.io/ytmd/llms.txt")!)
+            }
+        }
+
+        Settings {
+            SettingsView()
+                .environment(state)
+        }
+    }
+}

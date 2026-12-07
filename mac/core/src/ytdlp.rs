@@ -1,0 +1,983 @@
+//! YouTube input handling and the single yt-dlp dependency.
+//!
+//! The app never downloads media, never runs a user yt-dlp config, and never
+//! touches browser cookies without an explicit choice from the person using it.
+
+use crate::captions;
+use crate::chapters;
+use crate::clock::now_iso8601;
+use crate::db::VideoRow;
+use crate::error::{EngineError, NextStep, Result};
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+const HOSTS: [&str; 6] = [
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtu.be",
+    "www.youtu.be",
+];
+
+pub fn video_id_pattern() -> &'static Regex {
+    static ID: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    ID.get_or_init(|| Regex::new(r"^[A-Za-z0-9_-]{11}$").expect("id regex"))
+}
+
+pub fn language_pattern() -> &'static Regex {
+    static LANG: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    LANG.get_or_init(|| Regex::new(r"^[A-Za-z0-9_-]+$").expect("lang regex"))
+}
+
+/// Canonical watch URL, optionally with a start offset in seconds.
+pub fn url_for(key: &str, start: Option<f64>) -> String {
+    let base = format!("https://www.youtube.com/watch?v={}", key);
+    match start {
+        None => base,
+        Some(seconds) => format!("{}&t={}s", base, seconds.max(0.0) as i64),
+    }
+}
+
+struct ParsedUrl {
+    scheme: String,
+    host: String,
+    authority_has_extras: bool,
+    path: String,
+    query: Vec<(String, String)>,
+}
+
+fn parse_url(value: &str) -> Option<ParsedUrl> {
+    let (scheme, rest) = value.split_once("://")?;
+    let (authority, tail) = match rest.find('/') {
+        Some(index) => (&rest[..index], &rest[index..]),
+        None => (rest, ""),
+    };
+    if authority.is_empty() {
+        return None;
+    }
+    let authority_has_extras = authority.contains('@') || authority.contains(':');
+    let host = authority
+        .rsplit('@')
+        .next()
+        .unwrap_or(authority)
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let (path, query_text) = match tail.split_once('?') {
+        Some((path, query)) => (path.to_string(), query.to_string()),
+        None => (tail.to_string(), String::new()),
+    };
+    let query = query_text
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .filter_map(|pair| {
+            let (key, value) = match pair.split_once('=') {
+                Some((key, value)) => (key, value),
+                None => (pair, ""),
+            };
+            Some((percent_decode(key), percent_decode(value)))
+        })
+        .collect();
+    Some(ParsedUrl {
+        scheme: scheme.to_ascii_lowercase(),
+        host,
+        authority_has_extras,
+        path,
+        query,
+    })
+}
+
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'%' if index + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[index + 1..index + 3])
+                    .ok()
+                    .and_then(|text| u8::from_str_radix(text, 16).ok());
+                match hex {
+                    Some(byte) => {
+                        out.push(byte);
+                        index += 3;
+                    }
+                    None => {
+                        out.push(b'%');
+                        index += 1;
+                    }
+                }
+            }
+            b'+' => {
+                out.push(b' ');
+                index += 1;
+            }
+            byte => {
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum InputKind {
+    Video,
+    Collection,
+}
+
+/// Classify a pasted value exactly as the CLI does: bare ID, video URL, or a
+/// playlist/channel that needs expansion.
+pub fn classify_input(value: &str) -> Result<(InputKind, String)> {
+    if video_id_pattern().is_match(value) {
+        return Ok((InputKind::Video, value.to_string()));
+    }
+    let invalid = || {
+        EngineError::new(
+            "invalid_url",
+            "Pass a YouTube video URL or 11-character video ID.",
+        )
+    };
+    let parsed = parse_url(value).ok_or_else(invalid)?;
+    if !matches!(parsed.scheme.as_str(), "https" | "http")
+        || !HOSTS.contains(&parsed.host.as_str())
+        || parsed.authority_has_extras
+    {
+        return Err(invalid());
+    }
+    let parts: Vec<&str> = parsed
+        .path
+        .trim_matches('/')
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    let first_query = |name: &str| {
+        parsed
+            .query
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.clone())
+    };
+    if matches!(parsed.host.as_str(), "youtu.be" | "www.youtu.be")
+        && parts.len() == 1
+        && video_id_pattern().is_match(parts[0])
+    {
+        return Ok((InputKind::Video, parts[0].to_string()));
+    }
+    if parsed.path == "/watch" {
+        if let Some(key) = first_query("v") {
+            if video_id_pattern().is_match(&key) {
+                return Ok((InputKind::Video, key));
+            }
+        }
+    }
+    if parts.len() == 2
+        && matches!(parts[0], "shorts" | "live" | "embed")
+        && video_id_pattern().is_match(parts[1])
+    {
+        return Ok((InputKind::Video, parts[1].to_string()));
+    }
+    let is_collection = (parsed.path == "/playlist" && first_query("list").is_some())
+        || parts.first().map_or(false, |part| {
+            matches!(*part, "channel" | "c" | "user") || part.starts_with('@')
+        });
+    if is_collection {
+        return Ok((InputKind::Collection, value.to_string()));
+    }
+    Err(EngineError::new(
+        "invalid_url",
+        "Pass a YouTube video, playlist, or channel URL.",
+    ))
+}
+
+pub fn require_video_id(value: &str) -> Result<String> {
+    let (kind, ident) = classify_input(value)?;
+    if kind != InputKind::Video {
+        return Err(EngineError::new(
+            "invalid_url",
+            "Pass a single video, not a channel or playlist.",
+        ));
+    }
+    Ok(ident)
+}
+
+fn captions_next(key: Option<&str>) -> Vec<NextStep> {
+    let video = match key {
+        Some(key) if video_id_pattern().is_match(key) => key.to_string(),
+        _ => "VIDEO_ID".to_string(),
+    };
+    let target = if video_id_pattern().is_match(&video) {
+        url_for(&video, None)
+    } else {
+        "URL".to_string()
+    };
+    vec![
+        NextStep::new(
+            "import",
+            &format!("ytmd import FILE --video {} --title \"Title\" --json", video),
+            "If you already have VTT, JSON3, or SRT captions, import them. User-supplied captions are not publisher provenance.",
+        ),
+        NextStep::new(
+            "cookies",
+            &format!("ytmd add {} --cookies-from-browser BROWSER --json", target),
+            "Ask the user before reading browser cookies. Cookies are not a guaranteed fix and are not a transcription fallback.",
+        ),
+    ]
+}
+
+/// Find yt-dlp the way a GUI app must: the inherited PATH is minimal when
+/// launched from Finder, so common install locations are searched too.
+pub fn find_binary(override_path: Option<&str>) -> Result<PathBuf> {
+    if let Some(path) = override_path {
+        let trimmed = path.trim();
+        if !trimmed.is_empty() {
+            let candidate = PathBuf::from(trimmed);
+            if is_executable(&candidate) {
+                return Ok(candidate);
+            }
+            return Err(EngineError::new(
+                "missing_dependency",
+                format!("The configured yt-dlp path is not executable: {}", trimmed),
+            ));
+        }
+    }
+    let mut directories: Vec<PathBuf> = Vec::new();
+    if let Ok(path) = std::env::var("PATH") {
+        directories.extend(std::env::split_paths(&path));
+    }
+    if let Some(home) = dirs_home() {
+        directories.push(home.join(".local/bin"));
+        directories.push(home.join(".pyenv/shims"));
+    }
+    directories.push(PathBuf::from("/opt/homebrew/bin"));
+    directories.push(PathBuf::from("/usr/local/bin"));
+    for directory in directories {
+        let candidate = directory.join("yt-dlp");
+        if is_executable(&candidate) {
+            return Ok(candidate);
+        }
+    }
+    Err(EngineError::new(
+        "missing_dependency",
+        "yt-dlp was not found. Install it with `brew install yt-dlp`, or set the yt-dlp path in Settings.",
+    ))
+}
+
+fn dirs_home() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
+}
+
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path)
+        .map(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+pub struct YtDlp {
+    pub binary: PathBuf,
+}
+
+/// One entry of an expanded playlist or channel.
+#[derive(Debug, Clone, Serialize)]
+pub struct PlaylistEntry {
+    pub id: String,
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct BatchItem {
+    pub url: String,
+    pub status: String,
+    pub video: Option<VideoRow>,
+    pub error: Option<serde_json::Value>,
+}
+
+impl YtDlp {
+    pub fn new(binary: PathBuf) -> Self {
+        Self { binary }
+    }
+
+    /// Run yt-dlp with the CLI's exact safety flags. Captured output is read on
+    /// separate threads so a large JSON dump cannot deadlock on a full pipe.
+    pub fn run(&self, args: &[String], allow_playlist: bool, timeout_secs: u64) -> Result<String> {
+        let mut command = Command::new(&self.binary);
+        command
+            .arg("--ignore-config")
+            .arg(if allow_playlist {
+                "--yes-playlist"
+            } else {
+                "--no-playlist"
+            })
+            .args([
+                "--skip-download",
+                "--no-progress",
+                "--socket-timeout",
+                "15",
+                "--retries",
+                "2",
+                "--extractor-retries",
+                "1",
+                "--ignore-no-formats-error",
+            ])
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().map_err(|error| {
+            EngineError::new(
+                "missing_dependency",
+                format!(
+                    "Could not run yt-dlp ({}): {}",
+                    self.binary.display(),
+                    error
+                ),
+            )
+        })?;
+        // Read both pipes on their own threads: yt-dlp can emit more than a
+        // pipe buffer of JSON while we wait for the process to exit.
+        let streams: Vec<(&'static str, Option<Box<dyn Read + Send>>)> = vec![
+            (
+                "stdout",
+                child
+                    .stdout
+                    .take()
+                    .map(|stream| Box::new(stream) as Box<dyn Read + Send>),
+            ),
+            (
+                "stderr",
+                child
+                    .stderr
+                    .take()
+                    .map(|stream| Box::new(stream) as Box<dyn Read + Send>),
+            ),
+        ];
+        let (sender, receiver) = mpsc::channel();
+        for (label, stream) in streams {
+            let sender = sender.clone();
+            let mut stream = stream;
+            std::thread::spawn(move || {
+                let mut buffer = String::new();
+                if let Some(handle) = stream.as_mut() {
+                    let _ = handle.read_to_string(&mut buffer);
+                }
+                let _ = sender.send((label, buffer));
+            });
+        }
+        drop(sender);
+        let deadline = Instant::now() + Duration::from_secs(timeout_secs);
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status,
+                Ok(None) => {
+                    if Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return Err(EngineError::new(
+                            "timeout",
+                            "YouTube request timed out. Try again later.",
+                        ));
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(error) => return Err(EngineError::io(error.to_string())),
+            }
+        };
+        let mut out = String::new();
+        let mut err = String::new();
+        for _ in 0..2 {
+            if let Ok((label, buffer)) = receiver.recv() {
+                match label {
+                    "stdout" => out = buffer,
+                    _ => err = buffer,
+                }
+            }
+        }
+        if !status.success() {
+            let detail = if err.trim().is_empty() {
+                out.trim().to_string()
+            } else {
+                err.trim().to_string()
+            };
+            return Err(ytdlp_error(&detail));
+        }
+        Ok(out)
+    }
+
+    fn json(&self, args: &[String], allow_playlist: bool) -> Result<serde_json::Value> {
+        let raw = self.run(args, allow_playlist, 180)?;
+        serde_json::from_str(&raw).map_err(|_| {
+            EngineError::new("download_failed", "YouTube returned unreadable metadata.")
+        })
+    }
+
+    pub fn version(&self) -> Option<String> {
+        let output = Command::new(&self.binary)
+            .args(["--ignore-config", "--version"])
+            .stdin(Stdio::null())
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if text.is_empty() {
+            None
+        } else {
+            Some(text)
+        }
+    }
+
+    /// Expand a playlist or channel into at most `limit` entries.
+    pub fn playlist_entries(
+        &self,
+        url: &str,
+        limit: usize,
+        browser: Option<&str>,
+    ) -> Result<Vec<PlaylistEntry>> {
+        let mut args: Vec<String> = vec![
+            "--flat-playlist".into(),
+            "--playlist-end".into(),
+            limit.to_string(),
+            "--dump-single-json".into(),
+        ];
+        if let Some(browser) = browser {
+            args.push("--cookies-from-browser".into());
+            args.push(browser.to_string());
+        }
+        args.push("--".into());
+        args.push(url.to_string());
+        let info = self.json(&args, true)?;
+        let type_name = info
+            .get("_type")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        if type_name != "playlist" && type_name != "multi_video" {
+            let key = info
+                .get("id")
+                .and_then(|value| value.as_str())
+                .unwrap_or("");
+            if video_id_pattern().is_match(key) {
+                return Ok(vec![PlaylistEntry {
+                    id: key.to_string(),
+                    title: None,
+                }]);
+            }
+            return Err(EngineError::new(
+                "invalid_collection",
+                "Pass a playlist or channel URL, or a single video.",
+            ));
+        }
+        let mut found: Vec<PlaylistEntry> = Vec::new();
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        if let Some(entries) = info.get("entries").and_then(|value| value.as_array()) {
+            for entry in entries {
+                let key = entry
+                    .get("id")
+                    .and_then(|value| value.as_str())
+                    .unwrap_or("");
+                if video_id_pattern().is_match(key) && seen.insert(key.to_string()) {
+                    found.push(PlaylistEntry {
+                        id: key.to_string(),
+                        title: entry
+                            .get("title")
+                            .and_then(|value| value.as_str())
+                            .map(|text| text.to_string()),
+                    });
+                }
+                if found.len() >= limit {
+                    break;
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// Fetch metadata and exactly one caption track for a single video.
+    pub fn fetch(
+        &self,
+        key: &str,
+        language: Option<&str>,
+        browser: Option<&str>,
+    ) -> Result<VideoRow> {
+        let mut meta_args: Vec<String> = vec!["--dump-single-json".into()];
+        if let Some(browser) = browser {
+            meta_args.push("--cookies-from-browser".into());
+            meta_args.push(browser.to_string());
+        }
+        meta_args.push("--".into());
+        meta_args.push(url_for(key, None));
+        let info = self.json(&meta_args, false)?;
+        if info.get("id").and_then(|value| value.as_str()) != Some(key)
+            || info.get("_type").and_then(|value| value.as_str()) == Some("playlist")
+        {
+            return Err(EngineError::new(
+                "invalid_video",
+                "YouTube returned an unexpected video.",
+            ));
+        }
+        require_available(&info, key)?;
+        let (lang, source) = choose_track(&info, language)?;
+        let workdir = temp_dir(key);
+        std::fs::create_dir_all(&workdir)?;
+        let guard = TempGuard(workdir.clone());
+        let mut caption_args: Vec<String> = vec![
+            if source == "manual" {
+                "--write-subs".into()
+            } else {
+                "--write-auto-subs".into()
+            },
+            "--sub-langs".into(),
+            lang.clone(),
+            "--sub-format".into(),
+            "json3/vtt".into(),
+            "--no-simulate".into(),
+            "-o".into(),
+            workdir
+                .join("captions.%(ext)s")
+                .to_string_lossy()
+                .to_string(),
+        ];
+        if let Some(browser) = browser {
+            caption_args.push("--cookies-from-browser".into());
+            caption_args.push(browser.to_string());
+        }
+        caption_args.push("--".into());
+        caption_args.push(url_for(key, None));
+        self.run(&caption_args, false, 180)?;
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&workdir)?
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .filter(|path| {
+                matches!(
+                    path.extension().and_then(|ext| ext.to_str()),
+                    Some("json3") | Some("vtt")
+                )
+            })
+            .collect();
+        files.sort();
+        if files.len() != 1 {
+            return Err(EngineError::new(
+                "captions_unavailable",
+                "Expected one caption file; none or multiple were returned. Update yt-dlp and retry.",
+            )
+            .with_next(captions_next(Some(key))));
+        }
+        let raw = std::fs::read_to_string(&files[0])?;
+        let format = files[0]
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("vtt")
+            .to_string();
+        let cues = if format == "json3" {
+            captions::parse_json3(&raw)?
+        } else {
+            captions::parse_vtt(&raw)?
+        };
+        drop(guard);
+        if cues.is_empty() {
+            return Err(EngineError::new(
+                "invalid_captions",
+                "YouTube returned empty captions.",
+            ));
+        }
+        let uploaded = info
+            .get("upload_date")
+            .and_then(|value| value.as_str())
+            .unwrap_or("")
+            .to_string();
+        let uploaded_at = if uploaded.len() == 8 && uploaded.chars().all(|c| c.is_ascii_digit()) {
+            format!("{}-{}-{}", &uploaded[..4], &uploaded[4..6], &uploaded[6..])
+        } else {
+            uploaded
+        };
+        let description = info
+            .get("description")
+            .and_then(|value| value.as_str())
+            .unwrap_or("")
+            .to_string();
+        let duration = info.get("duration").and_then(|value| value.as_f64());
+        let chapters = chapters::chapters_from_player(&info, &description, duration);
+        let title = info
+            .get("title")
+            .and_then(|value| value.as_str())
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| key.to_string());
+        let channel = info
+            .get("channel")
+            .or_else(|| info.get("uploader"))
+            .and_then(|value| value.as_str())
+            .unwrap_or("")
+            .to_string();
+        Ok(VideoRow {
+            id: key.to_string(),
+            title,
+            channel,
+            url: url_for(key, None),
+            uploaded_at,
+            duration_s: duration,
+            description,
+            captions: source.to_string(),
+            lang: Some(lang),
+            ingested_at: now_iso8601(),
+            transcript: captions::transcript(&cues),
+            cues_json: serde_json::to_string(&cues).unwrap_or_else(|_| "[]".to_string()),
+            raw_captions: raw,
+            caption_format: format,
+            chapters_json: if chapters.is_empty() {
+                None
+            } else {
+                serde_json::to_string(&chapters).ok()
+            },
+        })
+    }
+}
+
+struct TempGuard(PathBuf);
+
+impl Drop for TempGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn temp_dir(key: &str) -> PathBuf {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("ytmd-{}-{}-{}", key, std::process::id(), stamp))
+}
+
+pub fn ytdlp_error(detail: &str) -> EngineError {
+    let lower = detail.to_lowercase();
+    if detail.contains("429") || lower.contains("too many requests") {
+        return EngineError::new("rate_limited", "YouTube rate-limited this request. Wait before retrying; cookies are not a guaranteed fix.");
+    }
+    if [
+        "sign in",
+        "login",
+        "cookies",
+        "private video",
+        "confirm your age",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+    {
+        return EngineError::new(
+            "authentication_required",
+            "YouTube requires authentication. If you consent to browser-cookie access, enable it for this import.",
+        );
+    }
+    if [
+        "this video is unavailable",
+        "video unavailable",
+        "has been removed",
+        "has been deleted",
+        "video does not exist",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+    {
+        return EngineError::new(
+            "video_unavailable",
+            "This YouTube video is unavailable. It may have been deleted, or the ID is wrong.",
+        );
+    }
+    let tail: String = {
+        let chars: Vec<char> = detail.chars().collect();
+        let start = chars.len().saturating_sub(1500);
+        chars[start..].iter().collect()
+    };
+    EngineError::new(
+        "download_failed",
+        if tail.trim().is_empty() {
+            "yt-dlp failed.".to_string()
+        } else {
+            tail
+        },
+    )
+}
+
+fn require_available(info: &serde_json::Value, key: &str) -> Result<()> {
+    let availability = info
+        .get("availability")
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let title = info
+        .get("title")
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let lower_title = title.to_lowercase();
+    let auth = || {
+        EngineError::new(
+            "authentication_required",
+            "YouTube requires authentication. If you consent to browser-cookie access, enable it for this import.",
+        )
+    };
+    if matches!(
+        availability.as_str(),
+        "private" | "premium_only" | "subscriber_only" | "needs_auth"
+    ) || lower_title == "[private video]"
+    {
+        return Err(auth());
+    }
+    let stub = title == format!("youtube video #{}", key)
+        || matches!(
+            lower_title.as_str(),
+            "[deleted video]" | "[unavailable video]"
+        );
+    let has_channel = info
+        .get("channel")
+        .and_then(|value| value.as_str())
+        .map_or(false, |value| !value.is_empty())
+        || info
+            .get("uploader")
+            .and_then(|value| value.as_str())
+            .map_or(false, |value| !value.is_empty());
+    let missing = info.get("duration").map_or(true, |value| value.is_null()) && !has_channel;
+    let has_content = ["formats", "subtitles", "automatic_captions", "live_status"]
+        .iter()
+        .any(|field| {
+            info.get(*field).map_or(false, |value| match value {
+                serde_json::Value::Null => false,
+                serde_json::Value::Array(items) => !items.is_empty(),
+                serde_json::Value::Object(map) => !map.is_empty(),
+                serde_json::Value::String(text) => !text.is_empty(),
+                _ => true,
+            })
+        });
+    if availability == "unavailable" || (stub && missing && !has_content) {
+        return Err(EngineError::new(
+            "video_unavailable",
+            "This YouTube video is unavailable. It may have been deleted, or the ID is wrong.",
+        ));
+    }
+    Ok(())
+}
+
+fn track_has_captions(formats: &serde_json::Value) -> bool {
+    formats
+        .as_array()
+        .map(|items| {
+            items.iter().any(|format| {
+                matches!(
+                    format.get("ext").and_then(|value| value.as_str()),
+                    Some("json3") | Some("vtt")
+                )
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Pick one usable track: manual before automatic, requested language before
+/// English before an original-language track, never an arbitrary translation.
+pub fn choose_track(info: &serde_json::Value, language: Option<&str>) -> Result<(String, String)> {
+    let manual = info.get("subtitles");
+    let auto = info.get("automatic_captions");
+    let mut candidates: Vec<(String, &'static str)> = Vec::new();
+    for (source, tracks) in [("manual", manual), ("auto", auto)] {
+        let Some(map) = tracks.and_then(|value| value.as_object()) else {
+            continue;
+        };
+        for (lang, formats) in map {
+            if lang == "live_chat"
+                || !language_pattern().is_match(lang)
+                || !track_has_captions(formats)
+            {
+                continue;
+            }
+            candidates.push((lang.clone(), source));
+        }
+    }
+    let preferred: Vec<String> = match language {
+        Some(language) => vec![language.to_string(), format!("{}-orig", language)],
+        None => vec![
+            "en".into(),
+            "en-US".into(),
+            "en-GB".into(),
+            "en-orig".into(),
+        ],
+    };
+    if let Some(language) = language {
+        candidates
+            .retain(|(lang, _)| preferred.iter().any(|item| item == lang) || lang == language);
+    }
+    let video_language = info
+        .get("language")
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .to_string();
+    candidates.retain(|(lang, source)| {
+        *source == "manual"
+            || preferred.iter().any(|item| item == lang)
+            || lang.ends_with("-orig")
+            || *lang == video_language
+    });
+    if candidates.is_empty() {
+        let mut available: Vec<String> = manual
+            .and_then(|value| value.as_object())
+            .map(|map| map.keys().cloned().collect())
+            .unwrap_or_default();
+        if let Some(map) = auto.and_then(|value| value.as_object()) {
+            available.extend(map.keys().filter(|key| key.ends_with("-orig")).cloned());
+        }
+        available.sort();
+        available.dedup();
+        let listing = if available.is_empty() {
+            "none".to_string()
+        } else {
+            available.join(", ")
+        };
+        let message = format!(
+            "No suitable captions{}. Available original/manual tracks: {}. Caption-less videos are not supported.",
+            language.map(|value| format!(" for {}", value)).unwrap_or_default(),
+            listing
+        );
+        return Err(
+            EngineError::new("captions_unavailable", message).with_next(captions_next(
+                info.get("id").and_then(|value| value.as_str()),
+            )),
+        );
+    }
+    candidates.sort_by_key(|(lang, source)| {
+        (
+            if preferred.iter().any(|item| item == lang) {
+                0
+            } else {
+                1
+            },
+            if *source == "manual" { 0 } else { 1 },
+            if lang.ends_with("-orig") { 0 } else { 1 },
+            preferred
+                .iter()
+                .position(|item| item == lang)
+                .map(|value| value as i64)
+                .unwrap_or(99),
+            lang.clone(),
+        )
+    });
+    let (lang, source) = candidates.into_iter().next().expect("candidate");
+    Ok((lang, source.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_ids_and_urls() {
+        assert_eq!(classify_input("DHjqpvDnNGE").expect("id").1, "DHjqpvDnNGE");
+        assert_eq!(
+            classify_input("https://youtu.be/DHjqpvDnNGE?t=30")
+                .expect("short")
+                .1,
+            "DHjqpvDnNGE"
+        );
+        assert_eq!(
+            classify_input("https://www.youtube.com/watch?v=DHjqpvDnNGE&list=PL1")
+                .expect("watch")
+                .1,
+            "DHjqpvDnNGE"
+        );
+        assert_eq!(
+            classify_input("https://www.youtube.com/shorts/DHjqpvDnNGE")
+                .expect("shorts")
+                .1,
+            "DHjqpvDnNGE"
+        );
+        assert!(matches!(
+            classify_input("https://www.youtube.com/@someone")
+                .expect("channel")
+                .0,
+            InputKind::Collection
+        ));
+        assert_eq!(
+            classify_input("https://evil.example/watch?v=DHjqpvDnNGE")
+                .expect_err("host")
+                .code,
+            "invalid_url"
+        );
+        assert_eq!(
+            classify_input("https://user:pass@youtube.com/watch?v=DHjqpvDnNGE")
+                .expect_err("userinfo")
+                .code,
+            "invalid_url"
+        );
+    }
+
+    #[test]
+    fn urls_match_the_cli() {
+        assert_eq!(
+            url_for("DHjqpvDnNGE", None),
+            "https://www.youtube.com/watch?v=DHjqpvDnNGE"
+        );
+        assert_eq!(
+            url_for("DHjqpvDnNGE", Some(75.4)),
+            "https://www.youtube.com/watch?v=DHjqpvDnNGE&t=75s"
+        );
+    }
+
+    #[test]
+    fn track_choice_prefers_manual_then_english() {
+        let info = serde_json::json!({
+            "subtitles": {"de": [{"ext": "json3"}]},
+            "automatic_captions": {"en": [{"ext": "vtt"}], "fr": [{"ext": "vtt"}]}
+        });
+        assert_eq!(
+            choose_track(&info, None).expect("track"),
+            ("en".to_string(), "auto".to_string())
+        );
+        assert_eq!(
+            choose_track(&info, Some("de")).expect("track"),
+            ("de".to_string(), "manual".to_string())
+        );
+    }
+
+    #[test]
+    fn missing_captions_reports_available_tracks() {
+        let info = serde_json::json!({"id": "DHjqpvDnNGE", "subtitles": {"de": [{"ext": "vtt"}]}, "automatic_captions": {"fr": [{"ext": "vtt"}]}});
+        let error = choose_track(&info, Some("ja")).expect_err("no track");
+        assert_eq!(error.code, "captions_unavailable");
+        assert!(error.message.contains("de"));
+        assert_eq!(error.next.len(), 2);
+    }
+
+    #[test]
+    fn error_mapping_matches_cli_codes() {
+        assert_eq!(
+            ytdlp_error("ERROR: 429 Too Many Requests").code,
+            "rate_limited"
+        );
+        assert_eq!(
+            ytdlp_error("ERROR: Sign in to confirm your age").code,
+            "authentication_required"
+        );
+        assert_eq!(
+            ytdlp_error("ERROR: This video is unavailable").code,
+            "video_unavailable"
+        );
+        assert_eq!(ytdlp_error("ERROR: something else").code, "download_failed");
+    }
+
+    #[test]
+    fn temp_guard_removes_its_directory() {
+        let path = temp_dir("TESTID00001");
+        std::fs::create_dir_all(&path).expect("create");
+        std::fs::write(path.join("file.txt"), b"x").expect("write");
+        drop(TempGuard(path.clone()));
+        assert!(!path.exists());
+    }
+}
