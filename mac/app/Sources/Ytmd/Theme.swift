@@ -1,4 +1,5 @@
 import AppKit
+import YtmdIntegration
 import SwiftUI
 
 /// Design tokens. The app follows macOS: system materials, system text
@@ -215,5 +216,42 @@ enum Format {
         }()
         guard let date else { return nil }
         return RelativeDateTimeFormatter().localizedString(for: date, relativeTo: Date())
+    }
+}
+
+/// The verdict word that leads every digest row and brief (DESIGN.md → Verdicts).
+/// Text weight carries the meaning; only the skim start time is green.
+struct VerdictLabel: View {
+    let verdict: Brief.Verdict?
+    var startAt: Double?
+    var writing = false
+
+    var body: some View {
+        Group {
+            if writing {
+                HStack(spacing: 5) {
+                    ProgressView().controlSize(.mini)
+                    Text("Briefing…").foregroundStyle(Theme.muted)
+                }
+            } else {
+                switch verdict {
+                case .watch?:
+                    Text("Watch").foregroundStyle(Theme.ink).fontWeight(.semibold)
+                case .skim?:
+                    HStack(spacing: 4) {
+                        Text("Skim").foregroundStyle(Theme.ink).fontWeight(.semibold)
+                        if let startAt { Text(Format.timestamp(startAt)).foregroundStyle(Theme.green).monospacedDigit() }
+                    }
+                case .skip?:
+                    Text("Skip").foregroundStyle(Theme.faint).fontWeight(.medium)
+                case nil:
+                    EmptyView()
+                }
+            }
+        }
+        .font(Theme.Fonts.caption)
+        .textCase(.uppercase)
+        .tracking(0.6)
+        .accessibilityElement(children: .combine)
     }
 }

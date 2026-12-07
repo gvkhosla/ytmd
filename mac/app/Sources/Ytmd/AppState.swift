@@ -118,6 +118,10 @@ final class AppState {
     var autoBrief: Bool {
         didSet { UserDefaults.standard.set(autoBrief, forKey: "autoBrief") }
     }
+    /// Save captions for, and brief, new Inbox uploads without being asked.
+    var autoBriefInbox: Bool {
+        didSet { UserDefaults.standard.set(autoBriefInbox, forKey: "autoBriefInbox") }
+    }
 
     var searchQuery: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
     var isSearching: Bool { !searchQuery.isEmpty }
@@ -249,6 +253,7 @@ final class AppState {
         cliPath = UserDefaults.standard.string(forKey: "agentCLIPath") ?? ""
         briefAgentChoice = UserDefaults.standard.string(forKey: Self.briefAgentKey) ?? ""
         autoBrief = UserDefaults.standard.object(forKey: "autoBrief") as? Bool ?? true
+        autoBriefInbox = UserDefaults.standard.object(forKey: "autoBriefInbox") as? Bool ?? true
         var seen = Set<String>()
         channels = (UserDefaults.standard.string(forKey: Self.channelsKey) ?? "")
             .split(separator: ",").map(String.init)
