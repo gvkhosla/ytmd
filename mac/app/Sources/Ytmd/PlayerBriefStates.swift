@@ -1,0 +1,80 @@
+import SwiftUI
+
+/// One plain line with one action, for a brief that is waiting.
+struct BriefStatusLine: View {
+    let text: String
+    let action: String
+    let perform: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(text).foregroundStyle(Theme.muted)
+            Button(action, action: perform).buttonStyle(.link)
+            Spacer(minLength: 0)
+        }
+        .font(Theme.Fonts.callout)
+    }
+}
+
+/// A brief being written: who is writing it, for how long, and a way to stop.
+struct BriefProgress: View {
+    let started: Date
+    let agent: String
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TimelineView(.periodic(from: started, by: 1)) { context in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VerdictLabel(verdict: nil, writing: true)
+                    Text(Format.timestamp(context.date.timeIntervalSince(started)))
+                        .font(Theme.Fonts.time)
+                        .foregroundStyle(Theme.faint)
+                        .accessibilityLabel("\(Format.spoken(context.date.timeIntervalSince(started))) elapsed")
+                    Button("Stop", action: cancel).buttonStyle(.link).font(Theme.Fonts.callout)
+                    Spacer(minLength: 0)
+                }
+            }
+            Text("\(agent) is reading the captions. Usually 15–30 seconds; it continues if you leave this page.")
+                .font(Theme.Fonts.callout)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// No brief yet: one sentence and one button. Errors say what failed, plainly.
+struct BriefPrompt: View {
+    @Environment(AppState.self) private var state
+    let video: VideoInfo
+    let error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Metrics.compact) {
+            if let error {
+                Text(error)
+                    .font(Theme.Fonts.callout)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Brief failed: \(error)")
+            }
+            if let agent = state.resolvedBriefAgent {
+                Text(error == nil
+                     ? "\(agent.label) can read the saved captions and tell you whether this is worth watching, and where."
+                     : "Nothing was saved. You can try again.")
+                    .font(Theme.Fonts.callout)
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(error == nil ? "Write Brief" : "Try Again") { state.writeBrief(for: video.id) }
+                    .buttonStyle(.borderedProminent)
+                    .help("Write a brief with \(agent.label) (⌥⌘B)")
+            } else {
+                Text("Briefs use the coding agent you already have. Install Pi, Claude Code, or Codex to write them.")
+                    .font(Theme.Fonts.callout)
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                SettingsLink { Text("Open Settings") }
+            }
+        }
+    }
+}
