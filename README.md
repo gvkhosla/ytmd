@@ -11,6 +11,8 @@ Videos need available captions. This is not a standalone AI summarizer or audio 
 
 [Website](https://gvkhosla.github.io/ytmd/) · [Examples](examples/README.md) · [Agent guide](https://gvkhosla.github.io/ytmd/llms.txt) · [v0.7.0 release](https://github.com/gvkhosla/ytmd/releases/tag/v0.7.0)
 
+**[Try the talk-to-repo pilot](https://github.com/gvkhosla/ytmd/issues/1):** see how a context-engineering talk exposed 18 KB of redundant tool output, then bring your own video and repo decision.
+
 ## Start with your goal
 
 Paste this into your agent, replacing the URL and task:
