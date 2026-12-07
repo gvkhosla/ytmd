@@ -222,16 +222,23 @@ pub fn parse_json3(raw: &str) -> Result<Vec<Cue>> {
         .ok_or_else(|| EngineError::new("invalid_captions", "Malformed JSON3 event list."))?;
     let mut cues = Vec::new();
     for event in events {
-        let segments = event
-            .get("segs")
-            .and_then(|value| value.as_array())
-            .ok_or_else(|| EngineError::new("invalid_captions", "Malformed JSON3 cue."))?;
+        // YouTube emits timing-only events (window/style changes) without
+        // `segs`. Like the Python CLI, treat a missing list as empty; only a
+        // present but malformed one is an error.
+        let segments = match event.get("segs") {
+            None | Some(serde_json::Value::Null) => continue,
+            Some(value) => value
+                .as_array()
+                .ok_or_else(|| EngineError::new("invalid_captions", "Malformed JSON3 cue."))?,
+        };
         let mut text = String::new();
         for segment in segments {
-            let piece = segment
-                .get("utf8")
-                .and_then(|value| value.as_str())
-                .ok_or_else(|| EngineError::new("invalid_captions", "Malformed JSON3 text."))?;
+            let piece = match segment.get("utf8") {
+                None => "",
+                Some(value) => value
+                    .as_str()
+                    .ok_or_else(|| EngineError::new("invalid_captions", "Malformed JSON3 text."))?,
+            };
             text.push_str(piece);
         }
         let text = normalize(&text);
@@ -469,6 +476,16 @@ mod tests {
         assert_eq!(cues.len(), 1);
         assert_eq!(cues[0].text, "Hello world");
         assert_eq!(cues[0].end, 2.0);
+    }
+
+    #[test]
+    fn json3_skips_timing_only_events() {
+        // YouTube's auto captions open with window/style events that carry no segs.
+        let raw = r#"{"events":[{"tStartMs":0,"dDurationMs":9000,"id":1,"wpWinPosId":1},{"tStartMs":100,"dDurationMs":900,"segs":[{"utf8":"Hi"},{"tOffsetMs":40}]}]}"#;
+        let cues = parse_json3(raw).expect("json3");
+        assert_eq!(cues.len(), 1);
+        assert_eq!(cues[0].text, "Hi");
+        assert!(parse_json3(r#"{"events":[{"segs":"bad"}]}"#).is_err());
     }
 
     #[test]
