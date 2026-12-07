@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import SwiftUI
+import YtmdIntegration
 
 /// What the sidebar search field is searching.
 enum SearchScope: String, CaseIterable, Identifiable {
@@ -58,6 +59,7 @@ struct ImportItem: Identifiable, Equatable {
         case saved
         case existing
         case failed
+        case skipped
 
         var label: String {
             switch self {
@@ -66,6 +68,7 @@ struct ImportItem: Identifiable, Equatable {
             case .saved: return "Saved"
             case .existing: return "Already saved"
             case .failed: return "Failed"
+            case .skipped: return "Not attempted"
             }
         }
     }
@@ -85,6 +88,11 @@ final class AppState {
             selection = nil
             transcript = nil
             outline = nil
+            doctor = nil
+            videos = []
+            searchHits = []
+            highlightedPassage = nil
+            handoff = nil
             Task { await reload() }
         }
     }
@@ -132,15 +140,52 @@ final class AppState {
 
     var isLoadingList = false
     var isLoadingDetail = false
+    private var reloadCount = 0
+    var isReloading: Bool { reloadCount > 0 }
     var banner: Banner?
 
     // MARK: Import state
 
     var isImporting = false
+    var importStopRequested = false
     var importItems: [ImportItem] = []
     var showAddSheet = false
     var addVideoURL = ""
     var showingInbox = true
+
+    // MARK: Agent integration
+
+    var handoff: AgentHandoff?
+    var repoHandoff = false
+    var cliPath: String {
+        didSet {
+            guard cliPath != oldValue else { return }
+            UserDefaults.standard.set(cliPath, forKey: "agentCLIPath")
+            cliDiagnostics = nil
+            installedSkills = []
+            cliProblem = nil
+            Task { await checkAgentIntegration() }
+        }
+    }
+    var cliDiagnostics: CLIDiagnostics?
+    var installedSkills: [InstalledSkill] = []
+    var cliProblem: String?
+    var isCheckingCLI = false
+    var isInstallingSkill = false
+    private var didStart = false
+    private var isStarting = false
+    private var pendingEvidenceLink: EvidenceLink?
+
+    var cliExecutable: String? { CLIIntegration.findExecutable(override: cliPath) }
+    var canInstallAgentSkill: Bool {
+        cliDiagnostics?.supportsSkillInstall == true && !installedSkills.isEmpty
+    }
+    var activeLibrary: String {
+        let path = libraryPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        let environmentPath = ProcessInfo.processInfo.environment["YTMD_DIR"].flatMap { $0.isEmpty ? nil : $0 }
+        let resolved = path.isEmpty ? (environmentPath ?? NSHomeDirectory() + "/ytmd") : path
+        return URL(fileURLWithPath: (resolved as NSString).expandingTildeInPath).standardizedFileURL.path
+    }
 
     private static let libraryKey = "libraryPath"
     private static let ytDlpKey = "ytDlpPath"
@@ -150,15 +195,14 @@ final class AppState {
     init() {
         libraryPath = UserDefaults.standard.string(forKey: Self.libraryKey) ?? ""
         ytDlpPath = UserDefaults.standard.string(forKey: Self.ytDlpKey) ?? ""
+        cliPath = UserDefaults.standard.string(forKey: "agentCLIPath") ?? ""
     }
 
     // MARK: Requests
 
     private var base: EngineRequest {
         var request = EngineRequest("")
-        if !libraryPath.trimmingCharacters(in: .whitespaces).isEmpty {
-            request = request.with("library", libraryPath)
-        }
+        request = request.with("library", activeLibrary)
         if !ytDlpPath.trimmingCharacters(in: .whitespaces).isEmpty {
             request = request.with("yt_dlp", ytDlpPath)
         }
@@ -174,32 +218,45 @@ final class AppState {
     // MARK: Loading
 
     func start() async {
+        guard !didStart, !isStarting else { return }
+        isStarting = true
         await loadDoctor()
         await loadList()
-        // Restore the last video read, but only if it is still in this library.
-        if let stored = UserDefaults.standard.string(forKey: Self.selectionKey),
-           videos.contains(where: { $0.id == stored }) {
+        if let stored = UserDefaults.standard.string(forKey: Self.selectionKey) {
             selection = stored
+            await loadDetail(id: stored)
         }
+        didStart = true
+        isStarting = false
+        if let link = pendingEvidenceLink {
+            pendingEvidenceLink = nil
+            await openEvidence(link)
+        }
+    }
+
+    func refreshWhenActive() async {
+        guard didStart, !isImporting, !isReloading else { return }
         await reload()
     }
 
     func reload() async {
+        reloadCount += 1
+        defer { reloadCount -= 1 }
         await loadDoctor()
         await loadList()
-        if let selection, videos.contains(where: { $0.id == selection }) {
-            await loadDetail(id: selection)
-        } else if selection != nil {
-            self.selection = nil
-            transcript = nil
-            outline = nil
-        }
+        // A title filter must not hide a deep-linked or previously selected video.
+        if let selection { await loadDetail(id: selection) }
     }
 
     func loadDoctor() async {
+        let library = activeLibrary
         do {
-            doctor = try await Engine.shared.call(request("doctor").document)
+            let payload: DoctorPayload = try await Engine.shared.call(request("doctor").document)
+            guard library == activeLibrary else { return }
+            doctor = payload
         } catch {
+            guard library == activeLibrary else { return }
+            doctor = nil
             report(error, title: "Could not read the library")
         }
     }
@@ -209,10 +266,21 @@ final class AppState {
         defer { isLoadingList = false }
         let filter = searchScope == .titles ? searchText.trimmingCharacters(in: .whitespaces) : ""
         do {
-            let payload: ListPayload = try await Engine.shared.call(
-                request("list").with("query", filter.isEmpty ? nil : filter).with("limit", 100).document
-            )
-            videos = payload.videos
+            let library = activeLibrary
+            var all: [VideoSummary] = []
+            var offset = 0
+            while true {
+                let payload: ListPayload = try await Engine.shared.call(
+                    request("list").with("query", filter.isEmpty ? nil : filter).with("limit", 100).with("offset", offset).document
+                )
+                guard library == activeLibrary,
+                      filter == (searchScope == .titles ? searchText.trimmingCharacters(in: .whitespaces) : "") else { return }
+                all.append(contentsOf: payload.videos)
+                if payload.videos.count < 100 { break }
+                offset += payload.videos.count
+            }
+            var seen: Set<String> = []
+            videos = all.filter { seen.insert($0.id).inserted }
         } catch {
             report(error, title: "Could not list saved videos")
         }
@@ -234,12 +302,16 @@ final class AppState {
 
     func loadDetail(id: String) async {
         isLoadingDetail = true
+        let library = activeLibrary
         defer { isLoadingDetail = false }
         do {
             let payload: TranscriptPayload = try await Engine.shared.call(request("transcript").with("video", id).document)
+            let map: MapPayload? = try? await Engine.shared.call(request("map").with("video", id).with("limit", 200).document)
+            guard selection == id, activeLibrary == library else { return }
             transcript = payload
-            outline = try? await Engine.shared.call(request("map").with("video", id).with("limit", 200).document)
+            outline = map
         } catch {
+            guard selection == id, activeLibrary == library else { return }
             transcript = nil
             outline = nil
             report(error, title: "Could not read this video")
@@ -315,8 +387,9 @@ final class AppState {
 
     func importVideo(url: String, language: String?, browser: String?) async {
         let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, !isImporting else { return }
         isImporting = true
+        importStopRequested = false
         importItems = [ImportItem(id: trimmed, title: nil, status: .running, message: "Reading video details…")]
         defer { isImporting = false }
 
@@ -327,7 +400,15 @@ final class AppState {
             importItems = expanded.entries.map { entry in
                 ImportItem(id: entry.id, title: entry.title, status: .waiting, message: nil)
             }
+            var stopReason: String?
             for entry in expanded.entries {
+                if importStopRequested || stopReason != nil {
+                    update(entry.id) {
+                        $0.status = .skipped
+                        $0.message = stopReason ?? "Stopped by you; no request made."
+                    }
+                    continue
+                }
                 update(entry.id) { $0.status = .running; $0.message = nil }
                 do {
                     let saved: SavedVideo = try await Engine.shared.call(
@@ -345,14 +426,18 @@ final class AppState {
                 } catch {
                     let message = (error as? EngineErrorBody)?.message ?? error.localizedDescription
                     update(entry.id) { $0.status = .failed; $0.message = message }
+                    if let code = (error as? EngineErrorBody)?.code, ["rate_limited", "interrupted"].contains(code) {
+                        stopReason = "Batch stopped after \(code); no request made."
+                    }
                 }
             }
             let saved = importItems.filter { $0.status == .saved }.count
             let existing = importItems.filter { $0.status == .existing }.count
             let failed = importItems.filter { $0.status == .failed }.count
+            let skipped = importItems.filter { $0.status == .skipped }.count
             await loadDoctor()
             await loadList()
-            if failed == 0 {
+            if failed == 0 && skipped == 0 {
                 banner = Banner(
                     kind: .success,
                     title: saved > 0 ? "Saved \(saved) video\(saved == 1 ? "" : "s")" : "Already saved",
@@ -362,6 +447,8 @@ final class AppState {
                     await select(first)
                 }
                 showAddSheet = false
+            } else if failed == 0 {
+                banner = Banner(kind: .info, title: "Import stopped", message: "\(saved) saved, \(existing) already saved, \(skipped) not attempted. Saved captions are preserved.")
             } else {
                 banner = Banner(
                     kind: .error,
@@ -376,6 +463,16 @@ final class AppState {
     }
 
     func importCaptionsFile(videoID: String, title: String?, language: String?) async {
+        guard !isImporting else { return }
+        let confirmation = NSAlert()
+        confirmation.messageText = "Replace the saved captions?"
+        confirmation.informativeText = "This replaces the saved track for \(title ?? videoID) and regenerates its Markdown. The previous captions cannot be recovered from the app."
+        confirmation.alertStyle = .warning
+        let keep = confirmation.addButton(withTitle: "Keep Saved Captions")
+        keep.keyEquivalent = "\r"
+        let replace = confirmation.addButton(withTitle: "Choose Replacement…")
+        replace.hasDestructiveAction = true
+        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
         let panel = NSOpenPanel()
         panel.title = "Choose captions to import"
         panel.message = "VTT, JSON3, or SRT. User-supplied captions are not publisher provenance."
@@ -383,15 +480,6 @@ final class AppState {
         panel.canChooseDirectories = false
         panel.allowedContentTypes = []
         guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        let confirmation = NSAlert()
-        confirmation.messageText = "Replace the saved captions?"
-        confirmation.informativeText = "This replaces the current captions and generated Markdown for this video."
-        let cancel = confirmation.addButton(withTitle: "Keep Current Captions")
-        cancel.keyEquivalent = "\r"
-        let replace = confirmation.addButton(withTitle: "Replace Captions")
-        replace.hasDestructiveAction = true
-        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
 
         isImporting = true
         defer { isImporting = false }
@@ -407,7 +495,9 @@ final class AppState {
             )
             await loadDoctor()
             await loadList()
-            await select(saved.id)
+            selection = saved.id
+            highlightedPassage = nil
+            await loadDetail(id: saved.id)
             banner = Banner(
                 kind: .success,
                 title: "Imported \(saved.title)",
@@ -421,6 +511,107 @@ final class AppState {
     private func update(_ id: String, _ change: (inout ImportItem) -> Void) {
         guard let index = importItems.firstIndex(where: { $0.id == id }) else { return }
         change(&importItems[index])
+    }
+
+    // MARK: Agent handoff and evidence navigation
+
+    func prepareHandoff(scope: EvidenceScope = .video, forRepo: Bool = false) {
+        repoHandoff = forRepo
+        guard let video = transcript?.video else { return }
+        handoff = AgentHandoff(source: HandoffSource(id: video.id, title: video.title), scope: scope, library: activeLibrary)
+    }
+
+    func copyEvidenceLink(_ passage: Passage) {
+        guard let id = transcript?.video.id, let link = EvidenceLink(videoID: id, seconds: passage.start) else { return }
+        copy(link.url.absoluteString)
+        banner = Banner(kind: .success, title: "Local evidence link copied", message: "Opens this saved passage in ytmd for Mac. It does not share your captions.")
+    }
+
+    func receiveEvidenceURL(_ url: URL) {
+        guard let link = EvidenceLink(url: url) else {
+            banner = Banner(kind: .error, title: "Invalid evidence link", message: "Use ytmd://video/VIDEO_ID?t=SECONDS. Links can only open saved videos in the current library.")
+            return
+        }
+        if !didStart {
+            pendingEvidenceLink = link
+        } else {
+            Task { await openEvidence(link) }
+        }
+    }
+
+    private func openEvidence(_ link: EvidenceLink) async {
+        selection = link.videoID
+        highlightedPassage = nil
+        await loadDetail(id: link.videoID)
+        guard selection == link.videoID, transcript?.video.id == link.videoID else { return }
+        detailTab = .transcript
+        jumpTo(seconds: link.seconds)
+    }
+
+    func jumpTo(seconds: Double) {
+        detailTab = .transcript
+        highlightedPassage = transcript?.passages.last(where: { $0.start <= seconds + 0.001 })?.passageIndex ?? transcript?.passages.first?.passageIndex
+    }
+
+    func checkAgentIntegration() async {
+        guard !isCheckingCLI else { return }
+        isCheckingCLI = true
+        cliProblem = nil
+        installedSkills = []
+        let chosenPath = cliPath
+        defer {
+            isCheckingCLI = false
+            if cliPath != chosenPath { Task { await checkAgentIntegration() } }
+        }
+        guard let executable = cliExecutable else {
+            cliDiagnostics = nil
+            cliProblem = IntegrationError.missingCLI.localizedDescription
+            return
+        }
+        do {
+            let diagnostics = try await CLIIntegration.diagnose(executable: executable)
+            guard cliPath == chosenPath else { return }
+            cliDiagnostics = diagnostics
+            if diagnostics.supportsSkillInstall {
+                do {
+                    let skills = try await CLIIntegration.skillStatus(executable: executable)
+                    guard cliPath == chosenPath else { return }
+                    installedSkills = skills
+                } catch {
+                    guard cliPath == chosenPath else { return }
+                    cliProblem = error.localizedDescription
+                }
+            }
+        } catch {
+            guard cliPath == chosenPath else { return }
+            cliDiagnostics = nil
+            cliProblem = error.localizedDescription
+        }
+    }
+
+    func installAgentSkill(target: AgentTarget) async {
+        guard !isInstallingSkill, canInstallAgentSkill, let executable = cliExecutable else { return }
+        isInstallingSkill = true
+        cliProblem = nil
+        defer { isInstallingSkill = false }
+        do {
+            try await CLIIntegration.installSkill(executable: executable, target: target, library: activeLibrary)
+            installedSkills = try await CLIIntegration.skillStatus(executable: executable)
+            banner = Banner(kind: .success, title: "Agent skill installed", message: "Restart \(target.label) to discover the skill. The CLI and library were not replaced.")
+        } catch {
+            cliProblem = error.localizedDescription
+        }
+    }
+
+    func chooseCLIExecutable() {
+        let panel = NSOpenPanel()
+        panel.title = "Choose the headless ytmd CLI"
+        panel.message = "Choose the CLI executable, not ytmd.app. Nothing will be installed or updated."
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        cliPath = url.path
     }
 
     // MARK: Copy and export
@@ -460,6 +651,12 @@ final class AppState {
     }
 
     func exportAll() async {
+        let confirmation = NSAlert()
+        confirmation.messageText = "Regenerate all Markdown exports?"
+        confirmation.informativeText = "This rewrites generated Markdown in \(activeLibrary) from the canonical SQLite captions. Manual edits to those exports will be replaced; saved captions will not change."
+        confirmation.addButton(withTitle: "Cancel")
+        confirmation.addButton(withTitle: "Regenerate Exports")
+        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
         do {
             let payload: ExportPayload = try await Engine.shared.call(request("export_all").document)
             banner = Banner(kind: .success, title: "Exported \(payload.count) Markdown files", message: payload.directory)

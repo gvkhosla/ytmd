@@ -1,8 +1,12 @@
 import SwiftUI
+import YtmdIntegration
 
 /// Where the library lives, which yt-dlp is used, and what the engine reports.
 struct SettingsView: View {
     @Environment(AppState.self) private var state
+    @State private var agentTarget: AgentTarget = .all
+    @State private var confirmingSkillInstall = false
+    @State private var skillStatus: String?
 
     var body: some View {
         @Bindable var state = state
@@ -11,7 +15,7 @@ struct SettingsView: View {
                 LabeledContent("Folder") {
                     HStack(spacing: 8) {
                         Text(state.libraryPath.isEmpty ? defaultLibrary : state.libraryPath)
-                            .font(.system(.callout, design: .monospaced))
+                            .font(.callout.monospaced())
                             .foregroundStyle(state.libraryPath.isEmpty ? Theme.muted : Theme.ink)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -21,6 +25,7 @@ struct SettingsView: View {
                             Button("Use Default") { state.libraryPath = "" }
                         }
                     }
+                    .disabled(state.isImporting)
                 }
                 LabeledContent("Database") {
                     Text(state.doctor?.database ?? "not found")
@@ -44,11 +49,13 @@ struct SettingsView: View {
                 }
             }
 
+            agentIntegration
+
             Section("yt-dlp") {
                 LabeledContent("Executable") {
                     HStack(spacing: 8) {
                         Text(state.ytDlpPath.isEmpty ? (state.doctor?.ytDlpPath ?? "not found") : state.ytDlpPath)
-                            .font(.system(.callout, design: .monospaced))
+                            .font(.callout.monospaced())
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -58,6 +65,7 @@ struct SettingsView: View {
                             Button("Auto-detect") { state.ytDlpPath = "" }
                         }
                     }
+                    .disabled(state.isImporting)
                 }
                 LabeledContent("Version") {
                     Text(state.doctor?.ytDlpVersion ?? "unknown")
@@ -68,8 +76,9 @@ struct SettingsView: View {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .font(.callout)
                         .foregroundStyle(Theme.ink)
+                        .accessibilityLabel("yt-dlp diagnostic: \(problem)")
                 } else {
-                    Label("Imports will work.", systemImage: "checkmark.circle")
+                    Label("yt-dlp found. YouTube connectivity has not been checked.", systemImage: "checkmark.circle")
                         .font(.callout)
                         .foregroundStyle(Theme.muted)
                 }
@@ -91,12 +100,114 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 620, height: 520)
-        .task { await state.loadDoctor() }
+        .frame(width: 680, height: 660)
+        .task {
+            await state.loadDoctor()
+            await state.checkAgentIntegration()
+        }
+        .confirmationDialog("Install the skill for \(agentTarget.label)?", isPresented: $confirmingSkillInstall, titleVisibility: .visible) {
+            Button("Install / Refresh Skill") {
+                let target = agentTarget
+                skillStatus = nil
+                Task {
+                    await state.installAgentSkill(target: target)
+                    if state.cliProblem == nil {
+                        skillStatus = "Skill installed. Restart \(target.label) to discover it."
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Runs the selected CLI's skill installer. It writes or refreshes user-level SKILL.md files for these agents. No dependencies, shell profiles, or library records are changed.")
+        }
+    }
+
+    @ViewBuilder
+    private var agentIntegration: some View {
+        Section("Agent Integration") {
+            Text("Browse evidence here. Understand and apply it in your own agent.")
+                .font(.callout)
+            LabeledContent("CLI") {
+                HStack {
+                    Text(state.cliExecutable ?? "not found")
+                        .font(.system(.caption, design: .monospaced))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Button("Choose…") { state.chooseCLIExecutable() }
+                    if !state.cliPath.isEmpty {
+                        Button("Auto-detect") { state.cliPath = "" }
+                    }
+                }
+                .disabled(state.isInstallingSkill)
+            }
+            if let diagnostics = state.cliDiagnostics {
+                LabeledContent("CLI version", value: diagnostics.version)
+                LabeledContent("CLI default library") {
+                    Text(diagnostics.library)
+                        .font(.system(.caption, design: .monospaced))
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                }
+                if !CLIIntegration.sameLibrary(diagnostics.library, state.activeLibrary) {
+                    Text("The CLI default differs from this app's library. Copied agent requests explicitly set YTMD_DIR to \(state.activeLibrary), so both use the same saved sources. No global settings are changed.")
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Label("The app and CLI use the same library.", systemImage: "checkmark.circle")
+                        .font(.caption)
+                }
+                if !diagnostics.ok {
+                    Text("Some CLI dependencies are missing. Offline reading may still work. Review ytmd doctor before importing; nothing was installed automatically.")
+                        .font(.caption)
+                }
+                ForEach(diagnostics.warnings ?? []) { warning in
+                    Text(warning.message)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !diagnostics.supportsSkillInstall {
+                    Text("Use ytmd 0.7 or newer to install the packaged skill here. Update the CLI with your original installation method.")
+                        .font(.caption)
+                }
+            }
+            if let problem = state.cliProblem {
+                Text(problem)
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button(state.isCheckingCLI ? "Checking…" : "Check CLI") {
+                    Task { await state.checkAgentIntegration() }
+                }
+                .disabled(state.isCheckingCLI || state.isInstallingSkill)
+                Link("CLI setup instructions", destination: URL(string: "https://gvkhosla.github.io/ytmd/llms.txt")!)
+            }
+            ForEach(state.installedSkills) { skill in
+                LabeledContent(skill.path.contains("/.claude/") ? "Claude Code skill" : "Pi / Codex skill", value: skill.label)
+                    .font(.caption)
+            }
+            Picker("Agent", selection: $agentTarget) {
+                ForEach(AgentTarget.allCases) { target in Text(target.label).tag(target) }
+            }
+            .disabled(state.isInstallingSkill)
+            Button(state.isInstallingSkill ? "Installing skill…" : "Install / Refresh Skill…") {
+                confirmingSkillInstall = true
+            }
+            .disabled(state.isInstallingSkill || state.isCheckingCLI || !state.canInstallAgentSkill)
+            if let skillStatus {
+                Text(skillStatus).font(.callout)
+            }
+            Text("The app stays usable without an agent. The CLI stays usable with the app closed. No model API, account, or background server is required.")
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var defaultLibrary: String {
-        "\(NSHomeDirectory())/ytmd"
+        state.activeLibrary
     }
 
     private var contentsSummary: String {

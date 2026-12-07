@@ -21,7 +21,7 @@ cargo build --manifest-path "$root/core/Cargo.toml" --release
 echo "==> Swift app (${configuration})"
 swift build --package-path "$root/app" -c "$configuration"
 
-binary="$root/app/.build/${configuration}/ytmd"
+binary="$(swift build --package-path "$root/app" -c "$configuration" --show-bin-path)/ytmd"
 if [ ! -x "$binary" ]; then
   echo "build failed: $binary missing" >&2
   exit 1

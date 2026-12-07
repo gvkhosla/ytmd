@@ -11,7 +11,7 @@ enum Theme {
         })
     }
 
-    static let paper = adaptive(NSColor(srgbRed: 0.980, green: 0.980, blue: 0.980, alpha: 1), NSColor(srgbRed: 0.039, green: 0.039, blue: 0.039, alpha: 1))
+    static let paper = adaptive(NSColor(srgbRed: 0.985, green: 0.976, blue: 0.951, alpha: 1), NSColor(srgbRed: 0.108, green: 0.112, blue: 0.104, alpha: 1))
     static let ink = adaptive(NSColor(srgbRed: 0.067, green: 0.067, blue: 0.067, alpha: 1), NSColor(srgbRed: 0.980, green: 0.980, blue: 0.980, alpha: 1))
     static let muted = adaptive(NSColor(srgbRed: 0.247, green: 0.247, blue: 0.275, alpha: 1), NSColor(srgbRed: 0.631, green: 0.631, blue: 0.667, alpha: 1))
     static let green = adaptive(NSColor(srgbRed: 0.016, green: 0.471, blue: 0.341, alpha: 1), NSColor(srgbRed: 0.204, green: 0.827, blue: 0.600, alpha: 1))
@@ -71,7 +71,7 @@ struct TimestampButton: View {
                 .monospacedDigit()
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(Theme.selected.opacity(0.55), in: RoundedRectangle(cornerRadius: Theme.Metrics.citationRadius))
+                .frame(minWidth: compact ? 0 : 52, alignment: .leading)
         }
         .buttonStyle(.plain)
         .help("Play from \(label) on YouTube")
