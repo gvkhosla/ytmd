@@ -269,7 +269,10 @@ var checks: [(String, () async throws -> Void)] = [
         try expect(try String(contentsOf: link, encoding: .utf8) == "someone else's", "never replaces a file it did not create")
         try fm.removeItem(at: link)
         try fm.createSymbolicLink(atPath: link.path, withDestinationPath: root.appendingPathComponent("gone").path)
-        try expect(try BundledCLI.install(from: source, home: home) == .linked(link.path), "replaces a dangling link")
+        try expect(try BundledCLI.install(from: source, home: home) == .keptExisting(link.path), "keeps someone else's broken link")
+        try fm.removeItem(at: link)
+        try fm.createSymbolicLink(atPath: link.path, withDestinationPath: "/Applications/Old ytmd.app/Contents/Resources/cli/ytmd")
+        try expect(try BundledCLI.install(from: source, home: home) == .linked(link.path), "replaces a broken link to an old app copy")
         try expect(BundledCLI.path("/usr/bin:\(home.path)/.local/bin/", contains: home.path + "/.local/bin"))
         try expect(!BundledCLI.path("/usr/bin:/bin", contains: home.path + "/.local/bin"))
     }),

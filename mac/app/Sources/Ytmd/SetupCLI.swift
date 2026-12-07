@@ -33,10 +33,8 @@ enum SetupCLI {
             report.failed = true
         }
         guard BundledCLI.systemPythonSupported else {
-            if !agents.isEmpty {
-                report.lines.append("The skill needs Python \(BundledCLI.minimumPython.major).\(BundledCLI.minimumPython.minor) or newer at \(BundledCLI.python). Install the Xcode command-line tools, then set up again.")
-                report.failed = true
-            }
+            report.lines.append("The ytmd command and the skill need Python \(BundledCLI.minimumPython.major).\(BundledCLI.minimumPython.minor) or newer at \(BundledCLI.python). Install the Xcode command-line tools, then set up again.")
+            report.failed = true
             return report
         }
         for agent in agents {

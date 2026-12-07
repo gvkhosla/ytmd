@@ -101,8 +101,11 @@ public enum BundledCLI {
         try fm.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let target = try? fm.destinationOfSymbolicLink(atPath: link.path) {
             let ours = URL(fileURLWithPath: target, relativeTo: link.deletingLastPathComponent()).standardizedFileURL.path == script.standardizedFileURL.path
+            // A broken link is replaced only if it pointed at a copy this app made
+            // (e.g. an older app location), never someone else's install mid-upgrade.
             let dangling = !fm.fileExists(atPath: link.path)
-            guard ours || dangling else { return .keptExisting(link.path) }
+            let madeByUs = target.hasSuffix("/Contents/Resources/cli/ytmd") || target.hasSuffix("/Application Support/ytmd/cli/ytmd")
+            guard ours || (dangling && madeByUs) else { return .keptExisting(link.path) }
             if ours { return .linked(link.path) }
             try fm.removeItem(at: link)
         } else if fm.fileExists(atPath: link.path) {

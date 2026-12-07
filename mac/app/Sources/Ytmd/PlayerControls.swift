@@ -131,7 +131,9 @@ private struct SpacePlaybackShortcut: ViewModifier {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
                     guard event.charactersIgnoringModifiers == " ",
                           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
-                          let window = event.window, window.sheetParent == nil, window.attachedSheet == nil,
+                          let window = event.window, window.isMainWindow, window.sheetParent == nil, window.attachedSheet == nil,
+                          // Only the app's main window, not Settings.
+                          !(window.identifier?.rawValue.contains("Settings") ?? false),
                           !Self.focusTakesSpace(window.firstResponder) else { return event }
                     toggle()
                     return nil
@@ -145,7 +147,7 @@ private struct SpacePlaybackShortcut: ViewModifier {
 
     private static func focusTakesSpace(_ responder: NSResponder?) -> Bool {
         guard let view = responder as? NSView else { return false }
-        if view is NSText || view is NSTextField { return true }
+        if view is NSText || view is NSTextField || view is NSButton { return true }
         var ancestor: NSView? = view
         while let current = ancestor {
             if current is PlayerWebView.WebView { return true }

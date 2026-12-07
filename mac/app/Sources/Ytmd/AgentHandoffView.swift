@@ -138,7 +138,6 @@ struct AgentHandoffView: View {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Theme.green)
                 .keyboardShortcut(.defaultAction)
                 .disabled(needsTask)
             }

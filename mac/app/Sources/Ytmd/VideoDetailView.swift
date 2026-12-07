@@ -54,40 +54,45 @@ private struct VideoPage: View {
     #endif
     let payload: TranscriptPayload
 
+    @State private var width: CGFloat = 0
+
+    /// One stable tree for both layouts: the main column (with the player)
+    /// keeps its identity, and only the sidebar moves between beside and
+    /// below. Crossing the breakpoint never reloads the player.
     var body: some View {
-        GeometryReader { proxy in
-            if proxy.size.width >= Theme.Player.twoColumnWidth {
-                let sidebar = min(max(proxy.size.width * Theme.Player.sidebarShare, Theme.Player.sidebarMinWidth), Theme.Player.sidebarMaxWidth)
-                HStack(alignment: .top, spacing: 0) {
-                    ScrollViewReader { reader in
-                        ScrollView { main.padding(Theme.Metrics.wide) }
-                            .frame(minWidth: Theme.Player.mainMinWidth)
-                            #if DEBUG
-                            .task(id: state.brief(for: payload.video.id)?.createdAt) {
-                                // `-qa.anchor moments` scrolls to the brief's moments for screenshots.
-                                guard let anchor = UserDefaults.standard.string(forKey: "qa.anchor") else { return }
-                                try? await Task.sleep(for: .milliseconds(300))
-                                reader.scrollTo(anchor, anchor: .top)
-                            }
-                            #endif
-                    }
-                    Divider()
-                    PlayerSidebar(payload: payload)
-                        .padding(.horizontal, Theme.Metrics.group)
-                        .padding(.top, Theme.Metrics.wide)
-                        .frame(width: sidebar)
-                }
-            } else {
+        let wide = width >= Theme.Player.twoColumnWidth
+        let sidebar = min(max(width * Theme.Player.sidebarShare, Theme.Player.sidebarMinWidth), Theme.Player.sidebarMaxWidth)
+        HStack(alignment: .top, spacing: 0) {
+            ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Metrics.wide) {
                         main
-                        Divider()
-                        PlayerSidebar(payload: payload, stacked: true)
+                        if !wide {
+                            Divider()
+                            PlayerSidebar(payload: payload, stacked: true)
+                        }
                     }
                     .padding(Theme.Metrics.wide)
                 }
+                .frame(minWidth: wide ? Theme.Player.mainMinWidth : 0)
+                #if DEBUG
+                .task(id: state.brief(for: payload.video.id)?.createdAt) {
+                    // `-qa.anchor moments` scrolls to the brief's moments for screenshots.
+                    guard let anchor = UserDefaults.standard.string(forKey: "qa.anchor") else { return }
+                    try? await Task.sleep(for: .milliseconds(300))
+                    reader.scrollTo(anchor, anchor: .top)
+                }
+                #endif
+            }
+            if wide {
+                Divider()
+                PlayerSidebar(payload: payload)
+                    .padding(.horizontal, Theme.Metrics.group)
+                    .padding(.top, Theme.Metrics.wide)
+                    .frame(width: sidebar)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     private var main: some View {

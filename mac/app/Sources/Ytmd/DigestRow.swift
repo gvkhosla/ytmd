@@ -58,7 +58,7 @@ struct DigestRow: View {
     }
 
     private var background: Color {
-        if selected { return Color.accentColor.opacity(Theme.Digest.selectionOpacity) }
+        if selected { return Theme.ink.opacity(Theme.Digest.selectionOpacity) }
         return hovering ? Theme.well : .clear
     }
 

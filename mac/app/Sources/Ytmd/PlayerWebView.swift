@@ -77,18 +77,23 @@ struct PlayerWebView: NSViewRepresentable {
                 script = "ytmdToggle()"
             }
             webView?.evaluateJavaScript(script)
-            onEvent(.applied(command.id))
+            // Reported after the current SwiftUI update, never during it.
+            let onEvent = self.onEvent
+            DispatchQueue.main.async { onEvent(.applied(command.id)) }
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let body = message.body as? [String: Any], let kind = body["event"] as? String else { return }
+            // Only the app's own page may talk to the app, not YouTube's iframe.
+            guard message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.host == URL(string: PlayerWebView.origin)?.host,
+                  let body = message.body as? [String: Any], let kind = body["event"] as? String else { return }
             switch kind {
             case "ready":
                 isReady = true
                 onEvent(.ready)
                 if let pending { self.pending = nil; run(pending) }
             case "time":
-                let seconds = body["t"] as? Double ?? 0
+                guard let seconds = body["t"] as? Double, seconds.isFinite, (0...10_000_000).contains(seconds) else { return }
                 onEvent(.time(seconds, playing: body["playing"] as? Bool ?? false))
             case "error":
                 onEvent(.failed)
@@ -105,14 +110,27 @@ struct PlayerWebView: NSViewRepresentable {
             onEvent(.failed)
         }
 
-        /// Links inside the player (the YouTube logo, "Watch on YouTube") open in the browser.
+        /// The page loads only itself and YouTube's player. Links inside the
+        /// player ("Watch on YouTube") open in the browser, web links only.
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            if action.navigationType == .linkActivated, let url = action.request.url {
-                NSWorkspace.shared.open(url)
-                decisionHandler(.cancel)
-            } else {
-                decisionHandler(.allow)
+            guard let url = action.request.url else { return decisionHandler(.cancel) }
+            if action.navigationType == .linkActivated || action.targetFrame == nil {
+                if ["http", "https"].contains(url.scheme?.lowercased() ?? "") { NSWorkspace.shared.open(url) }
+                return decisionHandler(.cancel)
             }
+            let isMain = action.targetFrame?.isMainFrame ?? false
+            if isMain {
+                // Only the initial local page; no redirects of the main frame.
+                let own = url.host == URL(string: PlayerWebView.origin)?.host || url.scheme == "about"
+                return decisionHandler(own ? .allow : .cancel)
+            }
+            decisionHandler(Self.isAllowedPlayerHost(url) ? .allow : .cancel)
+        }
+
+        static func isAllowedPlayerHost(_ url: URL) -> Bool {
+            guard url.scheme == "https" || url.scheme == "about", let host = url.host?.lowercased() else { return url.scheme == "about" }
+            let allowed = ["youtube.com", "youtube-nocookie.com", "google.com", "ytimg.com", "googlevideo.com", "gstatic.com", "doubleclick.net"]
+            return allowed.contains { host == $0 || host.hasSuffix("." + $0) }
         }
     }
 

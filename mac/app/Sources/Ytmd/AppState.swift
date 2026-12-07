@@ -90,6 +90,11 @@ final class AppState {
             allVideos = []
             briefs = [:]
             briefIDs = []
+            for task in briefTasks.values { task.cancel() }
+            briefTasks = [:]
+            queuedBriefs = []
+            writingBriefs = [:]
+            briefErrors = [:]
             searchHits = []
             highlightedPassage = nil
             handoff = nil
@@ -229,7 +234,15 @@ final class AppState {
     private var pendingBrief = false
     private var pendingTab: DetailTab?
 
-    var cliExecutable: String? { CLIIntegration.findExecutable(override: cliPath) }
+    /// Resolved off the main thread: finding the bundled CLI may run
+    /// `python3 --version`, which must never block a view update.
+    private(set) var cliExecutable: String?
+
+    func refreshCLIExecutable() async {
+        let override = cliPath
+        let found = await Task.detached(priority: .userInitiated) { CLIIntegration.findExecutable(override: override) }.value
+        if cliPath == override { cliExecutable = found }
+    }
     var canInstallAgentSkill: Bool {
         cliDiagnostics?.supportsSkillInstall == true && !installedSkills.isEmpty
     }
@@ -282,6 +295,7 @@ final class AppState {
     func start() async {
         guard !didStart, !isStarting else { return }
         isStarting = true
+        Task { await refreshCLIExecutable() }
         await loadDoctor()
         await loadList()
         if channels.isEmpty && !allVideos.isEmpty { destination = .library }
@@ -645,7 +659,7 @@ final class AppState {
 
     /// One-click save from the Inbox: captions are fetched, then a brief is
     /// written in the background. No sheet, no form.
-    func save(_ video: InboxVideo) async {
+    func save(_ video: InboxVideo, quietly: Bool = false) async {
         guard !savingIDs.contains(video.id), !isSaved(video.id) else { return }
         savingIDs.insert(video.id)
         defer { savingIDs.remove(video.id) }
@@ -656,7 +670,7 @@ final class AppState {
             if autoBrief { writeBrief(for: video.id) }
             if selection == video.id { await loadDetail(id: video.id) }
         } catch {
-            report(error, title: "Couldn’t save “\(video.title)”")
+            if !quietly { report(error, title: "Couldn’t save “\(video.title)”") }
         }
     }
 
@@ -689,20 +703,34 @@ final class AppState {
     /// background; several can run at once.
     func writeBrief(for id: String) {
         guard writingBriefs[id] == nil, !queuedBriefs.contains(id) else { return }
-        guard writingBriefs.count < maxConcurrentBriefs else {
-            briefErrors[id] = nil
-            queuedBriefs.append(id)
-            return
-        }
-        guard let (agent, executable) = BriefAgent.resolve(preferred: briefAgent) else {
-            briefErrors[id] = BriefError.noAgent.localizedDescription
-            return
-        }
         briefErrors[id] = nil
+        queuedBriefs.append(id)
+        drainBriefQueue()
+    }
+
+    /// Starts queued briefs while there are free agent slots. If no agent is
+    /// installed, every queued video gets the same explanation instead of
+    /// waiting forever.
+    private func drainBriefQueue() {
+        while writingBriefs.count < maxConcurrentBriefs, let id = queuedBriefs.first {
+            queuedBriefs.removeFirst()
+            guard let (agent, executable) = BriefAgent.resolve(preferred: briefAgent) else {
+                let message = BriefError.noAgent.localizedDescription
+                briefErrors[id] = message
+                for queued in queuedBriefs { briefErrors[queued] = message }
+                queuedBriefs = []
+                return
+            }
+            startBrief(id, agent: agent, executable: executable)
+        }
+    }
+
+    private func startBrief(_ id: String, agent: BriefAgent, executable: String) {
         writingBriefs[id] = Date()
         let library = activeLibrary
         let request = request("transcript").with("video", id).document
         briefTasks[id] = Task { [weak self] in
+            var result: Result<Brief, Error>
             do {
                 let payload: TranscriptPayload = try await Engine.shared.call(request)
                 let source = BriefSource(
@@ -715,18 +743,25 @@ final class AppState {
                 )
                 let brief = try await BriefWriter.write(source: source, agent: agent, executable: executable)
                 try BriefStore(library: library).save(brief)
-                guard let self, self.activeLibrary == library else { return }
-                self.briefs[id] = brief
-                self.briefIDs.insert(id)
-            } catch IntegrationError.cancelled {
+                result = .success(brief)
             } catch {
-                guard let self else { return }
-                self.briefErrors[id] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                result = .failure(error)
             }
             guard let self else { return }
+            // A library switch already cleared the slots; don't touch the new library's state.
+            guard self.activeLibrary == library else { return }
+            switch result {
+            case .success(let brief):
+                self.briefs[id] = brief
+                self.briefIDs.insert(id)
+            case .failure(IntegrationError.cancelled):
+                break
+            case .failure(let error):
+                self.briefErrors[id] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
             self.writingBriefs[id] = nil
             self.briefTasks[id] = nil
-            if !self.queuedBriefs.isEmpty { self.writeBrief(for: self.queuedBriefs.removeFirst()) }
+            self.drainBriefQueue()
         }
     }
 
@@ -803,6 +838,7 @@ final class AppState {
 
     func checkAgentIntegration() async {
         guard !isCheckingCLI else { return }
+        await refreshCLIExecutable()
         isCheckingCLI = true
         cliProblem = nil
         installedSkills = []
@@ -987,12 +1023,25 @@ final class AppState {
     /// When `autoBriefInbox` is on, saves and briefs this week's unsaved Inbox
     /// uploads, oldest first, through `save(_:)`, which queues the brief.
     func autoBriefNewUploads() {
-        guard autoBriefInbox else { return }
-        let batch = inboxVideos.reversed().filter { !isSaved($0.id) && !savingIDs.contains($0.id) }.prefix(Self.autoBriefBatch)
+        guard autoBriefInbox, autoBrief, resolvedBriefAgent != nil else { return }
+        var attempted = Self.autoAttempted
+        let batch = inboxVideos.reversed()
+            .filter { !isSaved($0.id) && !savingIDs.contains($0.id) && !attempted.contains($0.id) }
+            .prefix(Self.autoBriefBatch)
         guard !batch.isEmpty else { return }
+        // Remember before trying: a video without captions or one you removed
+        // is never retried automatically, and never blocks newer uploads.
+        for video in batch { attempted.insert(video.id) }
+        Self.autoAttempted = attempted
         Task {
-            for video in batch { await save(video) }
+            for video in batch { await save(video, quietly: true) }
         }
+    }
+
+    /// Video IDs the Inbox has already tried to save on its own. Bounded.
+    private static var autoAttempted: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "autoBriefAttempted") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue.sorted().suffix(500)), forKey: "autoBriefAttempted") }
     }
 
     /// Inbox uploads whose brief says they are worth watching or skimming.
@@ -1040,6 +1089,7 @@ final class AppState {
     }
 
     func togglePlayback() {
+        guard isPlayerVisible else { return }
         playerCommand = PlayerCommand(action: .toggle)
     }
 }

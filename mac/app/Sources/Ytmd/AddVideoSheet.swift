@@ -216,7 +216,6 @@ struct AddVideoSheet: View {
                 }
             }
             .buttonStyle(.borderedProminent)
-            .tint(Theme.green)
             .keyboardShortcut(.defaultAction)
             .disabled(state.isImporting || url.trimmingCharacters(in: .whitespaces).isEmpty)
         }

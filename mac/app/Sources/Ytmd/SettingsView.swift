@@ -118,6 +118,8 @@ struct SettingsView: View {
                 }
             }
             Toggle("Write a brief whenever I save a video", isOn: $state.autoBrief)
+            Toggle("Save and brief new uploads from channels I follow", isOn: $state.autoBriefInbox)
+                .disabled(!state.autoBrief)
             Text("Your agent reads only the saved captions, with its tools turned off, and prints a brief. Nothing is uploaded by ytmd. Briefs are saved as JSON in \(state.activeLibrary)/briefs.")
                 .font(.caption)
                 .foregroundStyle(Theme.muted)

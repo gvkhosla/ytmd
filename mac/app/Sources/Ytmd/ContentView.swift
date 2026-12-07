@@ -82,7 +82,6 @@ struct ContentView: View {
             }
         }
         .modifier(DecisionReview())
-        .tint(Theme.green)
         .overlay(alignment: .bottom) {
             if let banner = state.banner {
                 BannerView(banner: banner)
