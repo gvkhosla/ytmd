@@ -43,6 +43,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/ytmd"
 cp "$root/app/Info.plist" "$app/Contents/Info.plist"
 cp "$root/app/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
+# Inter (SIL OFL 1.1) is registered at launch from the bundle; see Fonts.swift.
+cp -R "$root/app/Resources/Fonts" "$app/Contents/Resources/Fonts"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
 codesign --force --sign - --timestamp=none "$app" >/dev/null 2>&1 || \

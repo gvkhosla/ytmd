@@ -5,6 +5,11 @@ import Foundation
 /// matched against the captions and every timestamp is snapped to a real
 /// passage. It cannot check whether the interpretation is right.
 public struct Brief: Codable, Sendable, Equatable {
+    /// Should you spend the time? Decided by the agent from the captions.
+    public enum Verdict: String, Codable, Sendable, CaseIterable {
+        case watch, skim, skip
+    }
+
     public struct Point: Codable, Sendable, Equatable, Identifiable {
         public var seconds: Double
         public var title: String
@@ -17,6 +22,12 @@ public struct Brief: Codable, Sendable, Equatable {
     }
 
     public var videoID: String
+    /// Older briefs have no verdict, gist, or minutes; they decode as nil.
+    public var verdict: Verdict?
+    /// One sentence: the single most useful takeaway.
+    public var gist: String?
+    /// Minutes worth your time (the whole video for "watch", the stretch for "skim").
+    public var minutes: Int?
     public var summary: String
     public var audience: String
     public var startAt: Double?
@@ -30,8 +41,11 @@ public struct Brief: Codable, Sendable, Equatable {
 
     public var verifiedCount: Int { points.filter(\.verified).count }
 
-    public init(videoID: String, summary: String, audience: String, startAt: Double?, startReason: String, points: [Point], caveats: [String], agent: String, createdAt: Date, truncatedAt: Double?) {
+    public init(videoID: String, summary: String, audience: String, startAt: Double?, startReason: String, points: [Point], caveats: [String], agent: String, createdAt: Date, truncatedAt: Double?, verdict: Verdict? = nil, gist: String? = nil, minutes: Int? = nil) {
         self.videoID = videoID
+        self.verdict = verdict
+        self.gist = gist
+        self.minutes = minutes
         self.summary = summary
         self.audience = audience
         self.startAt = startAt
@@ -178,6 +192,9 @@ public enum BriefWriter {
 
         Reply with exactly one JSON object and nothing else (no prose, no code fence), with these keys:
         {
+          "verdict": "watch | skim | skip. watch: most of it is worth the time. skim: one stretch is worth it, the rest is not. skip: little that is new, concrete, or useful.",
+          "gist": "At most 18 words: the single most useful takeaway, stated as a claim, not a description.",
+          "minutes": 0,
           "summary": "At most 60 words, 2-3 short sentences: the core argument, stated concretely. No hype, no 'this video', no lists of everything covered.",
           "audience": "At most 25 words: who should watch it and who can skip it.",
           "start_at": {"seconds": 0, "reason": "At most 25 words: if someone has 5 minutes, why start here."},
@@ -186,7 +203,8 @@ public enum BriefWriter {
           ],
           "caveats": ["0-3 short notes, e.g. claims given without evidence, parts that depend on visuals missing from captions, sponsor segments"]
         }
-        Give 4 to 7 points in time order. Every "seconds" value must be the t= number of the transcript line the point comes from.
+        "minutes" is how many minutes are worth watching: the whole length for watch, the worthwhile stretch for skim, 0 for skip. For skim, start_at is where that stretch begins.
+        Be decisive: most videos are not worth an hour. Give 4 to 7 points in time order. Every "seconds" value must be the t= number of the transcript line the point comes from.
 
         VIDEO: \(source.title)
         CHANNEL: \(source.channel.isEmpty ? "unknown" : source.channel)
@@ -203,6 +221,9 @@ public enum BriefWriter {
     private struct Reply: Decodable {
         struct Start: Decodable { let seconds: Double?; let reason: String? }
         struct Point: Decodable { let seconds: Double?; let title: String?; let detail: String?; let quote: String? }
+        let verdict: String?
+        let gist: String?
+        let minutes: Double?
         let summary: String?
         let audience: String?
         let startAt: Start?
@@ -249,7 +270,10 @@ public enum BriefWriter {
             caveats: (reply.caveats ?? []).map(\.trimmed).filter { !$0.isEmpty }.prefix(3).map { $0 },
             agent: agent,
             createdAt: now,
-            truncatedAt: truncatedAt
+            truncatedAt: truncatedAt,
+            verdict: reply.verdict.flatMap { Brief.Verdict(rawValue: $0.trimmed.lowercased()) },
+            gist: reply.gist?.trimmed.nonEmpty,
+            minutes: reply.minutes.map { max(0, Int($0.rounded())) }
         )
     }
 
@@ -314,6 +338,7 @@ struct QuoteIndex {
 
 private extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+    var nonEmpty: String? { isEmpty ? nil : self }
 }
 
 /// Briefs live next to the library as `briefs/VIDEO_ID.json`, so they survive

@@ -33,16 +33,25 @@ enum Theme {
         static let wide: CGFloat = 32
         static let section: CGFloat = 48
         /// Comfortable measure for reading text.
-        static let readingWidth: CGFloat = 680
+        static let readingWidth: CGFloat = 640
         static let gridMin: CGFloat = 232
     }
 
+    /// The type scale from DESIGN.md. Inter everywhere; use these, not ad-hoc sizes.
     enum Fonts {
-        static let pageTitle = Font.system(size: 26, weight: .bold)
-        static let videoTitle = Font.system(size: 30, weight: .semibold, design: .serif)
-        static let lede = Font.system(size: 18, design: .serif)
-        static let reading = Font.system(size: 16.5, design: .serif)
-        static let sectionLabel = Font.system(size: 11, weight: .semibold)
+        static let display = Font.inter(28, .semibold, relativeTo: .largeTitle)
+        static let title = Font.inter(22, .semibold, relativeTo: .title)
+        static let lede = Font.inter(17, .regular, relativeTo: .title3)
+        static let headline = Font.inter(15, .semibold, relativeTo: .headline)
+        static let body = Font.inter(14, .regular, relativeTo: .body)
+        static let callout = Font.inter(13, .regular, relativeTo: .callout)
+        static let caption = Font.inter(11.5, .medium, relativeTo: .caption)
+        static let time = Font.inter(12.5, .medium, relativeTo: .callout).monospacedDigit()
+        // Older names kept so existing views compile while lanes migrate.
+        static let pageTitle = display
+        static let videoTitle = title
+        static let reading = body
+        static let sectionLabel = caption
     }
 
     /// One spring for everything that moves. Critically damped: no bounce.
@@ -50,13 +59,9 @@ enum Theme {
         reduce ? nil : .spring(response: 0.3, dampingFraction: 1)
     }
 
-    static func timestampFont() -> Font {
-        .system(.callout, design: .monospaced).weight(.medium)
-    }
+    static func timestampFont() -> Font { Fonts.time }
 
-    static func durationFont() -> Font {
-        .system(.caption, design: .monospaced)
-    }
+    static func durationFont() -> Font { Font.inter(11.5, .medium, relativeTo: .caption).monospacedDigit() }
 }
 
 extension View {

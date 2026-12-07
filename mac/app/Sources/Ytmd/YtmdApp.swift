@@ -3,6 +3,10 @@ import SwiftUI
 @main
 struct YtmdApp: App {
     @State private var state = AppState()
+
+    init() {
+        InterFont.register()
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

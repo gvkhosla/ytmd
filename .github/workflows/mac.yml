@@ -1,0 +1,21 @@
+name: Mac app
+on:
+  push:
+    paths: ['mac/**', '.github/workflows/mac.yml']
+  pull_request:
+    paths: ['mac/**', '.github/workflows/mac.yml']
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust tests, Inbox checks, integration checks
+        run: make test
+      - name: Build the app bundle
+        run: make bundle
