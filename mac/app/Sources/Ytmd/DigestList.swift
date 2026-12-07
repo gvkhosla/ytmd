@@ -98,7 +98,8 @@ struct DigestPage<Empty: View, Accessory: View>: View {
             .padding(.horizontal, Theme.Metrics.wide - Theme.Digest.rowHorizontalPadding)
             .padding(.top, Theme.Metrics.group)
             .padding(.bottom, Theme.Metrics.section)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // Centre the reading column so wide windows don't leave a dead band on the right.
+            .frame(maxWidth: .infinity)
         }
     }
 

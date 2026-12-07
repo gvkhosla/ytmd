@@ -23,10 +23,15 @@ struct DigestRow: View {
                 .frame(width: Theme.Digest.thumbnailWidth, height: Theme.Digest.thumbnailHeight)
                 .opacity(hovering || selected ? 1 : Theme.Digest.thumbnailRestingOpacity)
             VStack(alignment: .leading, spacing: Theme.Digest.lineSpacing) {
-                lead
-                if gist != nil {
-                    Text(item.title).font(Theme.Fonts.callout).foregroundStyle(Theme.muted).lineLimit(1)
+                if working || brief?.verdict != nil {
+                    VerdictLabel(verdict: brief?.verdict, startAt: brief?.startAt, writing: working)
                 }
+                Text(gist ?? item.title)
+                    .font(Theme.Fonts.headline)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 meta
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -57,28 +62,18 @@ struct DigestRow: View {
         return hovering ? Theme.well : .clear
     }
 
-    /// Verdict word before the gist; the title stands in until there is a brief.
-    private var lead: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Digest.verdictSpacing) {
-            if working || brief?.verdict != nil {
-                VerdictLabel(verdict: brief?.verdict, startAt: brief?.startAt, writing: working)
-                    .fixedSize()
-            }
-            Text(gist ?? item.title)
-                .font(Theme.Fonts.headline)
-                .foregroundStyle(Theme.ink)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
+    /// "Title · Channel · 1 hr 3 min · worth 13 min" when a gist leads (the
+    /// title is already the headline otherwise). Only the title truncates.
     private var meta: some View {
-        Text(metaParts.joined(separator: " · "))
-            .font(Theme.Fonts.callout)
-            .foregroundStyle(Theme.muted)
-            .monospacedDigit()
-            .lineLimit(1)
+        HStack(spacing: 0) {
+            if gist != nil {
+                Text(item.title + "  ·  ").lineLimit(1).truncationMode(.tail)
+            }
+            Text(metaParts.joined(separator: "  ·  ")).lineLimit(1).fixedSize()
+        }
+        .font(Theme.Fonts.callout)
+        .foregroundStyle(Theme.muted)
+        .monospacedDigit()
     }
 
     private var metaParts: [String] {
