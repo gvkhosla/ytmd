@@ -11,6 +11,8 @@ Videos need available captions. This is not a standalone AI summarizer or audio 
 
 [Website](https://gvkhosla.github.io/ytmd/) · [Examples](examples/README.md) · [Agent guide](https://gvkhosla.github.io/ytmd/llms.txt) · [v0.7.0 release](https://github.com/gvkhosla/ytmd/releases/tag/v0.7.0)
 
+**Mac app:** [ytmd for Mac](https://gvkhosla.github.io/ytmd/mac/) is a quiet daily digest of the channels you learn from, with agent-written briefs. One download includes the app, this CLI and the agent skill. Source and build steps in [`mac/`](mac/README.md).
+
 **[Try the talk-to-repo pilot](https://github.com/gvkhosla/ytmd/issues/1):** see how a context-engineering talk exposed 18 KB of redundant tool output, then bring your own video and repo decision.
 
 ## Start with your goal

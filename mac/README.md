@@ -2,7 +2,9 @@
 
 Know what’s worth watching. Follow the YouTube channels you learn from, save a video in one click, and the coding agent you already use writes a brief: the argument, where to start, and the key moments, each linked to the second it’s said. Every quote in a brief is checked word for word against the saved captions. SwiftUI, Rust, and SQLite with FTS5. No account or model API key.
 
-**[Download the Mac preview](https://github.com/gvkhosla/ytmd-app/releases/tag/v0.2.0-preview.2)** · macOS 14+ · Apple silicon · ad-hoc signed, not notarized. If macOS blocks it, right-click the app and choose Open, or build from source.
+**[Download the Mac preview](https://github.com/gvkhosla/ytmd/releases)** · macOS 14+ · Apple silicon · ad-hoc signed, not notarized. If macOS blocks it, right-click the app and choose Open, or build from source.
+
+One download gives you the app, the `ytmd` CLI and its agent skill. On first run the app offers to set them up for Pi, Claude Code and Codex; see [Use the app and skill together](#use-the-app-and-skill-together).
 
 ## First run
 
@@ -32,7 +34,8 @@ Saved videos also keep the agent handoffs: **Ask Your Agent** copies a request w
 - **Use with Agent** for whole videos, publisher chapters, generated time sections, or individual passages. Choose explain, learn, or apply; add your task and optionally other visible saved videos.
 - Library-pinned requests that let your agent retrieve bounded evidence without copying a transcript into the prompt.
 - Local evidence links (`ytmd://video/VIDEO_ID?t=SECONDS`) that open saved passages without fetching anything.
-- Agent Integration settings: CLI diagnostics, library mismatch warnings, installed-skill status, and explicitly confirmed skill installation/refresh.
+- The ytmd CLI and agent skill bundled in the app, with one-screen setup for Pi, Claude Code and Codex.
+- Agent Integration settings: bundled vs installed CLI, diagnostics, library mismatch warnings, installed-skill status, and explicitly confirmed skill refresh.
 - Light/dark appearance, native controls, accessibility labels, session restore, and library refresh when returning from your agent.
 
 ## Apply a talk to a repo
@@ -54,9 +57,15 @@ The app searches PATH and common locations such as `/opt/homebrew/bin`, `/usr/lo
 
 ## Use the app and skill together
 
-1. Install the **headless ytmd CLI** separately using the [ytmd setup instructions](https://gvkhosla.github.io/ytmd/llms.txt). Do not put the GUI executable on your CLI PATH.
-2. Open **Settings → Agent Integration**. Check the detected CLI, or choose the executable you intend to use. Diagnostics do not install dependencies or check YouTube connectivity.
-3. Choose your agent and click **Install / Refresh Skill…**. Confirm the write, then restart your agent. This uses the selected CLI's packaged skill; there is no second app-specific skill to maintain. It requires a build with `ytmd skill --status` support (present in current ytmd source). Early v0.7 builds lack that command: the app detects this and disables installation, rather than trusting the version string. Those builds can still read handoffs; use their installer for the skill or choose a current CLI build. Differing user-level skills are refreshed only after confirmation. No CLI/dependency updates or shell-profile changes are performed.
+The app bundles the ytmd CLI, its `SKILL.md` and `LICENSE` in `ytmd.app/Contents/Resources/cli/`. The CLI needs Python 3.9 or newer; the app runs the bundled copy with `/usr/bin/python3` (from the Xcode command-line tools) after checking its version.
+
+1. **Set up once.** On first run, if no `ytmd` is on your PATH or no agent has the skill, the app shows **Use ytmd from your coding agent too**. Choose the detected agents and click **Set up**, or **Not now**; it is offered once. You can open it again from **Settings → Agent Integration → Set up CLI & skill…**. Setup:
+   - copies the bundled CLI, skill and license to `~/Library/Application Support/ytmd/cli/` (running setup again after an app update refreshes that copy);
+   - links `~/.local/bin/ytmd` to that copy, unless something the app did not create is already there, which is left alone;
+   - runs `ytmd skill --agent <agent>` for each chosen agent (Pi and Codex share `~/.agents/skills/ytmd`, Claude Code uses `~/.claude/skills/ytmd`);
+   - never edits shell profiles. If `~/.local/bin` is not on your terminal's PATH, it tells you the line to add.
+2. **Check the CLI.** **Settings → Agent Integration** shows which CLI the app uses: one on your PATH, one you chose, or the copy bundled with the app (used only when no other is found). You can still install the CLI yourself with the [ytmd setup instructions](https://gvkhosla.github.io/ytmd/llms.txt). Diagnostics do not install dependencies or check YouTube connectivity.
+3. **Refresh the skill.** Choose an agent and click **Refresh Skill…**, confirm, then restart the agent. This uses the selected CLI's packaged skill; there is no second app-specific skill. It requires `ytmd skill --status` support; early v0.7 builds lack it, and the app detects this rather than trusting the version string.
 4. Select a saved video and click **Use with Agent…** (⇧⌘A), or use a chapter's action / a passage's context menu. Choose the goal, describe your task, and copy the request into your agent.
 5. The agent uses the existing CLI's `read`, `context`, `bundle`, and `verify` workflows. The request explicitly prefixes every command with `env YTMD_DIR='the app library'`, so a custom app folder does not accidentally send the agent to another library. Global settings are not changed.
 6. Inspect YouTube citations or local evidence links from the answer. Returning to the app refreshes the library so CLI additions appear.
@@ -84,7 +93,7 @@ make parity CLI=/path/to/ytmd
 YTMD_TEST_CLI=/path/to/ytmd make integration
 ```
 
-`make test` runs 35 Rust unit tests, offline Inbox checks (ID parsing, JSON import, feed parsing, safe links, and the seven-day window, without the network), and 29 Swift integration checks (brief parsing, quote verification, truncation, the brief store, agent process failures and cancellation, handoff scopes, multi-source limits, shell quoting, CLI diagnostics/skill argv, process time/output limits, and safe deep links). No XCTest or full Xcode required; mock setup checks do not install anything into your home directory.
+`make test` runs 35 Rust unit tests, offline Inbox checks (ID parsing, JSON import, feed parsing, safe links, and the seven-day window, without the network), and 34 Swift integration checks (brief parsing, quote verification, truncation, the brief store, agent process failures and cancellation, handoff scopes, multi-source limits, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
 
 The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 
@@ -104,7 +113,7 @@ The initial read-only compatibility run compared 197 values across a private loc
 - `core/`: Rust parsing, chapters, schema-compatible SQLite storage, lexical search, yt-dlp adapter, Markdown, JSON/C ABI, tests, and debug CLI.
 - `app/`: SwiftUI app, models, background engine bridge, settings, C header, and a Foundation-only `YtmdIntegration` module for handoffs, links, and CLI setup.
 - `app/Tests/`: command-line Swift integration checks.
-- `scripts/`: app-bundle builder and deterministic icon generator.
+- `scripts/`: app-bundle builder (copies the repo's `ytmd`, `SKILL.md` and `LICENSE` into the bundle) and deterministic icon generator.
 - `tests/parity.py`: Python CLI compatibility checks.
 
 The original Python CLI remains available for its agent-facing budgeted reads, evidence bundles, and verification workflows. This native app does not implement all those CLI contracts.
