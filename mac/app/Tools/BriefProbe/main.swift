@@ -27,6 +27,7 @@ let t0 = Date()
 let brief = try await BriefWriter.write(source: source, agent: agent, executable: exe)
 let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]; enc.dateEncodingStrategy = .iso8601
 print(String(decoding: try enc.encode(brief), as: UTF8.self))
+print("verdict=\(brief.verdict?.rawValue ?? "none") minutes=\(brief.minutes.map(String.init) ?? "none") gist=\(brief.gist ?? "none")")
 print("agent=\(agent.label) seconds=\(Int(Date().timeIntervalSince(t0))) verified=\(brief.verifiedCount)/\(brief.points.count) passages=\(source.passages.count)")
 
 if let saveLibrary { try BriefStore(library: saveLibrary).save(brief); print("saved to \(saveLibrary)/briefs") }

@@ -192,19 +192,23 @@ public enum BriefWriter {
 
         Reply with exactly one JSON object and nothing else (no prose, no code fence), with these keys:
         {
-          "verdict": "watch | skim | skip. watch: most of it is worth the time. skim: one stretch is worth it, the rest is not. skip: little that is new, concrete, or useful.",
-          "gist": "At most 18 words: the single most useful takeaway, stated as a claim, not a description.",
-          "minutes": 0,
           "summary": "At most 60 words, 2-3 short sentences: the core argument, stated concretely. No hype, no 'this video', no lists of everything covered.",
-          "audience": "At most 25 words: who should watch it and who can skip it.",
-          "start_at": {"seconds": 0, "reason": "At most 25 words: if someone has 5 minutes, why start here."},
           "points": [
             {"seconds": 0, "title": "At most 8 words", "detail": "At most 35 words on what is said and why it matters.", "quote": "5-25 words copied exactly, word for word, from the transcript at that point"}
           ],
-          "caveats": ["0-3 short notes, e.g. claims given without evidence, parts that depend on visuals missing from captions, sponsor segments"]
+          "caveats": ["0-3 short notes, e.g. claims given without evidence, parts that depend on visuals missing from captions, sponsor segments"],
+          "audience": "At most 25 words: who should watch it and who can skip it.",
+          "gist": "One sentence, at most 15 words: the single most useful takeaway, stated as a claim, not a description.",
+          "verdict": "watch | skim | skip",
+          "minutes": 0,
+          "start_at": {"seconds": 0, "reason": "At most 25 words: if someone has 5 minutes, why start here."}
         }
-        "minutes" is how many minutes are worth watching: the whole length for watch, the worthwhile stretch for skim, 0 for skip. For skim, start_at is where that stretch begins.
-        Be decisive: most videos are not worth an hour. Give 4 to 7 points in time order. Every "seconds" value must be the t= number of the transcript line the point comes from.
+        Give 4 to 7 points in time order. Every "seconds" value must be the t= number of the transcript line the point comes from.
+        Decide the verdict last, for a busy reader who has just read your brief:
+        - skip: the brief already carries the value, or the video is mostly promotion, a product demo, generic advice, or chat.
+        - skim: one stretch under half the video adds real value beyond the brief; start_at is where it begins.
+        - watch: most of it is dense and its value is in reasoning, evidence, or nuance the brief cannot carry.
+        Each verdict is common; do not hedge with skim. "minutes" is the time worth watching: the whole length for watch, the stretch for skim, 0 for skip.
 
         VIDEO: \(source.title)
         CHANNEL: \(source.channel.isEmpty ? "unknown" : source.channel)
@@ -218,12 +222,27 @@ public enum BriefWriter {
         return (prompt, truncatedAt)
     }
 
+    /// A number the agent may have written as a string, such as "12" or "12 min".
+    private struct LooseNumber: Decodable {
+        let value: Double?
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let number = try? container.decode(Double.self) {
+                value = number
+            } else if let text = try? container.decode(String.self) {
+                value = Double(text.trimmed.prefix { $0.isNumber || $0 == "." })
+            } else {
+                value = nil
+            }
+        }
+    }
+
     private struct Reply: Decodable {
-        struct Start: Decodable { let seconds: Double?; let reason: String? }
-        struct Point: Decodable { let seconds: Double?; let title: String?; let detail: String?; let quote: String? }
+        struct Start: Decodable { let seconds: LooseNumber?; let reason: String? }
+        struct Point: Decodable { let seconds: LooseNumber?; let title: String?; let detail: String?; let quote: String? }
         let verdict: String?
         let gist: String?
-        let minutes: Double?
+        let minutes: LooseNumber?
         let summary: String?
         let audience: String?
         let startAt: Start?
@@ -247,7 +266,7 @@ public enum BriefWriter {
         for item in reply.points ?? [] {
             guard let title = item.title?.trimmed, !title.isEmpty else { continue }
             let quote = item.quote?.trimmed ?? ""
-            let claimed = min(max(item.seconds ?? 0, 0), limit)
+            let claimed = min(max(item.seconds?.value ?? 0, 0), limit)
             let anchored = index.locate(quote, near: claimed)
             points.append(Brief.Point(
                 seconds: anchored ?? index.snap(claimed),
@@ -260,21 +279,50 @@ public enum BriefWriter {
         guard !points.isEmpty else { throw BriefError.unreadable }
         points.sort { $0.seconds < $1.seconds }
 
+        let verdict = reply.verdict.flatMap(verdict(from:))
+        var startAt = reply.startAt?.seconds?.value.map { index.snap(min(max($0, 0), limit)) }
+        if verdict == .skim, startAt == nil { startAt = points.first?.seconds }
+        let lengthMinutes = source.duration.map { Int(($0 / 60).rounded(.up)) }
+        let minutes = reply.minutes?.value.map { claimed in
+            verdict == .skip ? 0 : min(max(0, Int(claimed.rounded())), lengthMinutes ?? Int.max)
+        }
+
         return Brief(
             videoID: source.videoID,
             summary: summary,
             audience: reply.audience?.trimmed ?? "",
-            startAt: reply.startAt?.seconds.map { index.snap(min(max($0, 0), limit)) },
+            startAt: startAt,
             startReason: reply.startAt?.reason?.trimmed ?? "",
             points: points,
             caveats: (reply.caveats ?? []).map(\.trimmed).filter { !$0.isEmpty }.prefix(3).map { $0 },
             agent: agent,
             createdAt: now,
             truncatedAt: truncatedAt,
-            verdict: reply.verdict.flatMap { Brief.Verdict(rawValue: $0.trimmed.lowercased()) },
-            gist: reply.gist?.trimmed.nonEmpty,
-            minutes: reply.minutes.map { max(0, Int($0.rounded())) }
+            verdict: verdict,
+            gist: reply.gist?.trimmed.nonEmpty ?? firstSentence(of: summary),
+            minutes: minutes
         )
+    }
+
+    /// Accepts the words agents use instead of the three verdicts, such as
+    /// "Watch it", "worth watching", "partial", or "pass".
+    static func verdict(from text: String) -> Brief.Verdict? {
+        let normalized = QuoteIndex.normalize(text)
+        if let exact = Brief.Verdict(rawValue: normalized) { return exact }
+        let words = Set(normalized.split(separator: " ").map(String.init))
+        if !words.isDisjoint(with: ["skip", "pass", "avoid", "no", "not"]) { return .skip }
+        if !words.isDisjoint(with: ["skim", "skimming", "partial", "part", "partly", "selectively"]) { return .skim }
+        if !words.isDisjoint(with: ["watch", "worth", "yes", "recommended"]) { return .watch }
+        return nil
+    }
+
+    static func firstSentence(of text: String) -> String {
+        var sentence = ""
+        text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { substring, _, _, stop in
+            sentence = substring?.trimmed ?? ""
+            stop = true
+        }
+        return sentence.isEmpty ? text : sentence
     }
 
     public static func write(source: BriefSource, agent: BriefAgent, executable: String, timeout: TimeInterval = 300) async throws -> Brief {
@@ -317,8 +365,10 @@ struct QuoteIndex {
         }
     }
 
+    /// Drops caption tags like "[snorts]" or "[music]" so quotes match across them.
     static func normalize(_ text: String) -> String {
-        let scalars = text.lowercased().unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
+        let untagged = text.replacingOccurrences(of: #"\[[^\]]*\]"#, with: " ", options: .regularExpression)
+        let scalars = untagged.lowercased().unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
         return String(scalars).split(separator: " ").joined(separator: " ")
     }
 
