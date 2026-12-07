@@ -126,47 +126,65 @@ struct ContentView: View {
 }
 
 /// Typing in the toolbar searches titles and, from two characters, every
-/// saved caption. Results are grouped so both are visible at once.
+/// saved caption. Title matches use the digest row; passages keep their
+/// highlighted words.
 struct SearchResultsView: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                let titles = state.videos
+            VStack(alignment: .leading, spacing: 0) {
+                let titles = state.videos.prefix(Theme.Digest.searchTitleLimit).map(DigestItem.init(saved:))
                 if !titles.isEmpty {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Videos").sectionLabelStyle()
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: Theme.Metrics.gridMin), spacing: 22, alignment: .top)], alignment: .leading, spacing: 24) {
-                            ForEach(titles.prefix(8)) { video in
-                                VideoCard(item: CardItem(id: video.id, title: video.title, channel: video.channel, duration: video.durationS, date: nil, feedVideo: nil))
-                            }
-                        }
-                    }
+                    label("Videos")
+                    DigestList(sections: [DigestSection(day: nil, items: titles)], takesFocus: false)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(state.searchHits.isEmpty ? "Said in your library" : "Said in your library · \(state.searchHits.count)\(state.searchHits.count == 40 ? "+" : "")")
-                        .sectionLabelStyle().padding(.bottom, 6)
-                    if state.searchHits.isEmpty {
-                        Text(state.searchQuery.count < 2 ? "Keep typing to search what was said." : "No passages match. Search looks for the exact words, so try fewer or plainer ones.")
-                            .foregroundStyle(Theme.muted)
-                            .padding(.vertical, 8)
-                    }
-                    ForEach(state.searchHits) { hit in
+                label(hitsLabel).padding(.top, titles.isEmpty ? 0 : Theme.Metrics.wide)
+                if state.searchHits.isEmpty {
+                    Text(state.searchQuery.count < 2 ? "Keep typing to search what was said." : "No passages match. Search looks for the exact words, so try fewer or plainer ones.")
+                        .font(Theme.Fonts.callout)
+                        .foregroundStyle(Theme.muted)
+                        .padding(.horizontal, Theme.Digest.rowHorizontalPadding)
+                        .padding(.vertical, Theme.Metrics.compact)
+                }
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(state.searchHits.enumerated()), id: \.element.id) { index, hit in
+                        if index > 0 {
+                            Rectangle().fill(Theme.hairline)
+                                .frame(height: Theme.Metrics.hairline)
+                                .padding(.leading, Theme.Digest.hairlineInset)
+                        }
                         SearchHitRow(hit: hit, query: state.searchQuery)
-                        Divider()
                     }
                 }
             }
-            .frame(maxWidth: 860, alignment: .leading)
-            .padding(.horizontal, Theme.Metrics.wide)
-            .padding(.vertical, 22)
+            .frame(maxWidth: Theme.Digest.columnWidth, alignment: .leading)
+            .padding(.horizontal, Theme.Metrics.wide - Theme.Digest.rowHorizontalPadding)
+            .padding(.vertical, Theme.Metrics.group)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var hitsLabel: String {
+        let count = state.searchHits.count
+        guard count > 0 else { return "Said in your library" }
+        return "Said in your library · \(count)\(count == Theme.Digest.searchHitLimit ? "+" : "")"
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .sectionLabelStyle()
+            .padding(.horizontal, Theme.Digest.rowHorizontalPadding)
+            .padding(.bottom, Theme.Metrics.compact / 2)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
+/// A passage that matched: thumbnail, green start time, video title, then
+/// the passage with every query word emphasised.
 struct SearchHitRow: View {
     @Environment(AppState.self) private var state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let hit: SearchHit
     let query: String
     @State private var hovering = false
@@ -175,32 +193,40 @@ struct SearchHitRow: View {
         Button {
             Task { await state.open(hit: hit) }
         } label: {
-            HStack(alignment: .top, spacing: 14) {
-                Thumbnail(id: hit.videoId).frame(width: 112)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 8) {
+            HStack(alignment: .top, spacing: Theme.Digest.columnSpacing) {
+                Thumbnail(id: hit.videoId)
+                    .frame(width: Theme.Digest.thumbnailWidth, height: Theme.Digest.thumbnailHeight)
+                    .opacity(hovering ? 1 : Theme.Digest.thumbnailRestingOpacity)
+                VStack(alignment: .leading, spacing: Theme.Digest.lineSpacing) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Digest.verdictSpacing) {
                         Text(Format.timestamp(hit.start))
-                            .font(Theme.durationFont().weight(.semibold))
+                            .font(Theme.Fonts.time)
                             .foregroundStyle(Theme.green)
-                        Text(hit.title).font(.callout.weight(.semibold)).lineLimit(1)
+                        Text(hit.title)
+                            .font(Theme.Fonts.callout)
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
                     }
                     Text(highlighted)
-                        .font(.system(.callout, design: .serif))
-                        .foregroundStyle(Theme.ink.opacity(0.85))
+                        .font(Theme.Fonts.body)
+                        .foregroundStyle(Theme.muted)
+                        .lineSpacing(Theme.Digest.bodyLineSpacing)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 8)
-            .background(hovering ? Theme.well : .clear, in: RoundedRectangle(cornerRadius: Theme.Metrics.controlRadius))
-            .padding(.horizontal, -8)
+            .padding(.vertical, Theme.Digest.rowVerticalPadding)
+            .padding(.horizontal, Theme.Digest.rowHorizontalPadding)
+            .background(hovering ? Theme.well : .clear, in: RoundedRectangle(cornerRadius: Theme.Metrics.controlRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(Theme.motion(reduceMotion), value: hovering)
         .accessibilityLabel("\(hit.title), \(Format.spoken(hit.start)): \(hit.text)")
+        .accessibilityHint("Opens the transcript at this passage")
     }
 
     /// The matching passage, trimmed to start near the first match, with every
@@ -219,7 +245,7 @@ struct SearchHitRow: View {
         for word in query.lowercased().split(separator: " ") where word.count > 1 {
             var searchStart = result.startIndex
             while let range = result[searchStart...].range(of: String(word), options: .caseInsensitive) {
-                result[range].inlinePresentationIntent = .stronglyEmphasized
+                result[range].font = Theme.Fonts.body.weight(.semibold)
                 result[range].foregroundColor = Theme.ink
                 searchStart = range.upperBound
             }

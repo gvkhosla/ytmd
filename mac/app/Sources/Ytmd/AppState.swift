@@ -616,6 +616,7 @@ final class AppState {
                 if let feed { feeds[id] = feed; failedFeeds.remove(id) } else { failedFeeds.insert(id) }
             }
         }
+        autoBriefNewUploads()
     }
 
     /// Accepts a channel ID, a /channel/ link, an @handle, or any video link.
@@ -971,5 +972,27 @@ final class AppState {
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         ytDlpPath = url.path
+    }
+
+    // MARK: Digest
+
+    /// Most new uploads saved and briefed per feed refresh, so a burst of
+    /// uploads never floods the agent.
+    private static let autoBriefBatch = 6
+
+    /// When `autoBriefInbox` is on, saves and briefs this week's unsaved Inbox
+    /// uploads, oldest first, through `save(_:)`, which queues the brief.
+    func autoBriefNewUploads() {
+        guard autoBriefInbox else { return }
+        let batch = inboxVideos.reversed().filter { !isSaved($0.id) && !savingIDs.contains($0.id) }.prefix(Self.autoBriefBatch)
+        guard !batch.isEmpty else { return }
+        Task {
+            for video in batch { await save(video) }
+        }
+    }
+
+    /// Inbox uploads whose brief says they are worth watching or skimming.
+    var inboxWorthCount: Int {
+        inboxVideos.filter { Digest.isWorthYourTime(brief(for: $0.id)) }.count
     }
 }

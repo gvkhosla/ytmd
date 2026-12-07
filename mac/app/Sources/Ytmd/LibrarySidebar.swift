@@ -12,7 +12,7 @@ struct LibrarySidebar: View {
             set: { if let value = $0 { state.destination = value } }
         )) {
             Section {
-                row(.inbox, "Inbox", "tray", count: state.inboxVideos.filter { !state.isSaved($0.id) }.count)
+                row(.inbox, "Inbox", "tray", count: state.inboxWorthCount)
                 row(.library, "Library", "books.vertical", count: state.allVideos.count, quiet: true)
             }
             Section {
@@ -34,6 +34,7 @@ struct LibrarySidebar: View {
                         .foregroundStyle(Theme.muted)
                 }
                 .buttonStyle(.plain)
+                .help("Follow a channel by @handle or link (⇧⌘N)")
                 .disabled(state.channels.count >= PublicChannelFeed.maximumChannels)
             } header: {
                 Text("Channels")
@@ -54,7 +55,7 @@ struct LibrarySidebar: View {
         } icon: {
             Image(systemName: icon)
         }
-        .badge(count > 0 ? Text("\(count)").foregroundStyle(quiet ? Theme.faint : Theme.muted) : nil)
+        .badge(count > 0 ? Text("\(count)").font(Theme.Fonts.caption).monospacedDigit().foregroundStyle(quiet ? Theme.faint : Theme.muted) : nil)
         .tag(destination)
     }
 
@@ -63,7 +64,7 @@ struct LibrarySidebar: View {
         if let activity {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.mini)
-                Text(activity).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                Text(activity).font(Theme.Fonts.caption).foregroundStyle(Theme.muted).lineLimit(1)
                 Spacer()
             }
             .padding(.horizontal, 16)
@@ -95,22 +96,24 @@ struct FollowChannelSheet: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Follow a channel").font(.title2.weight(.semibold))
-                Text("New uploads show up in your Inbox. No sign-in, nothing saved until you choose.")
+        VStack(alignment: .leading, spacing: Theme.Metrics.group) {
+            VStack(alignment: .leading, spacing: Theme.Digest.lineSpacing) {
+                Text("Follow a channel").font(Theme.Fonts.title)
+                Text("New uploads arrive in your Inbox with a brief. No sign-in.")
+                    .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
             }
             TextField("@handle, channel link, or a video link", text: $input)
                 .textFieldStyle(.roundedBorder)
+                .font(Theme.Fonts.body)
                 .controlSize(.large)
                 .focused($focused)
                 .onSubmit(submit)
                 .disabled(working)
             if let error {
-                Label(error, systemImage: "exclamationmark.circle")
-                    .foregroundStyle(.orange)
-                    .font(.callout)
+                Text(error)
+                    .foregroundStyle(Theme.muted)
+                    .font(Theme.Fonts.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -119,15 +122,16 @@ struct FollowChannelSheet: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(action: submit) {
-                    if working { ProgressView().controlSize(.small).frame(width: 46) } else { Text("Follow").frame(width: 46) }
+                    if working { ProgressView().controlSize(.small).frame(width: Theme.Digest.sheetButtonWidth) } else { Text("Follow").frame(width: Theme.Digest.sheetButtonWidth) }
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
                 .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty || working)
             }
         }
-        .padding(24)
-        .frame(width: 460)
+        .font(Theme.Fonts.callout)
+        .padding(Theme.Metrics.wide)
+        .frame(width: Theme.Digest.sheetWidth)
         .onAppear { focused = true }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             do {
