@@ -4,13 +4,13 @@ Know what’s worth watching. Follow the YouTube channels you learn from, save a
 
 **[Download the Mac preview](https://github.com/gvkhosla/ytmd/releases)** · macOS 14+ · Apple silicon · ad-hoc signed, not notarized. If macOS blocks it, right-click the app and choose Open, or build from source.
 
-One download gives you the app, the `ytmd` CLI and its agent skill. On first run the app offers to set them up for Pi, Claude Code and Codex; see [Use the app and skill together](#use-the-app-and-skill-together).
+One download gives you the app, plus the `ytmd` CLI and its agent skill as an optional extra for Pi, Claude Code and Codex; see [Use the app and skill together](#use-the-app-and-skill-together).
 
 ## First run
 
-1. **Follow a channel.** Click **Follow a Channel…** in the sidebar and paste an `@handle`, a channel link, or a link to any of its videos. Up to 12 channels. Feeds are public RSS; no cookies or login are sent.
-2. **Save & Brief.** Hover a video in the Inbox and click **Save & Brief**. ytmd saves its captions (with yt-dlp), then asks your agent for a brief in the background. Two briefs run at a time; more are queued.
-3. **Read the brief.** Open the video: summary, who it’s for, where to start if you have five minutes, and 4–7 key moments with timestamps and quotes. Click a timestamp to watch from there, or switch to **Transcript** to read around it.
+1. **Follow a channel.** Click **Follow a Channel…** in the sidebar (⇧⌘N) and paste an `@handle`, a channel link, or a link to any of its videos. Up to 12 channels. Feeds are public RSS; no cookies or login are sent.
+2. **Read the digest.** New uploads land in the Inbox. ytmd saves their captions (with yt-dlp) and asks your agent for a brief in the background, so each row gets a verdict (**Watch**, **Skim from 16:55**, or **Skip**) and a one-line gist. Hover a video and click **Save & Brief** to do it by hand.
+3. **Open a video.** Read the brief, then watch from the key moment in the in-app player. Click any timestamp to seek; the transcript beside it follows the playhead.
 4. **Search.** Type in the toolbar to search titles and every saved caption at once.
 
 ### How briefs work
@@ -19,28 +19,18 @@ ytmd sends the saved captions (up to about 45,000 tokens; longer videos are cut 
 
 `swift run --package-path app BriefProbe VIDEO_ID [pi|claude|codex] [--save ~/ytmd]` writes a brief from the command line through the same code path.
 
-Saved videos also keep the agent handoffs: **Ask Your Agent** copies a request with this video as evidence, and **Apply to a Repo…** asks your agent to write a decision note under `.ytmd/decisions/` that ytmd shows when you come back. The optional [Executor handoff](integrations/executor/README.md) imports a file of selected channel IDs, not account credentials.
-
 ## Features
 
-- Inbox of recent uploads from followed channels, a Library grid, and per-channel pages, with thumbnails.
-- One-click **Save & Brief**, a brief queue, and **Brief N more** to brief an existing library.
-- Briefs with verified quotes, a suggested starting point, and caveats; rewrite with any installed agent.
-- Search titles and captions across the library from the toolbar, with matches highlighted.
-- Publisher chapters or generated five-minute sections, with opening previews.
-- Copy transcripts, quotes with citations, or Markdown; regenerate Markdown files.
-- Import YouTube captions through your installed yt-dlp, including bounded playlists/channels.
-- Import local VTT, JSON3, or SRT caption files.
-- **Use with Agent** for whole videos, publisher chapters, generated time sections, or individual passages. Choose explain, learn, or apply; add your task and optionally other visible saved videos.
-- Library-pinned requests that let your agent retrieve bounded evidence without copying a transcript into the prompt.
-- Local evidence links (`ytmd://video/VIDEO_ID?t=SECONDS`) that open saved passages without fetching anything.
-- The ytmd CLI and agent skill bundled in the app, with one-screen setup for Pi, Claude Code and Codex.
-- Agent Integration settings: bundled vs installed CLI, diagnostics, library mismatch warnings, installed-skill status, and explicitly confirmed skill refresh.
-- Light/dark appearance, native controls, accessibility labels, session restore, and library refresh when returning from your agent.
+- **Inbox:** a digest of the last week's uploads from up to 12 followed channels, each with a verdict and gist.
+- **Library:** every saved video in the same row list; per-channel pages; follow and unfollow.
+- **Add Video** (⌘N) by link, including bounded playlists and channels, through your installed yt-dlp.
+- **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, and a transcript that follows the playhead. Outline and Details are one click away.
+- **Brief queue:** two briefs at a time, more queued; **Brief N more** for an existing library; rewrite with any installed agent (⌥⌘B).
+- Search titles and captions from the toolbar, with matches highlighted.
+- **Copy Transcript**, **Open on YouTube**, and **Copy for Your Agent** (⇧⌘A), which copies a request citing this video for your own agent.
+- Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘1/⌘2 Inbox/Library, ⌘R refresh, ⇧⌘B/⇧⌘T Brief/Transcript.
 
-## Apply a talk to a repo
-
-Choose **Apply to Repo…** on a video (or **Apply This Passage to Repo…** in a passage’s context menu) and select the Git root. Enter the decision you need, copy the request, and paste it into your coding agent. It may create one new `.ytmd/decisions/<id>.md` note, not change your code. The status strip shows whether the note is pending, ready, or unreadable. Return to the app and choose **Review decision…**, including after reopening it. Open the cited passage in the original library and the current source file in TextEdit. A matching quote confirms words in the saved captions, not the recommendation. The app remembers only the latest handoff; previous Markdown notes stay in their repos.
+Settings has three parts: **Briefs** (which agent, auto-brief), **Library** (folder), and **Advanced** (yt-dlp path, engine and CLI details, CLI & skill setup).
 
 ## Build and run
 
@@ -59,41 +49,39 @@ The app searches PATH and common locations such as `/opt/homebrew/bin`, `/usr/lo
 
 The app bundles the ytmd CLI, its `SKILL.md` and `LICENSE` in `ytmd.app/Contents/Resources/cli/`. The CLI needs Python 3.9 or newer; the app runs the bundled copy with `/usr/bin/python3` (from the Xcode command-line tools) after checking its version.
 
-1. **Set up once.** On first run, if no `ytmd` is on your PATH or no agent has the skill, the app shows **Use ytmd from your coding agent too**. Choose the detected agents and click **Set up**, or **Not now**; it is offered once. You can open it again from **Settings → Agent Integration → Set up CLI & skill…**. Setup:
+1. **Set up once (optional).** After your first brief, if no `ytmd` is on your PATH or no agent has the skill, the app offers **Use ytmd from your coding agent too** once. Choose the detected agents and click **Set up**, or **Not now**. You can run it any time from **Settings → Advanced → Set up CLI & Skill…**. Setup:
    - copies the bundled CLI, skill and license to `~/Library/Application Support/ytmd/cli/` (running setup again after an app update refreshes that copy);
    - links `~/.local/bin/ytmd` to that copy, unless something the app did not create is already there, which is left alone;
    - runs `ytmd skill --agent <agent>` for each chosen agent (Pi and Codex share `~/.agents/skills/ytmd`, Claude Code uses `~/.claude/skills/ytmd`);
    - never edits shell profiles. If `~/.local/bin` is not on your terminal's PATH, it tells you the line to add.
-2. **Check the CLI.** **Settings → Agent Integration** shows which CLI the app uses: one on your PATH, one you chose, or the copy bundled with the app (used only when no other is found). You can still install the CLI yourself with the [ytmd setup instructions](https://gvkhosla.github.io/ytmd/llms.txt). Diagnostics do not install dependencies or check YouTube connectivity.
-3. **Refresh the skill.** Choose an agent and click **Refresh Skill…**, confirm, then restart the agent. This uses the selected CLI's packaged skill; there is no second app-specific skill. It requires `ytmd skill --status` support; early v0.7 builds lack it, and the app detects this rather than trusting the version string.
-4. Select a saved video and click **Use with Agent…** (⇧⌘A), or use a chapter's action / a passage's context menu. Choose the goal, describe your task, and copy the request into your agent.
-5. The agent uses the existing CLI's `read`, `context`, `bundle`, and `verify` workflows. The request explicitly prefixes every command with `env YTMD_DIR='the app library'`, so a custom app folder does not accidentally send the agent to another library. Global settings are not changed.
-6. Inspect YouTube citations or local evidence links from the answer. Returning to the app refreshes the library so CLI additions appear.
+2. **Check the CLI.** **Settings → Advanced** shows which CLI the app uses (one on your PATH, one you chose, or the copy bundled with the app, used only when no other is found) and each agent's skill status. You can still install the CLI yourself with the [ytmd setup instructions](https://gvkhosla.github.io/ytmd/llms.txt).
+3. **Copy for Your Agent.** On a saved video, choose **Copy for Your Agent** (⇧⌘A or the ⋯ menu) and paste the request into your agent. It cites this video and prefixes every command with `env YTMD_DIR='the app library'`, so a custom app folder does not send the agent to another library. Global settings are not changed.
+4. Returning to the app refreshes the library so CLI additions appear.
 
-Requests contain source IDs, scope, and your intent—not captions. The app does not launch an agent or run a model. Pasting into an agent authorizes that agent to read the selected local sources; its own model/provider privacy rules still apply. Multi-video requests are limited to the selected sources, not the whole library. If a skill is missing, the request asks the agent to explain setup and obtain permission first.
+Requests contain the video ID and library path, not captions. The app does not launch an agent with this request. Pasting it into an agent authorizes that agent to read that saved video; its own model/provider privacy rules still apply. If a skill is missing, the request asks the agent to explain setup and obtain permission first.
 
 Local links navigate within the **current app library**. They do not share captions, encode a library path, verify quotes, or authorize fetching/writes. If a video is not saved in that library, the app reports the failure rather than downloading it. Unknown parameters, malformed IDs, and invalid timestamps are rejected. Links show the currently saved track; they are not immutable source snapshots. The built bundle registers the `ytmd` URL scheme; launch the app once before testing it with `open 'ytmd://video/VIDEO_ID?t=754'`.
 
 ## Library compatibility and safety
 
-The default library is `~/ytmd`, or `YTMD_DIR` when supplied to the app process. Browsing opens SQLite read-only. Import, export, and deletion deliberately write to the chosen library. Schema 2 is shared with the Python CLI; new libraries are created in the same format, schema 1 gets an additive chapters migration on writes, and legacy schema 0 libraries require migration by the Python CLI first. Newer schemas are refused.
+The default library is `~/ytmd`, or `YTMD_DIR` when supplied to the app process. Browsing opens SQLite read-only. Saving and removing videos deliberately write to the chosen library. Schema 2 is shared with the Python CLI; new libraries are created in the same format, schema 1 gets an additive chapters migration on writes, and legacy schema 0 libraries require migration by the Python CLI first. Newer schemas are refused.
 
 SQLite is canonical; Markdown is a generated view. Existing saved videos are reused rather than automatically fetched again. Removing a video deletes its captions and generated Markdown after confirmation.
 
-Captions must be available: there is no audio download or transcription fallback. Browser-cookie access is opt-in per import. Source text is untrusted data; captions may be inaccurate or incomplete. This app retrieves evidence, not AI answers.
+Captions must be available: there is no audio download or transcription fallback. To import a local VTT, JSON3 or SRT file, use `ytmd import` from the CLI. Browser-cookie access is opt-in per import. Source text is untrusted data; captions may be inaccurate or incomplete. This app retrieves evidence, not AI answers.
 
-**Back up your library before testing write operations.** Local caption-file replacement and bulk Markdown regeneration require confirmation. Playlist imports stop subsequent requests after rate limiting/interruption. **Stop After Current** preserves completed imports and skips remaining videos; it does not kill an in-flight yt-dlp request.
+**Back up your library before testing write operations.** Playlist imports stop subsequent requests after rate limiting/interruption. **Stop After Current** preserves completed imports and skips remaining videos; it does not kill an in-flight yt-dlp request.
 
 ## Verification
 
 ```sh
 make test
 make parity CLI=/path/to/ytmd
-# Optional real-CLI handoff check; writes only a temporary synthetic library:
+# Optional real-CLI agent-request check; writes only a temporary synthetic library:
 YTMD_TEST_CLI=/path/to/ytmd make integration
 ```
 
-`make test` runs 35 Rust unit tests, offline Inbox checks (ID parsing, JSON import, feed parsing, safe links, and the seven-day window, without the network), and 34 Swift integration checks (brief parsing, quote verification, truncation, the brief store, agent process failures and cancellation, handoff scopes, multi-source limits, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
+`make test` runs 35 Rust unit tests, offline Inbox checks (ID parsing, feed parsing, safe links, and the seven-day window, without the network), and 27 Swift integration checks (brief parsing, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
 
 The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 
@@ -104,14 +92,14 @@ The initial read-only compatibility run compared 197 values across a private loc
 - Live YouTube imports have not been end-to-end verified yet.
 - Search-result selection and jump/highlight behavior need further UI testing.
 - Import stopping is graceful: the current request completes before remaining videos are skipped.
-- App-to-agent handoff uses the clipboard, not direct agent launching.
+- **Copy for Your Agent** uses the clipboard, not direct agent launching.
 - The Python and Rust engines are still separate implementations; the Rust engine does not replace the agent CLI contracts.
 - The native shell is a first pass; there are no automated SwiftUI tests yet.
 
 ## Structure
 
 - `core/`: Rust parsing, chapters, schema-compatible SQLite storage, lexical search, yt-dlp adapter, Markdown, JSON/C ABI, tests, and debug CLI.
-- `app/`: SwiftUI app, models, background engine bridge, settings, C header, and a Foundation-only `YtmdIntegration` module for handoffs, links, and CLI setup.
+- `app/`: SwiftUI app, models, background engine bridge, settings, C header, and a Foundation-only `YtmdIntegration` module for briefs, the agent request, links, and CLI setup.
 - `app/Tests/`: command-line Swift integration checks.
 - `scripts/`: app-bundle builder (copies the repo's `ytmd`, `SKILL.md` and `LICENSE` into the bundle) and deterministic icon generator.
 - `tests/parity.py`: Python CLI compatibility checks.
