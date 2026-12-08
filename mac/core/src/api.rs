@@ -163,7 +163,7 @@ fn doctor(request: &Request) -> Result<Value> {
         "yt_dlp_error": problem,
         "notes": [
             "Captions are required; the app does not transcribe audio.",
-            "Import uses your installed yt-dlp. Nothing is downloaded except one caption track."
+            "Import uses yt-dlp (bundled with the app, or your own). Nothing is downloaded except one caption track."
         ]
     }))
 }
