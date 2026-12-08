@@ -8,8 +8,8 @@ One download gives you the app, plus the `ytmd` CLI and its agent skill as an op
 
 ## First run
 
-1. **Follow a channel.** The empty Inbox has one button, **Follow a Channel…** (also in the sidebar, ⇧⌘N): paste an `@handle`, a channel link, or a link to any of its videos. Or click one of the suggested channels under it (Fireship, 3Blue1Brown, Andrej Karpathy, Lex Clips) to follow it at once. Up to 12 channels. Feeds are public RSS; no cookies or login are sent. Nothing else needs installing: release builds carry their own yt-dlp. If nothing on the Mac can write briefs yet, the empty Inbox says so once, with a link to **Settings → Briefs**.
-2. **Read the digest.** New uploads land in the Inbox. ytmd saves their captions (with yt-dlp) and asks your agent (or API key) for a brief in the background, so each row gets a verdict (**Watch**, **Skim from 16:55**, or **Skip**) and a one-line gist. Hover a video and click **Save & Brief** to do it by hand.
+1. **Follow a channel.** The empty Inbox has one button, **Follow a Channel…** (also in the sidebar, ⇧⌘N): paste an `@handle`, a channel link, or a link to any of its videos. Or click one of the suggested channels under it (Fireship, 3Blue1Brown, Andrej Karpathy, Lex Clips) to follow it at once. Up to 12 channels. Feeds are public RSS; no cookies or login are sent. Nothing else needs installing: release builds carry their own yt-dlp. If nothing on the Mac can write briefs yet, the Inbox header says **Briefs aren’t set up** with a **Set up briefs** link, and the save button reads **Save** instead of **Save & Brief**.
+2. **Read the digest.** New uploads land in the Inbox. ytmd saves their captions (with yt-dlp) and asks your agent (or API key) for a brief in the background, so each row gets a verdict (**Watch**, **Skim from 16:55**, or **Skip**) and a one-line gist. Hover a video and click **Save & Brief** (or open it and press ⌘S) to do it by hand. An automatic save that fails for a temporary reason (offline, rate limit) is retried at the next refresh.
 3. **Open a video.** Read the brief, then watch from the key moment in the in-app player. Click any timestamp to seek; the transcript beside it follows the playhead.
 4. **Search.** Type in the toolbar to search titles and every saved caption at once.
 
@@ -18,9 +18,9 @@ One download gives you the app, plus the `ytmd` CLI and its agent skill as an op
 ytmd builds one prompt from the saved captions (up to about 45,000 tokens; longer videos are cut and the brief says so) and sends it to the writer chosen in **Settings → Briefs**:
 
 - **A coding agent** (Pi, Claude Code, or Codex). The prompt goes on stdin to the installed CLI, with tools disabled and nothing persisted by the agent. ytmd itself uploads nothing.
-- **An API key** (Anthropic or OpenAI), for people without a coding agent. Paste the key in Settings → Briefs; it is stored in the macOS Keychain (generic password, service `ytmd`), never in preferences or files. The same prompt is sent over HTTPS to the Messages API (`claude-sonnet-4-5`) or Chat Completions (`gpt-5-mini`), so the captions of each video you brief go to that provider. Requests time out after 3 minutes and cap output tokens; a rejected key (401/403), a rate limit or empty balance (429), and network failures each get a plain message, and the key never appears in errors. Models are constants in `BriefAPI.swift`.
+- **An API key** (Anthropic or OpenAI), for people without a coding agent. Paste the key in Settings → Briefs (both key fields show there while nothing can write briefs); it is stored in the macOS Keychain (generic password, service `ytmd`), never in preferences or files. The same prompt is sent over HTTPS to the Messages API (`claude-sonnet-4-5`) or Chat Completions (`gpt-5-mini`), so the captions of each video you brief go to that provider. Requests time out after 3 minutes and cap output tokens; a rejected key (401/403), a rate limit or empty balance (429), and network failures each get a plain message, and the key never appears in errors. The key is read from the Keychain off the main thread; if macOS asks for access (after an app update) and you deny it, the brief says so. Saving a key immediately starts briefing new Inbox uploads. Models are constants in `BriefAPI.swift`.
 
-**Automatic** uses an installed coding agent first, then a saved API key (Anthropic before OpenAI). With neither, the Inbox still works without briefs, and the brief page says once how to add a writer.
+**Automatic** uses an installed coding agent first, then a saved API key (Anthropic before OpenAI). With neither, the Inbox still works without briefs and says so in its header.
 
 Either way the reply is JSON; ytmd then checks each quote against the captions, snaps each timestamp to a real passage, and marks unmatched quotes as **Paraphrased**. Briefs are stored as JSON in `<library>/briefs/VIDEO_ID.json`, with the writer's name. A brief is the model's interpretation: quotes are verified, conclusions are not.
 
@@ -34,10 +34,11 @@ Either way the reply is JSON; ytmd then checks each quote against the captions, 
 - **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, and a transcript that follows the playhead. Outline and Details are one click away.
 - **Brief queue:** two briefs at a time, more queued; **Brief N more** for an existing library; rewrite with any installed agent or saved API key (⌥⌘B).
 - Search titles and captions from the toolbar, with matches highlighted.
-- **Copy Transcript**, **Open on YouTube**, and **Copy for Your Agent** (⇧⌘A), which copies a request citing this video for your own agent.
-- Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘1/⌘2 Inbox/Library, ⌘R refresh, ⇧⌘B/⇧⌘T Brief/Transcript.
+- **Copy Transcript**, **Open on YouTube**, and, once the CLI and skill are set up, **Copy for Your Agent** (⇧⌘A), which copies a request citing this video for your own agent.
+- Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘S save the open feed video, ⌘1/⌘2 Inbox/Library, ⌘[ back, ⌘R refresh (library and channel feeds), ⇧⌘B/⇧⌘T Brief/Transcript, ⌥⌘B write or rewrite the brief. Returning to the app re-checks channels if the last check was more than 30 minutes ago.
+- Offline, the Inbox says it couldn’t reach YouTube instead of “caught up”, and followed channels keep their names.
 
-Settings has three parts: **Briefs** (agent or API key, auto-brief), **Library** (folder), and **Advanced** (yt-dlp path, engine and CLI details, CLI & skill setup).
+Settings has three parts: **Briefs** (agent or API key, auto-brief), **Library** (folder), and **Advanced** (yt-dlp path, coding-agent setup, version). If yt-dlp is missing or broken, its row moves out of Advanced and save errors offer **Open Settings…**.
 
 ## Build and run
 
@@ -64,13 +65,13 @@ The app looks for yt-dlp in this order: the path set in **Settings → Advanced*
 
 The app bundles the ytmd CLI, its `SKILL.md` and `LICENSE` in `ytmd.app/Contents/Resources/cli/`. The CLI needs Python 3.9 or newer; the app runs the bundled copy with `/usr/bin/python3` (from the Xcode command-line tools) after checking its version.
 
-1. **Set up once (optional).** Open **Settings → Advanced → Set up CLI & Skill…**, choose the detected agents and click **Set up**, or **Not now**. After your first brief, if no `ytmd` is on your PATH or no agent has the skill, the app mentions this once in a dismissible message; it never opens the sheet by itself. Setup:
+1. **Set up once (optional).** Open **Settings → Advanced → Coding agents → Set Up…**, choose the detected agents and click **Set up**, or **Not now**. After your first brief, if a coding agent is installed and either no `ytmd` is on your PATH or no agent has the skill, the app mentions this once in a dismissible message with a **Set Up…** button; it never opens the sheet by itself. Setup:
    - copies the bundled CLI, skill and license to `~/Library/Application Support/ytmd/cli/` (running setup again after an app update refreshes that copy);
    - links `~/.local/bin/ytmd` to that copy, unless something the app did not create is already there, which is left alone;
    - runs `ytmd skill --agent <agent>` for each chosen agent (Pi and Codex share `~/.agents/skills/ytmd`, Claude Code uses `~/.claude/skills/ytmd`);
    - never edits shell profiles. If `~/.local/bin` is not on your terminal's PATH, it tells you the line to add.
-2. **Check the CLI.** **Settings → Advanced** shows which CLI the app uses (one on your PATH, one you chose, or the copy bundled with the app, used only when no other is found) and each agent's skill status. You can still install the CLI yourself with the [ytmd setup instructions](https://gvkhosla.github.io/ytmd/llms.txt).
-3. **Copy for Your Agent.** On a saved video, choose **Copy for Your Agent** (⇧⌘A or the ⋯ menu) and paste the request into your agent. It cites this video and prefixes every command with `env YTMD_DIR='the app library'`, so a custom app folder does not send the agent to another library. Global settings are not changed.
+2. **Check the CLI.** **Settings → Advanced** shows **Coding agents: Ready** or **Not set up**. When something is wrong it also shows which CLI the app uses (one on your PATH, one you chose, or the copy bundled with the app, used only when no other is found) and each agent's skill status. You can still install the CLI yourself with the [ytmd setup instructions](https://gvkhosla.github.io/ytmd/llms.txt).
+3. **Copy for Your Agent.** Shown once a `ytmd` command outside the app and a skill are installed. On a saved video, choose **Copy for Your Agent** (⇧⌘A or the ⋯ menu) and paste the request into your agent. It cites this video and prefixes every command with `env YTMD_DIR='the app library'`, so a custom app folder does not send the agent to another library. Global settings are not changed.
 4. Returning to the app refreshes the library so CLI additions appear.
 
 Requests contain the video ID and library path, not captions. The app does not launch an agent with this request. Pasting it into an agent authorizes that agent to read that saved video; its own model/provider privacy rules still apply. If a skill is missing, the request asks the agent to explain setup and obtain permission first.

@@ -87,7 +87,7 @@
       <ul role="list">
         <li>Videos need captions. The app includes <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> to save them; it doesn’t update it, so you can point Settings at your own copy. ytmd never downloads audio or transcribes.</li>
         <li>Briefs need Pi, Claude Code, or Codex installed and signed in, or an Anthropic or OpenAI API key. With a key, the captions of each video you brief are sent to that provider. Without either, the digest still works, just without verdicts.</li>
-        <li>The ytmd CLI and agent skill come with the app as an optional extra. Set them up from Settings → Advanced; the app never edits your shell profile.</li>
+        <li>The ytmd CLI and agent skill come with the app as an optional extra. Set them up from Settings → Advanced → Coding agents; the app never edits your shell profile.</li>
         <li>A brief is your agent’s reading of the captions. Quotes are checked; interpretations aren’t. Long podcasts are cut at about 45,000 tokens and the brief says so.</li>
         <li>No Google sign-in or watch-history import. Captions, briefs and Markdown stay in <code>~/ytmd</code> on your Mac.</li>
         <li>The download isn’t notarized yet. If macOS blocks it, right-click the app and choose Open, or <a href="https://github.com/gvkhosla/ytmd/tree/main/mac#readme">build it from source</a>.</li>
