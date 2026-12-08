@@ -19,6 +19,20 @@ struct InboxVideo: Identifiable, Equatable, Sendable {
     }
 }
 
+/// One-click channels offered on the empty Inbox. Stored as channel IDs, so
+/// following one needs no handle lookup; each was resolved from its @handle.
+struct SuggestedChannel: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+
+    static let all: [SuggestedChannel] = [
+        SuggestedChannel(id: "UCsBjURrPoezykLs9EqgamOA", name: "Fireship"),
+        SuggestedChannel(id: "UCYO_jab_esuFRV4b17AJtAw", name: "3Blue1Brown"),
+        SuggestedChannel(id: "UCXUPKJO5MZQN11PqgIvyuvQ", name: "Andrej Karpathy"),
+        SuggestedChannel(id: "UCJIfeSCssxSC_Dhc5s7woww", name: "Lex Clips"),
+    ]
+}
+
 struct PublicChannelFeed: Equatable, Sendable {
     let id: String
     let title: String

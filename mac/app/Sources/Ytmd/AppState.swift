@@ -594,6 +594,8 @@ final class AppState {
         channels.append(id)
         feeds[id] = feed
         failedFeeds.remove(id)
+        // The first follow should produce verdicts now, not at the next refresh.
+        autoBriefNewUploads()
     }
 
     func unfollow(_ id: String) {

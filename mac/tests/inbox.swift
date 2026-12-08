@@ -57,11 +57,20 @@ struct InboxChecks {
         for bad in ["not xml", feedXML.replacingOccurrences(of: "</feed>", with: ""), doctype + feedXML] {
             precondition((try? PublicChannelFeed.parse(Data(bad.utf8), channelID: apple)) == nil)
         }
-        print("Inbox checks passed: channel IDs, JSON limits, XML, titles, canonical links and recent results.")
+        let suggested = SuggestedChannel.all.map(\.id)
+        precondition(!suggested.isEmpty && suggested.count <= PublicChannelFeed.maximumChannels)
+        precondition(Set(suggested).count == suggested.count)
+        precondition(suggested.allSatisfy { PublicChannelFeed.channelID($0) == $0 })
+        print("Inbox checks passed: channel IDs, suggested channels, JSON limits, XML, titles, canonical links and recent results.")
         if CommandLine.arguments.contains("--live") {
             let publicFeed = try await PublicChannelFeed.fetch(apple)
             precondition(publicFeed.title == "Apple" && !publicFeed.videos.isEmpty)
             print("Live public feed: \(publicFeed.title), \(publicFeed.videos.count) uploads")
+            for channel in SuggestedChannel.all {
+                let feed = try await PublicChannelFeed.fetch(channel.id)
+                precondition(!feed.videos.isEmpty, channel.name)
+                print("Live suggested feed: \(feed.title), \(feed.videos.count) uploads")
+            }
         }
     }
 }

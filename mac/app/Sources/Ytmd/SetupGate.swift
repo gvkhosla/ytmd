@@ -1,14 +1,14 @@
 import SwiftUI
 import YtmdIntegration
 
-/// Offers the CLI and skill setup once, and only after the app has done its
-/// job at least once (a brief exists), so a new user's first minutes are the
-/// digest, not a setup sheet. Shown only when the app carries the CLI and
-/// either no ytmd is on PATH or no agent has the skill. Always skippable.
+/// Mentions the CLI and skill once, as a dismissible banner, and only after
+/// the app has done its job at least once (a brief exists). Never a modal: a
+/// new user's first minutes are the digest. Shown only when the app carries
+/// the CLI and either no ytmd is on PATH or no agent has the skill. The setup
+/// itself lives in Settings → Advanced.
 struct SetupGate: ViewModifier {
     @Environment(AppState.self) private var state
     @AppStorage("cliSetupOffered") private var offered = false
-    @State private var presenting = false
 
     func body(content: Content) -> some View {
         content
@@ -20,12 +20,14 @@ struct SetupGate: ViewModifier {
                     _ = BundledCLI.systemPythonSupported
                     return BundledCLI.setupNeeded(home: SetupCLI.home)
                 }.value
-                guard !offered, needed else { return }
+                // Never replace a message the person hasn't read; try next launch.
+                guard !offered, needed, state.banner == nil else { return }
                 offered = true
-                presenting = true
-            }
-            .sheet(isPresented: $presenting) {
-                SetupSheet().environment(state)
+                state.banner = Banner(
+                    kind: .info,
+                    title: "Use ytmd from your coding agent too",
+                    message: "Optional. Settings → Advanced → Set up CLI & Skill installs the ytmd command and teaches your agents to read this library."
+                )
             }
     }
 }

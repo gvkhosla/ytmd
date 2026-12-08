@@ -16,10 +16,7 @@ struct InboxView: View {
             EmptyView()
         } empty: {
             if state.channels.isEmpty {
-                EmptyPage(
-                    message: "Follow the channels you learn from, and new uploads arrive here with a brief that says what’s worth your time.",
-                    action: ("Follow a Channel…", { state.showFollowSheet = true })
-                )
+                WelcomeInbox()
             } else if !state.isLoadingFeeds {
                 EmptyPage(message: "You’re caught up. Nothing new in the last seven days.")
             }
@@ -31,6 +28,84 @@ struct InboxView: View {
         guard !state.channels.isEmpty else { return nil }
         let channels = "\(state.channels.count) channel\(state.channels.count == 1 ? "" : "s")"
         return items.isEmpty ? "From \(channels)" : "\(items.count) new from \(channels) this week"
+    }
+}
+
+/// First launch: one sentence, one button, and a few channels to follow with
+/// one click. Says once, quietly, when nothing can write briefs yet.
+struct WelcomeInbox: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.openSettings) private var openSettings
+    @State private var following: String?
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: Theme.Metrics.group) {
+            Text("Follow the channels you learn from, and new uploads arrive here with a brief that says what’s worth your time.")
+                .font(Theme.Fonts.body)
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: Theme.Digest.emptyMeasure)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Follow a Channel…") { state.showFollowSheet = true }
+                .controlSize(.large)
+                .buttonStyle(.borderedProminent)
+            suggestions
+            if state.resolvedBriefWriter == nil {
+                HStack(spacing: Theme.Metrics.compact / 2) {
+                    Text("Nothing on this Mac can write briefs yet; the Inbox works without them.")
+                    Button("Settings → Briefs") { openSettings() }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.ink)
+                        .underline()
+                        .help("Choose Pi, Claude Code, Codex, or an API key")
+                }
+                .font(Theme.Fonts.callout)
+                .foregroundStyle(Theme.muted)
+                .padding(.top, Theme.Metrics.compact)
+            }
+        }
+        .padding(.vertical, Theme.Digest.emptyPadding)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var suggestions: some View {
+        VStack(spacing: Theme.Metrics.compact / 2) {
+            HStack(spacing: Theme.Metrics.compact) {
+                Text("Or start with").foregroundStyle(Theme.muted)
+                ForEach(SuggestedChannel.all) { channel in
+                    Button { follow(channel) } label: {
+                        HStack(spacing: 4) {
+                            Text(channel.name)
+                            if following == channel.id { ProgressView().controlSize(.mini) }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.ink)
+                    .fontWeight(.medium)
+                    .disabled(following != nil)
+                    .help("Follow \(channel.name)")
+                    .accessibilityLabel("Follow \(channel.name)")
+                }
+            }
+            if let error {
+                Text(error).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(Theme.Fonts.callout)
+    }
+
+    private func follow(_ channel: SuggestedChannel) {
+        following = channel.id
+        error = nil
+        Task {
+            do {
+                try await state.follow(channel.id)
+            } catch {
+                self.error = (error as? LocalizedError)?.errorDescription ?? "YouTube didn’t return \(channel.name)’s feed. Try again."
+            }
+            following = nil
+        }
     }
 }
 

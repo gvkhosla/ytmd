@@ -92,6 +92,8 @@ struct SettingsView: View {
         }
         if let problem = state.doctor?.ytDlpError {
             note(problem).foregroundStyle(Theme.ink)
+        } else if state.ytDlpPath.isEmpty, state.doctor?.ytDlpPath?.hasSuffix(".app/Contents/Resources/bin/yt-dlp") == true {
+            note("Bundled with the app (The Unlicense). Used only to read a video's details and one caption track. ytmd never downloads media.")
         } else {
             note("Used only to read a video's details and one caption track. ytmd never downloads media.")
         }
