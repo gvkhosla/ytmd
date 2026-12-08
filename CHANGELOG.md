@@ -1,5 +1,14 @@
 # Changelog
 
+## ytmd for Mac 0.4.0 (unreleased)
+
+The app now does one job: follow up to 12 channels, get a daily digest with a verdict (Watch / Skim from a timestamp / Skip) and gist for each new upload, and open a video to read its brief and watch from the key moment.
+
+- **Simpler app.** Removed the apply-to-a-repo decision flow and its status strip, the Use with Agent sheet (modes, chapter/time scopes, multi-video selection), the Executor integration, in-app caption-file import, Markdown export/copy/reveal, Import List… in the Follow sheet, and most Settings rows. One action remains for agents: **Copy for Your Agent** (⇧⌘A) copies a request for one video. Settings is now Briefs, Library and a closed Advanced section. Local caption files are imported with `ytmd import`.
+- **API-key briefs.** No coding agent? Paste an Anthropic or OpenAI API key in Settings → Briefs. Keys live in the macOS Keychain; the same prompt and quote checks are used as for agent briefs. Automatic picks an installed agent first, then a saved key.
+- **Bundled yt-dlp.** Release builds include a checksum-verified official `yt-dlp_macos` (The Unlicense). The app uses a path set in Settings first, then the bundled copy, then PATH. It does not update yt-dlp itself.
+- **First run.** The empty Inbox offers four suggested channels to follow in one click, says once if nothing can write briefs, and starts briefs for a new channel straight away. CLI & skill setup is no longer a launch sheet; after the first brief a dismissible note points to Settings → Advanced.
+
 ## Unreleased
 
 - `export [directory] --video ID`: export or repair just one saved video's Markdown. URLs and unambiguous titles work too; without the filter, whole-library export is unchanged.

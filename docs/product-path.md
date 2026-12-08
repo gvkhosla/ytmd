@@ -28,3 +28,6 @@ A paid or team habit: paste a talk → agent changes the codebase with timestamp
 
 ## Gate
 Five people outside you run one video against one repo this week. Success = at least one comes back for a second video without you in the loop. Fail = keep it as a sharp OSS tool and stop calling it a startup.
+
+## Decision, 2026-12-08
+ytmd for Mac is the product; the CLI and skill are the engine and a power-user extra, not removed. The app does one job: follow up to 12 channels → daily digest with a verdict and gist → open a video, read its brief, watch from the key moment. Everything else is cut or hidden. The gate is unchanged: five people outside the founder use it, and at least one keeps coming back without prompting.

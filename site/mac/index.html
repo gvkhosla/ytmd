@@ -8,11 +8,11 @@
   <meta name="color-scheme" content="light dark">
   <script src="../theme.js?v=0.7.0-mac-preview"></script>
   <title>ytmd for Mac — Know what’s worth watching</title>
-  <meta name="description" content="Follow the YouTube channels you learn from. Save a video in one click and your own coding agent writes a brief with timestamps, so you know what’s worth watching and where to start.">
+  <meta name="description" content="Follow up to 12 YouTube channels and get a daily digest of their new uploads: watch, skim from a timestamp, or skip, with a one-line gist. Open a video to read its brief and watch from the key moment.">
   <link rel="canonical" href="https://gvkhosla.github.io/ytmd/mac/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ytmd for Mac — Know what’s worth watching">
-  <meta property="og:description" content="One-click briefs for YouTube talks and podcasts, written by the coding agent you already use. Every quote is checked against the captions.">
+  <meta property="og:description" content="A quiet daily digest of the YouTube channels you learn from, with briefs written by your coding agent or your own API key. Every quote is checked against the captions.">
   <meta property="og:url" content="https://gvkhosla.github.io/ytmd/mac/">
   <meta property="og:image" content="https://gvkhosla.github.io/ytmd/mac/shots/brief-light.webp">
   <meta name="twitter:card" content="summary_large_image">
@@ -38,12 +38,12 @@
   <main id="main">
     <section class="mac-hero page-width" aria-labelledby="mac-title">
       <h1 id="mac-title">Know what’s worth watching.</h1>
-      <p class="mac-lede">Follow the channels you learn from. Every new upload arrives with a verdict — watch, skim from a timestamp, or skip — and a one-line gist, written by the coding agent you already use. Open one and watch the part that matters, right in the app.</p>
+      <p class="mac-lede">Follow up to 12 channels you learn from. Every new upload arrives with a verdict — watch, skim from a timestamp, or skip — and a one-line gist. Open one to read its brief and watch the part that matters, right in the app.</p>
       <div class="mac-actions">
-        <a class="button" href="https://github.com/gvkhosla/ytmd/releases/tag/mac-v0.3.0">Get ytmd for Mac</a>
+        <a class="button" href="https://github.com/gvkhosla/ytmd/releases/latest">Download for Mac</a>
         <a class="mac-source" href="https://github.com/gvkhosla/ytmd/tree/main/mac">View source</a>
       </div>
-      <p class="mac-requirements">Free · macOS 14+ · Apple silicon · Includes the ytmd CLI and agent skill · Not notarized</p>
+      <p class="mac-requirements">Free · macOS 14+ · Apple silicon · yt-dlp included · Not notarized</p>
     </section>
 
     <figure class="mac-shot page-width">
@@ -59,8 +59,8 @@
           <p>Every key moment comes with a short quote. ytmd looks for it word for word in the saved captions and tells you if it isn’t there. Click any timestamp to watch from that second.</p>
         </li>
         <li>
-          <h3>Your agent, not another subscription</h3>
-          <p>Briefs are written by Pi, Claude Code, or Codex, whichever you have, with its tools switched off. No API key, no account, nothing new to pay for.</p>
+          <h3>Your agent or your own key</h3>
+          <p>Briefs are written by Pi, Claude Code, or Codex if you have one, with its tools switched off. No coding agent? Paste an Anthropic or OpenAI API key; it stays in your Keychain. No ytmd account.</p>
         </li>
         <li>
           <h3>Watch the part that matters</h3>
@@ -71,7 +71,7 @@
 
     <section class="mac-gallery page-width" aria-labelledby="gallery-title">
       <h2 id="gallery-title">A digest, not a feed</h2>
-      <p class="mac-sub">Paste an @handle or any video link to follow a channel. New uploads are briefed in the background, so the Inbox tells you what’s worth your time this week and how long it’ll take.</p>
+      <p class="mac-sub">Paste an @handle or any video link to follow a channel, or start with one of the suggested channels on the empty Inbox. New uploads are briefed in the background, so the Inbox tells you what’s worth your time this week and how long it’ll take.</p>
       <figure class="mac-shot">
         <img src="./shots/inbox-light.webp" width="1600" height="1033" loading="lazy" alt="The ytmd Inbox as a digest: ‘3 worth your time · 47 min this week’, then uploads grouped by day, each with a verdict like ‘Skim 21:38’, a one-line gist, and how many minutes are worth watching.">
       </figure>
@@ -85,9 +85,9 @@
     <section class="mac-details page-width" aria-labelledby="preview-title">
       <h2 id="preview-title">What to know about the preview</h2>
       <ul role="list">
-        <li>Saving captions needs <a href="https://github.com/yt-dlp/yt-dlp#installation">yt-dlp</a> and a video with captions. ytmd never downloads audio or transcribes.</li>
-        <li>Briefs need Pi, Claude Code, or Codex installed and signed in. Without one, everything else still works.</li>
-        <li>The app includes the ytmd CLI and agent skill. On first launch it offers to set them up for your agents; it never edits your shell profile.</li>
+        <li>Videos need captions. The app includes <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> to save them; it doesn’t update it, so you can point Settings at your own copy. ytmd never downloads audio or transcribes.</li>
+        <li>Briefs need Pi, Claude Code, or Codex installed and signed in, or an Anthropic or OpenAI API key. With a key, the captions of each video you brief are sent to that provider. Without either, the digest still works, just without verdicts.</li>
+        <li>The ytmd CLI and agent skill come with the app as an optional extra. Set them up from Settings → Advanced; the app never edits your shell profile.</li>
         <li>A brief is your agent’s reading of the captions. Quotes are checked; interpretations aren’t. Long podcasts are cut at about 45,000 tokens and the brief says so.</li>
         <li>No Google sign-in or watch-history import. Captions, briefs and Markdown stay in <code>~/ytmd</code> on your Mac.</li>
         <li>The download isn’t notarized yet. If macOS blocks it, right-click the app and choose Open, or <a href="https://github.com/gvkhosla/ytmd/tree/main/mac#readme">build it from source</a>.</li>
