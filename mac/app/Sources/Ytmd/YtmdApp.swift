@@ -30,14 +30,6 @@ struct YtmdApp: App {
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
             CommandGroup(after: .saveItem) {
-                Button("Export All Markdown") { Task { await state.exportAll() } }
-                Divider()
-                Button("Copy Video Markdown") {
-                    guard let selection = state.selection else { return }
-                    Task { await state.copyMarkdown(videoID: selection) }
-                }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-                .disabled(state.selection == nil)
                 Button("Copy Transcript") { state.copyTranscript() }
                     .disabled(state.transcript == nil)
                 Button(state.selection.flatMap { state.brief(for: $0) } == nil ? "Write Brief" : "Rewrite Brief") {
@@ -45,7 +37,7 @@ struct YtmdApp: App {
                 }
                 .keyboardShortcut("b", modifiers: [.command, .option])
                 .disabled(state.path.isEmpty || state.transcript == nil)
-                Button("Ask Your Agent…") { state.prepareHandoff() }
+                Button("Copy for Your Agent") { state.copyAgentRequest() }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
                     .disabled(state.transcript == nil)
             }

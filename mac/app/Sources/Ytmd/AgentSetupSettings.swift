@@ -1,22 +1,19 @@
 import SwiftUI
 import YtmdIntegration
 
-/// Settings → Agent Integration: which CLI the app uses, whether it is the
-/// copy bundled in the app, skill status, and the setup sheet.
-struct SetupSettingsSection: View {
+/// Settings → Advanced: which ytmd CLI the app uses, whether agents have the
+/// skill, and the setup sheet that installs both.
+struct AgentSetupSettings: View {
     @Environment(AppState.self) private var state
-    @State private var agentTarget: AgentTarget = .all
-    @State private var confirmingSkillInstall = false
     @State private var showingSetup = false
 
     var body: some View {
-        Section {
-            LabeledContent("CLI") {
+        Group {
+            LabeledContent("ytmd CLI") {
                 HStack(spacing: Theme.Metrics.compact / 2) {
                     VStack(alignment: .trailing) {
                         Text(state.cliExecutable ?? "Not found")
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(Theme.ink)
+                            .font(.callout)
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .textSelection(.enabled)
@@ -27,7 +24,6 @@ struct SetupSettingsSection: View {
                         Button("Auto-detect") { state.cliPath = "" }
                     }
                 }
-                .disabled(state.isInstallingSkill)
             }
             if let diagnostics = state.cliDiagnostics { details(diagnostics) }
             if let problem = state.cliProblem {
@@ -38,58 +34,33 @@ struct SetupSettingsSection: View {
                     Text(skill.label).font(Theme.Fonts.callout).foregroundStyle(skill.matches ? Theme.ink : Theme.muted)
                 }
             }
-            Picker("Refresh skill for", selection: $agentTarget) {
-                ForEach(AgentTarget.allCases) { target in Text(target.label).tag(target) }
-            }
-            .disabled(state.isInstallingSkill)
             HStack {
-                Button("Set up CLI & skill…") { showingSetup = true }
+                Button("Set up CLI & Skill…") { showingSetup = true }
                     .disabled(CLIIntegration.bundledCLI == nil)
                     .help(CLIIntegration.bundledCLI == nil ? "This build does not include the CLI" : "Install ytmd in ~/.local/bin and add the skill to your agents")
-                Button(state.isInstallingSkill ? "Installing…" : "Refresh Skill…") { confirmingSkillInstall = true }
-                    .disabled(state.isInstallingSkill || state.isCheckingCLI || !state.canInstallAgentSkill)
                 Button(state.isCheckingCLI ? "Checking…" : "Check Again") { Task { await state.checkAgentIntegration() } }
-                    .disabled(state.isCheckingCLI || state.isInstallingSkill)
+                    .disabled(state.isCheckingCLI)
             }
-            note("The app works without an agent, and the CLI works with the app closed. No model API, account or background server.")
-        } header: {
-            Text("Agent Integration")
-        } footer: {
-            note("Browse evidence here; understand and apply it in your own agent.")
+            note("Optional. The CLI and skill let your coding agent read your library; the app works without them.")
         }
         .font(Theme.Fonts.callout)
         .sheet(isPresented: $showingSetup) { SetupSheet().environment(state) }
-        .confirmationDialog("Refresh the skill for \(agentTarget.label)?", isPresented: $confirmingSkillInstall, titleVisibility: .visible) {
-            Button("Refresh Skill") {
-                let target = agentTarget
-                Task { await state.installAgentSkill(target: target) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Runs this CLI's skill installer, which writes user-level SKILL.md files. Shell profiles and library records are not changed.")
-        }
     }
 
     private var source: String {
-        guard let path = state.cliExecutable else { return "Choose the ytmd CLI or set it up from the app" }
+        guard let path = state.cliExecutable else { return "Set it up below, or choose one" }
         if BundledCLI.isBundled(path) { return "Bundled with the app, not on your PATH" }
         return state.cliPath.isEmpty ? "Installed on PATH" : "Chosen"
     }
 
     @ViewBuilder
     private func details(_ diagnostics: CLIDiagnostics) -> some View {
-        LabeledContent("Version") {
+        LabeledContent("CLI version") {
             Text(diagnostics.version).font(Theme.Fonts.callout).monospacedDigit().foregroundStyle(Theme.muted)
         }
-        if CLIIntegration.sameLibrary(diagnostics.library, state.activeLibrary) {
-            note("The app and CLI use the same library.")
-        } else {
-            note("The CLI default library is \(diagnostics.library). Agent requests set YTMD_DIR to \(state.activeLibrary), so both read the same videos.")
+        if !CLIIntegration.sameLibrary(diagnostics.library, state.activeLibrary) {
+            note("The CLI default library is \(diagnostics.library). Copied agent requests set YTMD_DIR to \(state.activeLibrary), so both read the same videos.")
         }
-        if !diagnostics.ok {
-            note("Some CLI dependencies are missing. Offline reading may still work; run ytmd doctor before importing.")
-        }
-        ForEach(diagnostics.warnings ?? []) { warning in note(warning.message) }
         if !diagnostics.supportsSkillInstall {
             note("Skill setup needs ytmd 0.7 or newer.")
         }

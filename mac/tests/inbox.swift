@@ -19,15 +19,6 @@ struct InboxChecks {
             precondition(PublicChannelFeed.channelID(link) == nil, link)
         }
 
-        let json = Data(#"{"channels":["\#(apple)","\#(other)","\#(apple)"]}"#.utf8)
-        let imported = try PublicChannelFeed.importedChannels(from: json)
-        precondition(imported == [apple, other])
-        for bad in ["[]", #"{"channels":[]}"#, #"{"channels":["http://example.test/"]}"#,
-                    "{\"channels\":[\(Array(repeating: "\"\(apple)\"", count: 13).joined(separator: ","))]}",
-                    String(repeating: " ", count: 4097)] {
-            precondition((try? PublicChannelFeed.importedChannels(from: Data(bad.utf8))) == nil, bad)
-        }
-
         func entry(_ id: String, _ date: String, channel: String = apple) -> String {
             """
             <entry><yt:videoId>\(id)</yt:videoId><yt:channelId>\(channel)</yt:channelId>

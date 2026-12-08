@@ -81,7 +81,6 @@ struct ContentView: View {
                 .help("Save a YouTube video by link (⌘N)")
             }
         }
-        .modifier(DecisionReview())
         .overlay(alignment: .bottom) {
             if let banner = state.banner {
                 BannerView(banner: banner)
@@ -96,12 +95,6 @@ struct ContentView: View {
         }
         .sheet(isPresented: $state.showFollowSheet) {
             FollowChannelSheet().environment(state)
-        }
-        .sheet(item: $state.handoff) { handoff in
-            Group {
-                if state.repoHandoff { RepoComposer(handoff: handoff) }
-                else { AgentHandoffView(handoff: handoff) }
-            }.environment(state)
         }
         .setupGate()
         .confirmationDialog(

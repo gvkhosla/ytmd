@@ -208,17 +208,6 @@ struct ExpandPayload: Decodable {
     let entries: [ExpandEntry]
 }
 
-struct MarkdownPayload: Decodable {
-    let markdown: String
-    let path: String
-}
-
-struct ExportPayload: Decodable {
-    let files: [String]
-    let count: Int
-    let directory: String
-}
-
 struct RemovePayload: Decodable {
     let status: String
     let id: String

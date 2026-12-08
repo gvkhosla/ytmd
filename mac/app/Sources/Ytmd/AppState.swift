@@ -97,7 +97,6 @@ final class AppState {
             briefErrors = [:]
             searchHits = []
             highlightedPassage = nil
-            handoff = nil
             Task { await reload() }
         }
     }
@@ -211,8 +210,6 @@ final class AppState {
 
     // MARK: Agent integration
 
-    var handoff: AgentHandoff?
-    var repoHandoff = false
     var cliPath: String {
         didSet {
             guard cliPath != oldValue else { return }
@@ -227,7 +224,6 @@ final class AppState {
     var installedSkills: [InstalledSkill] = []
     var cliProblem: String?
     var isCheckingCLI = false
-    var isInstallingSkill = false
     private var didStart = false
     private var isStarting = false
     private var pendingEvidenceLink: EvidenceLink?
@@ -242,9 +238,6 @@ final class AppState {
         let override = cliPath
         let found = await Task.detached(priority: .userInitiated) { CLIIntegration.findExecutable(override: override) }.value
         if cliPath == override { cliExecutable = found }
-    }
-    var canInstallAgentSkill: Bool {
-        cliDiagnostics?.supportsSkillInstall == true && !installedSkills.isEmpty
     }
     var activeLibrary: String {
         let path = libraryPath.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -553,52 +546,6 @@ final class AppState {
         }
     }
 
-    func importCaptionsFile(videoID: String, title: String?, language: String?) async {
-        guard !isImporting else { return }
-        let confirmation = NSAlert()
-        confirmation.messageText = "Replace the saved captions?"
-        confirmation.informativeText = "This replaces the saved track for \(title ?? videoID) and regenerates its Markdown. The previous captions cannot be recovered from the app."
-        confirmation.alertStyle = .warning
-        let keep = confirmation.addButton(withTitle: "Keep Saved Captions")
-        keep.keyEquivalent = "\r"
-        let replace = confirmation.addButton(withTitle: "Choose Replacement…")
-        replace.hasDestructiveAction = true
-        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
-        let panel = NSOpenPanel()
-        panel.title = "Choose captions to import"
-        panel.message = "VTT, JSON3, or SRT. User-supplied captions are not publisher provenance."
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = []
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        isImporting = true
-        defer { isImporting = false }
-        do {
-            let saved: SavedVideo = try await Engine.shared.call(
-                request("import_captions")
-                    .with("path", url.path)
-                    .with("video", videoID)
-                    .with("title", title)
-                    .with("lang", language)
-                    .with("force", true)
-                    .document
-            )
-            await loadDoctor()
-            await loadList()
-            selection = saved.id
-            highlightedPassage = nil
-            await loadDetail(id: saved.id)
-            banner = Banner(
-                kind: .success,
-                title: "Imported \(saved.title)",
-                message: "User-supplied captions; not publisher provenance."
-            )
-        } catch {
-            report(error, title: "Could not import that file")
-        }
-    }
-
     private func update(_ id: String, _ change: (inout ImportItem) -> Void) {
         guard let index = importItems.firstIndex(where: { $0.id == id }) else { return }
         change(&importItems[index])
@@ -642,12 +589,6 @@ final class AppState {
         channels.append(id)
         feeds[id] = feed
         failedFeeds.remove(id)
-    }
-
-    func follow(ids: [String]) async {
-        let additions = ids.filter { !channels.contains($0) }.prefix(PublicChannelFeed.maximumChannels - channels.count)
-        channels.append(contentsOf: additions)
-        await refreshFeeds()
     }
 
     func unfollow(_ id: String) {
@@ -781,12 +722,15 @@ final class AppState {
 
     func isQueued(_ id: String) -> Bool { queuedBriefs.contains(id) }
 
-    // MARK: Agent handoff and evidence navigation
+    // MARK: Agent request and evidence navigation
 
-    func prepareHandoff(scope: EvidenceScope = .video, forRepo: Bool = false) {
-        repoHandoff = forRepo
+    /// Copies a request for the user's own agent that cites this video. The
+    /// app never runs the agent; the request carries IDs, not captions.
+    func copyAgentRequest() {
         guard let video = transcript?.video else { return }
-        handoff = AgentHandoff(source: HandoffSource(id: video.id, title: video.title), scope: scope, library: activeLibrary)
+        let handoff = AgentHandoff(videoID: video.id, library: activeLibrary)
+        copy(handoff.prompt(executable: cliExecutable ?? "ytmd"))
+        banner = Banner(kind: .success, title: "Request copied", message: "Paste it into your agent. It needs the ytmd CLI and skill; set them up in Settings → Advanced.")
     }
 
     func copyEvidenceLink(_ passage: Passage) {
@@ -873,20 +817,6 @@ final class AppState {
         }
     }
 
-    func installAgentSkill(target: AgentTarget) async {
-        guard !isInstallingSkill, canInstallAgentSkill, let executable = cliExecutable else { return }
-        isInstallingSkill = true
-        cliProblem = nil
-        defer { isInstallingSkill = false }
-        do {
-            try await CLIIntegration.installSkill(executable: executable, target: target, library: activeLibrary)
-            installedSkills = try await CLIIntegration.skillStatus(executable: executable)
-            banner = Banner(kind: .success, title: "Agent skill installed", message: "Restart \(target.label) to discover the skill. The CLI and library were not replaced.")
-        } catch {
-            cliProblem = error.localizedDescription
-        }
-    }
-
     func chooseCLIExecutable() {
         let panel = NSOpenPanel()
         panel.title = "Choose the headless ytmd CLI"
@@ -898,17 +828,7 @@ final class AppState {
         cliPath = url.path
     }
 
-    // MARK: Copy and export
-
-    func copyMarkdown(videoID: String) async {
-        do {
-            let payload: MarkdownPayload = try await Engine.shared.call(request("markdown").with("video", videoID).document)
-            copy(payload.markdown)
-            banner = Banner(kind: .success, title: "Markdown copied", message: "Front matter, chapters, and timestamped transcript.")
-        } catch {
-            report(error, title: "Could not build Markdown")
-        }
-    }
+    // MARK: Copy
 
     func copyTranscript() {
         guard let transcript else { return }
@@ -934,21 +854,6 @@ final class AppState {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    func exportAll() async {
-        let confirmation = NSAlert()
-        confirmation.messageText = "Regenerate all Markdown exports?"
-        confirmation.informativeText = "This rewrites generated Markdown in \(activeLibrary) from the canonical SQLite captions. Manual edits to those exports will be replaced; saved captions will not change."
-        confirmation.addButton(withTitle: "Cancel")
-        confirmation.addButton(withTitle: "Regenerate Exports")
-        guard confirmation.runModal() == .alertSecondButtonReturn else { return }
-        do {
-            let payload: ExportPayload = try await Engine.shared.call(request("export_all").document)
-            banner = Banner(kind: .success, title: "Exported \(payload.count) Markdown files", message: payload.directory)
-        } catch {
-            report(error, title: "Export failed")
-        }
-    }
-
     func remove(videoID: String, title: String) async {
         do {
             let payload: RemovePayload = try await Engine.shared.call(
@@ -968,10 +873,6 @@ final class AppState {
         } catch {
             report(error, title: "Could not remove that video")
         }
-    }
-
-    func reveal(_ path: String) {
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
     }
 
     // MARK: Errors

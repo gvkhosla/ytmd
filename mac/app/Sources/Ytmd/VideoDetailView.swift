@@ -136,33 +136,26 @@ struct VideoHeader: View {
     }
 }
 
-/// Everything that isn't reading or watching: agents, repos, export.
+/// Everything that isn't reading or watching.
 private struct VideoMoreMenu: View {
     @Environment(AppState.self) private var state
     let video: VideoInfo
 
     var body: some View {
         Menu {
-            Button("Ask Your Agent…") { state.prepareHandoff() }
-            Button("Apply to a Repo…") { state.prepareHandoff(forRepo: true) }
-            Divider()
             Button("Open on YouTube") {
                 if let url = PlayerTimestamp.youtubeURL(video.id, at: state.playerVideoID == video.id ? state.playhead : 0) {
                     NSWorkspace.shared.open(url)
                 }
             }
             Button("Copy Transcript") { state.copyTranscript() }
-            Button("Copy Markdown") { Task { await state.copyMarkdown(videoID: video.id) } }
-            Button("Reveal Markdown in Finder") { state.reveal(video.path) }
-            Button("Import Captions File…") {
-                Task { await state.importCaptionsFile(videoID: video.id, title: video.title, language: video.lang) }
-            }
+            Button("Copy for Your Agent") { state.copyAgentRequest() }
             Divider()
             Button("Remove from Library…", role: .destructive) { state.pendingRemoval = video.id }
         } label: {
             Label("More", systemImage: "ellipsis.circle")
         }
-        .help("Ask your agent, apply to a repo, and more")
+        .help("Open on YouTube, copy, or remove")
         .accessibilityLabel("More actions")
     }
 }

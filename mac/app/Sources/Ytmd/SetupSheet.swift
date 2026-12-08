@@ -19,7 +19,7 @@ struct SetupSheet: View {
                 Text("Use ytmd from your coding agent too")
                     .font(Theme.Fonts.headline)
                     .foregroundStyle(Theme.ink)
-                Text("Installs the ytmd command in ~/.local/bin and adds its skill to the agents you choose. Your shell profile is not changed.")
+                Text("Installs the ytmd command in ~/.local/bin and adds its skill to the agents you choose. Your shell profile is not changed. Optional; you can do this later in Settings → Advanced.")
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)

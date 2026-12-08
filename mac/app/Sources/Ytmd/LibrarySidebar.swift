@@ -93,7 +93,6 @@ struct FollowChannelSheet: View {
     @State private var input = ""
     @State private var error: String?
     @State private var working = false
-    @State private var importing = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -118,8 +117,6 @@ struct FollowChannelSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Button("Import List…") { importing = true }
-                    .help("A JSON file with a channels array of channel IDs")
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(action: submit) {
@@ -134,17 +131,6 @@ struct FollowChannelSheet: View {
         .padding(Theme.Metrics.wide)
         .frame(width: Theme.Digest.sheetWidth)
         .onAppear { focused = true }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            do {
-                let url = try result.get()
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                let ids = try PublicChannelFeed.importedChannels(from: Data(contentsOf: url).prefix(4097))
-                Task { await state.follow(ids: ids); dismiss() }
-            } catch {
-                self.error = (error as? InboxFeedError)?.errorDescription ?? "That file couldn’t be read."
-            }
-        }
     }
 
     private func submit() {

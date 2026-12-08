@@ -1,106 +1,27 @@
 import SwiftUI
 import YtmdIntegration
 
-/// Where the library lives, which yt-dlp is used, and what the engine reports.
+/// Three things: how briefs are written, where the library lives, and,
+/// folded away, the tools behind them.
 struct SettingsView: View {
     @Environment(AppState.self) private var state
+    @State private var showingAdvanced = false
 
     var body: some View {
-        @Bindable var state = state
         Form {
-            Section("Library") {
-                LabeledContent("Folder") {
-                    HStack(spacing: 8) {
-                        Text(state.libraryPath.isEmpty ? defaultLibrary : state.libraryPath)
-                            .font(.callout.monospaced())
-                            .foregroundStyle(state.libraryPath.isEmpty ? Theme.muted : Theme.ink)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                        Button("Choose…") { state.chooseLibraryFolder() }
-                        if !state.libraryPath.isEmpty {
-                            Button("Use Default") { state.libraryPath = "" }
-                        }
-                    }
-                    .disabled(state.isImporting)
-                }
-                LabeledContent("Database") {
-                    Text(state.doctor?.database ?? "not found")
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                }
-                LabeledContent("Contents") {
-                    Text(contentsSummary)
-                        .foregroundStyle(Theme.muted)
-                }
-                HStack {
-                    Button("Reveal in Finder") {
-                        if let path = state.doctor?.library { state.reveal(path) }
-                    }
-                    .disabled(state.doctor == nil)
-                    Button("Export All Markdown") { Task { await state.exportAll() } }
-                        .disabled((state.doctor?.videos ?? 0) == 0)
-                }
-            }
-
             briefs
-
-            SetupSettingsSection()
-
-            Section("yt-dlp") {
-                LabeledContent("Executable") {
-                    HStack(spacing: 8) {
-                        Text(state.ytDlpPath.isEmpty ? (state.doctor?.ytDlpPath ?? "not found") : state.ytDlpPath)
-                            .font(.callout.monospaced())
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                        Button("Choose…") { state.chooseYtDlpBinary() }
-                        if !state.ytDlpPath.isEmpty {
-                            Button("Auto-detect") { state.ytDlpPath = "" }
-                        }
-                    }
-                    .disabled(state.isImporting)
-                }
-                LabeledContent("Version") {
-                    Text(state.doctor?.ytDlpVersion ?? "unknown")
-                        .font(Theme.durationFont())
-                        .foregroundStyle(Theme.muted)
-                }
-                if let problem = state.doctor?.ytDlpError {
-                    Label(problem, systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .foregroundStyle(Theme.ink)
-                        .accessibilityLabel("yt-dlp diagnostic: \(problem)")
-                } else {
-                    Label("yt-dlp found. YouTube connectivity has not been checked.", systemImage: "checkmark.circle")
-                        .font(.callout)
-                        .foregroundStyle(Theme.muted)
-                }
-                Text("yt-dlp is used only to read metadata and one caption track. The app never downloads media and never transcribes audio.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section("Engine") {
-                LabeledContent("Engine version", value: Engine.version)
-                LabeledContent("Library schema", value: "\(state.doctor?.schema ?? 0)")
-                ForEach(state.doctor?.notes ?? [], id: \.self) { note in
-                    Text(note)
-                        .font(.caption)
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+            library
+            Section {
+                DisclosureGroup("Advanced", isExpanded: $showingAdvanced) {
+                    advanced
                 }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 680, height: 660)
-        .task {
+        .frame(width: 620)
+        .frame(minHeight: 420, idealHeight: 460)
+        .task(id: showingAdvanced) {
+            guard showingAdvanced else { return }
             await state.loadDoctor()
             await state.checkAgentIntegration()
         }
@@ -120,24 +41,67 @@ struct SettingsView: View {
             Toggle("Write a brief whenever I save a video", isOn: $state.autoBrief)
             Toggle("Save and brief new uploads from channels I follow", isOn: $state.autoBriefInbox)
                 .disabled(!state.autoBrief)
-            Text("Your agent reads only the saved captions, with its tools turned off, and prints a brief. Nothing is uploaded by ytmd. Briefs are saved as JSON in \(state.activeLibrary)/briefs.")
-                .font(.caption)
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            note("Your agent reads only the saved captions, with its tools turned off, and prints a brief. Nothing is uploaded by ytmd.")
         }
+    }
+
+    private var library: some View {
+        Section("Library") {
+            LabeledContent("Folder") {
+                HStack(spacing: 8) {
+                    Text(state.activeLibrary)
+                        .font(.callout)
+                        .foregroundStyle(state.libraryPath.isEmpty ? Theme.muted : Theme.ink)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Button("Choose…") { state.chooseLibraryFolder() }
+                    if !state.libraryPath.isEmpty {
+                        Button("Use Default") { state.libraryPath = "" }
+                    }
+                }
+                .disabled(state.isImporting)
+            }
+        }
+    }
+
+    /// yt-dlp, the ytmd CLI and agent skill, and the engine. Checked only
+    /// when opened, so Settings never waits on a process.
+    @ViewBuilder
+    private var advanced: some View {
+        LabeledContent("yt-dlp") {
+            HStack(spacing: 8) {
+                Text(state.ytDlpPath.isEmpty ? (state.doctor?.ytDlpPath ?? "Not found") : state.ytDlpPath)
+                    .font(.callout)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                Button("Choose…") { state.chooseYtDlpBinary() }
+                if !state.ytDlpPath.isEmpty {
+                    Button("Auto-detect") { state.ytDlpPath = "" }
+                }
+            }
+            .disabled(state.isImporting)
+        }
+        if let problem = state.doctor?.ytDlpError {
+            note(problem).foregroundStyle(Theme.ink)
+        } else {
+            note("Used only to read a video's details and one caption track. ytmd never downloads media.")
+        }
+        AgentSetupSettings()
+        LabeledContent("Engine", value: "\(Engine.version) · library schema \(state.doctor?.schema ?? 0)")
+        ForEach(state.doctor?.notes ?? [], id: \.self) { note($0) }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var automaticLabel: String {
         BriefAgent.resolve(preferred: nil).map { "Automatic (\($0.0.label))" } ?? "Automatic (none found)"
-    }
-
-    private var defaultLibrary: String {
-        state.activeLibrary
-    }
-
-    private var contentsSummary: String {
-        guard let doctor = state.doctor else { return "not loaded" }
-        return "\(doctor.videos) videos · \(doctor.passages) passages · \(doctor.markdownFiles) Markdown files"
     }
 }
 

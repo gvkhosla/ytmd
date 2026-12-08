@@ -167,22 +167,10 @@ struct PublicChannelFeed: Equatable, Sendable {
         guard parser.parse(), reader.validRoot, !reader.title.isEmpty else { throw InboxFeedError.invalidFeed }
         return Self(id: channelID, title: reader.title, videos: reader.videos)
     }
-
-    /// The private beta transfers only selected channel IDs, never a token,
-    /// account identifier, or the user's full subscription list.
-    static func importedChannels(from data: Data) throws -> [String] {
-        struct Transfer: Decodable { let channels: [String] }
-        guard data.count <= 4096,
-              let file = try? JSONDecoder().decode(Transfer.self, from: data),
-              (1...maximumChannels).contains(file.channels.count),
-              file.channels.allSatisfy(validChannelID) else { throw InboxFeedError.invalidList }
-        var seen = Set<String>()
-        return file.channels.filter { seen.insert($0).inserted }
-    }
 }
 
 enum InboxFeedError: LocalizedError {
-    case invalidChannel, unavailable, invalidFeed, invalidList, alreadyFollowing, tooMany
+    case invalidChannel, unavailable, invalidFeed, alreadyFollowing, tooMany
 
     var errorDescription: String? {
         switch self {
@@ -191,7 +179,6 @@ enum InboxFeedError: LocalizedError {
         case .invalidChannel: "Paste a channel @handle, a channel link, or a link to any of its videos."
         case .unavailable: "YouTube didn’t return a public feed for this channel. Check the link or try again later."
         case .invalidFeed: "YouTube returned a feed ytmd couldn’t read."
-        case .invalidList: "Choose a JSON file with a channels array of up to \(PublicChannelFeed.maximumChannels) valid channel IDs."
         }
     }
 }
