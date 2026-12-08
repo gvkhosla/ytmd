@@ -10,7 +10,7 @@ Follow up to 12 YouTube channels and get a quiet daily digest of their new uploa
 
 **[Download ytmd for Mac](https://github.com/gvkhosla/ytmd/releases/latest)** (`ytmd-mac-arm64.zip`) · [Website](https://gvkhosla.github.io/ytmd/mac/) · [Source and build](mac/README.md)
 
-**Requirements:** macOS 14+ on Apple silicon. Briefs need a coding agent (Pi, Claude Code or Codex) **or** an Anthropic or OpenAI API key, which is kept in the macOS Keychain. yt-dlp is bundled. Videos need captions; ytmd never downloads audio or transcribes.
+**Requirements:** macOS 14+ on Apple silicon. Briefs work with your ChatGPT or Claude subscription (through Codex or Claude Code, signed in with their own login); an Anthropic or OpenAI API key, kept in the macOS Keychain, or Pi also works. yt-dlp is bundled. Videos need captions; ytmd never downloads audio or transcribes.
 
 The build is ad-hoc signed and **not notarized**. If macOS blocks it, right-click the app, choose **Open**, then confirm.
 

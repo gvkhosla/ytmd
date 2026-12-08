@@ -12,7 +12,7 @@
   <link rel="canonical" href="https://gvkhosla.github.io/ytmd/mac/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ytmd for Mac — Know what’s worth watching">
-  <meta property="og:description" content="A quiet daily digest of the YouTube channels you learn from, with briefs written by your coding agent or your own API key. Every quote is checked against the captions.">
+  <meta property="og:description" content="A quiet daily digest of the YouTube channels you learn from, with briefs written through your ChatGPT or Claude subscription, or your own API key. Every quote is checked against the captions.">
   <meta property="og:url" content="https://gvkhosla.github.io/ytmd/mac/">
   <meta property="og:image" content="https://gvkhosla.github.io/ytmd/mac/shots/brief-light.webp">
   <meta name="twitter:card" content="summary_large_image">
@@ -59,8 +59,8 @@
           <p>Every key moment comes with a short quote. ytmd looks for it word for word in the saved captions and tells you if it isn’t there. Click any timestamp to watch from that second.</p>
         </li>
         <li>
-          <h3>Your agent or your own key</h3>
-          <p>Briefs are written by Pi, Claude Code, or Codex if you have one, with its tools switched off. No coding agent? Paste an Anthropic or OpenAI API key; it stays in your Keychain. No ytmd account.</p>
+          <h3>Your ChatGPT or Claude subscription</h3>
+          <p>Briefs are written through Codex or Claude Code, signed in with their own login and with their tools switched off; ytmd never sees your sign-in. No subscription? Paste an Anthropic or OpenAI API key; it stays in your Keychain. No ytmd account.</p>
         </li>
         <li>
           <h3>Watch the part that matters</h3>
@@ -86,7 +86,7 @@
       <h2 id="preview-title">What to know about the preview</h2>
       <ul role="list">
         <li>Videos need captions. The app includes <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> to save them; it doesn’t update it, so you can point Settings at your own copy. ytmd never downloads audio or transcribes.</li>
-        <li>Briefs need Pi, Claude Code, or Codex installed and signed in, or an Anthropic or OpenAI API key. With a key, the captions of each video you brief are sent to that provider. Without either, the digest still works, just without verdicts.</li>
+        <li>Works with your ChatGPT or Claude subscription (through Codex or Claude Code, signed in with their own login). An Anthropic or OpenAI API key, or Pi, works as a fallback; with a key, the captions of each video you brief are sent to that provider. Without any, the digest still works, just without verdicts.</li>
         <li>The ytmd CLI and agent skill come with the app as an optional extra. Set them up from Settings → Advanced; the app never edits your shell profile.</li>
         <li>A brief is your agent’s reading of the captions. Quotes are checked; interpretations aren’t. Long podcasts are cut at about 45,000 tokens and the brief says so.</li>
         <li>No Google sign-in or watch-history import. Captions, briefs and Markdown stay in <code>~/ytmd</code> on your Mac.</li>
