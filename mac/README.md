@@ -1,6 +1,6 @@
 # ytmd for Mac
 
-Know what’s worth watching. Follow the YouTube channels you learn from, save a video in one click, and the coding agent you already use writes a brief: the argument, where to start, and the key moments, each linked to the second it’s said. Every quote in a brief is checked word for word against the saved captions. SwiftUI, Rust, and SQLite with FTS5. No account or model API key.
+Know what’s worth watching. Follow the YouTube channels you learn from, save a video in one click, and the coding agent you already use (or an Anthropic or OpenAI API key) writes a brief: the argument, where to start, and the key moments, each linked to the second it’s said. Every quote in a brief is checked word for word against the saved captions. SwiftUI, Rust, and SQLite with FTS5. No account; an API key only if you have no coding agent.
 
 **[Download the Mac preview](https://github.com/gvkhosla/ytmd/releases)** · macOS 14+ · Apple silicon · ad-hoc signed, not notarized. If macOS blocks it, right-click the app and choose Open, or build from source.
 
@@ -9,13 +9,20 @@ One download gives you the app, plus the `ytmd` CLI and its agent skill as an op
 ## First run
 
 1. **Follow a channel.** Click **Follow a Channel…** in the sidebar (⇧⌘N) and paste an `@handle`, a channel link, or a link to any of its videos. Up to 12 channels. Feeds are public RSS; no cookies or login are sent.
-2. **Read the digest.** New uploads land in the Inbox. ytmd saves their captions (with yt-dlp) and asks your agent for a brief in the background, so each row gets a verdict (**Watch**, **Skim from 16:55**, or **Skip**) and a one-line gist. Hover a video and click **Save & Brief** to do it by hand.
+2. **Read the digest.** New uploads land in the Inbox. ytmd saves their captions (with yt-dlp) and asks your agent (or API key) for a brief in the background, so each row gets a verdict (**Watch**, **Skim from 16:55**, or **Skip**) and a one-line gist. Hover a video and click **Save & Brief** to do it by hand.
 3. **Open a video.** Read the brief, then watch from the key moment in the in-app player. Click any timestamp to seek; the transcript beside it follows the playhead.
 4. **Search.** Type in the toolbar to search titles and every saved caption at once.
 
 ### How briefs work
 
-ytmd sends the saved captions (up to about 45,000 tokens; longer videos are cut and the brief says so) on stdin to Pi, Claude Code, or Codex, whichever is installed, chosen in **Settings → Briefs**. Tools are disabled and nothing is persisted by the agent. The agent replies with JSON; ytmd then checks each quote against the captions, snaps each timestamp to a real passage, and marks unmatched quotes as **Paraphrased**. Briefs are stored as JSON in `<library>/briefs/VIDEO_ID.json`. A brief is the agent’s interpretation: quotes are verified, conclusions are not.
+ytmd builds one prompt from the saved captions (up to about 45,000 tokens; longer videos are cut and the brief says so) and sends it to the writer chosen in **Settings → Briefs**:
+
+- **A coding agent** (Pi, Claude Code, or Codex). The prompt goes on stdin to the installed CLI, with tools disabled and nothing persisted by the agent. ytmd itself uploads nothing.
+- **An API key** (Anthropic or OpenAI), for people without a coding agent. Paste the key in Settings → Briefs; it is stored in the macOS Keychain (generic password, service `ytmd`), never in preferences or files. The same prompt is sent over HTTPS to the Messages API (`claude-sonnet-4-5`) or Chat Completions (`gpt-5-mini`), so the captions of each video you brief go to that provider. Requests time out after 3 minutes and cap output tokens; a rejected key (401/403), a rate limit or empty balance (429), and network failures each get a plain message, and the key never appears in errors. Models are constants in `BriefAPI.swift`.
+
+**Automatic** uses an installed coding agent first, then a saved API key (Anthropic before OpenAI). With neither, the Inbox still works without briefs, and the brief page says once how to add a writer.
+
+Either way the reply is JSON; ytmd then checks each quote against the captions, snaps each timestamp to a real passage, and marks unmatched quotes as **Paraphrased**. Briefs are stored as JSON in `<library>/briefs/VIDEO_ID.json`, with the writer's name. A brief is the model's interpretation: quotes are verified, conclusions are not.
 
 `swift run --package-path app BriefProbe VIDEO_ID [pi|claude|codex] [--save ~/ytmd]` writes a brief from the command line through the same code path.
 
@@ -25,12 +32,12 @@ ytmd sends the saved captions (up to about 45,000 tokens; longer videos are cut 
 - **Library:** every saved video in the same row list; per-channel pages; follow and unfollow.
 - **Add Video** (⌘N) by link, including bounded playlists and channels, through your installed yt-dlp.
 - **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, and a transcript that follows the playhead. Outline and Details are one click away.
-- **Brief queue:** two briefs at a time, more queued; **Brief N more** for an existing library; rewrite with any installed agent (⌥⌘B).
+- **Brief queue:** two briefs at a time, more queued; **Brief N more** for an existing library; rewrite with any installed agent or saved API key (⌥⌘B).
 - Search titles and captions from the toolbar, with matches highlighted.
 - **Copy Transcript**, **Open on YouTube**, and **Copy for Your Agent** (⇧⌘A), which copies a request citing this video for your own agent.
 - Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘1/⌘2 Inbox/Library, ⌘R refresh, ⇧⌘B/⇧⌘T Brief/Transcript.
 
-Settings has three parts: **Briefs** (which agent, auto-brief), **Library** (folder), and **Advanced** (yt-dlp path, engine and CLI details, CLI & skill setup).
+Settings has three parts: **Briefs** (agent or API key, auto-brief), **Library** (folder), and **Advanced** (yt-dlp path, engine and CLI details, CLI & skill setup).
 
 ## Build and run
 
@@ -81,7 +88,7 @@ make parity CLI=/path/to/ytmd
 YTMD_TEST_CLI=/path/to/ytmd make integration
 ```
 
-`make test` runs 35 Rust unit tests, offline Inbox checks (ID parsing, feed parsing, safe links, and the seven-day window, without the network), and 27 Swift integration checks (brief parsing, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
+`make test` runs 35 Rust unit tests, offline Inbox checks (ID parsing, feed parsing, safe links, and the seven-day window, without the network), and 31 Swift integration checks (brief parsing, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
 
 The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 
