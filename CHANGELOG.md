@@ -1,6 +1,6 @@
 # Changelog
 
-## ytmd for Mac 0.4.0 (unreleased)
+## ytmd for Mac 0.4.0 — 2026-12-08
 
 The app now does one job: follow up to 12 channels, get a daily digest with a verdict (Watch / Skim from a timestamp / Skip) and gist for each new upload, and open a video to read its brief and watch from the key moment.
 
