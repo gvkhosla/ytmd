@@ -26,8 +26,8 @@ public enum BriefAPIProvider: String, CaseIterable, Identifiable, Sendable, Coda
     /// Change these to move every API brief to a newer model.
     public var defaultModel: String {
         switch self {
-        case .anthropic: return "claude-sonnet-4-5"
-        case .openai: return "gpt-5-mini"
+        case .anthropic: return "claude-sonnet-5-5"
+        case .openai: return "gpt-6.2-sol"
         }
     }
 
@@ -256,23 +256,34 @@ public enum BriefBackend: Equatable, Sendable {
     case agent(BriefAgent, executable: String)
     case api(BriefAPIProvider)
 
+    /// The name shown in the app: "ChatGPT" and "Claude" for the
+    /// subscription CLIs, otherwise the agent or API.
     public var label: String {
         switch self {
-        case .agent(let agent, _): return agent.label
+        case .agent(let agent, _): return SubscriptionService(agent: agent)?.name ?? agent.label
         case .api(let provider): return provider.label
         }
     }
 
-    /// Automatic prefers an installed coding agent, then a saved API key
-    /// (Anthropic before OpenAI). An explicit choice is used only if available.
-    public static func resolve(_ choice: BriefWriterChoice, environment: [String: String] = BriefAgent.environment(), hasKey: (BriefAPIProvider) -> Bool = APIKeyStore.hasKey) -> BriefBackend? {
+    /// Automatic order: a CLI signed in with a ChatGPT or Claude subscription
+    /// (ChatGPT first), then any other installed agent not known to be signed
+    /// out (Pi, or a CLI signed in with an API key or not yet checked), then a
+    /// saved API key (Anthropic before OpenAI). An explicit choice is used only
+    /// if available. `status` is the cached sign-in check; nil means unchecked.
+    public static func resolve(_ choice: BriefWriterChoice, environment: [String: String] = BriefAgent.environment(), hasKey: (BriefAPIProvider) -> Bool = APIKeyStore.hasKey, status: (SubscriptionService) -> SubscriptionStatus? = { _ in nil }) -> BriefBackend? {
         switch choice {
         case .agent(let agent):
             return BriefAgent.resolve(preferred: agent, environment: environment).map { .agent($0.0, executable: $0.1) }
         case .api(let provider):
             return hasKey(provider) ? .api(provider) : nil
         case .automatic:
-            if let (agent, path) = BriefAgent.resolve(preferred: nil, environment: environment) { return .agent(agent, executable: path) }
+            for service in SubscriptionService.allCases where status(service)?.isSubscription == true {
+                if let path = service.agent.executable(environment: environment) { return .agent(service.agent, executable: path) }
+            }
+            for agent in BriefAgent.allCases {
+                if let service = SubscriptionService(agent: agent), status(service)?.isUnavailable == true { continue }
+                if let path = agent.executable(environment: environment) { return .agent(agent, executable: path) }
+            }
             return BriefAPIProvider.allCases.first(where: hasKey).map { .api($0) }
         }
     }

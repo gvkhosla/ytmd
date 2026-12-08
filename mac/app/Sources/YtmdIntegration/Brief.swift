@@ -85,13 +85,15 @@ public struct BriefSource: Sendable {
 
 public enum BriefError: Error, LocalizedError, Equatable {
     case noAgent
+    case signedOut(SubscriptionService)
     case noCaptions
     case agentFailed(String)
     case unreadable
 
     public var errorDescription: String? {
         switch self {
-        case .noAgent: return "Nothing can write briefs yet: install Pi, Claude Code, or Codex, or paste an Anthropic or OpenAI API key in Settings → Briefs."
+        case .noAgent: return "Sign in with ChatGPT or Claude in Settings to get briefs."
+        case .signedOut(let service): return "Sign in to \(service.name) in Settings → Briefs."
         case .noCaptions: return "This video has no saved caption text to brief."
         case .agentFailed(let message): return message
         case .unreadable: return "The reply wasn’t a brief ytmd could read. Try again, or pick a different writer in Settings → Briefs."
@@ -139,6 +141,9 @@ public enum BriefAgent: String, CaseIterable, Identifiable, Sendable, Codable {
         var result = source
         result["PATH"] = searchPath(environment: source, home: home).joined(separator: ":")
         result["NO_COLOR"] = "1"
+        // Claude Code finds its Keychain login by user name.
+        if (result["USER"] ?? "").isEmpty { result["USER"] = NSUserName() }
+        if (result["LOGNAME"] ?? "").isEmpty { result["LOGNAME"] = NSUserName() }
         return result
     }
 
@@ -343,7 +348,11 @@ public enum BriefWriter {
         }
         let output = String(decoding: result.stdout, as: UTF8.self)
         guard result.status == 0 else {
-            let detail = String(decoding: result.stderr, as: UTF8.self)
+            let stderr = String(decoding: result.stderr, as: UTF8.self)
+            if let service = SubscriptionService(agent: agent), SubscriptionService.looksSignedOut(stderr + "\n" + output) {
+                throw BriefError.signedOut(service)
+            }
+            let detail = stderr
                 .split(separator: "\n").map(String.init).filter { !$0.contains("hook") }.suffix(2).joined(separator: " ")
             throw BriefError.agentFailed("\(agent.label) stopped with an error\(detail.isEmpty ? "." : ": " + detail)")
         }

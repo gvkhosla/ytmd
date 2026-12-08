@@ -1,4 +1,5 @@
 import SwiftUI
+import YtmdIntegration
 
 /// The daily digest: new uploads from followed channels, grouped by day.
 struct InboxView: View {
@@ -53,12 +54,12 @@ struct WelcomeInbox: View {
             suggestions
             if state.resolvedBriefWriter == nil {
                 HStack(spacing: Theme.Metrics.compact / 2) {
-                    Text("Nothing on this Mac can write briefs yet; the Inbox works without them.")
-                    Button("Settings → Briefs") { openSettings() }
+                    Text(BriefError.noAgent.localizedDescription)
+                    Button("Open Settings") { openSettings() }
                         .buttonStyle(.plain)
                         .foregroundStyle(Theme.ink)
                         .underline()
-                        .help("Choose Pi, Claude Code, Codex, or an API key")
+                        .help("Sign in with ChatGPT or Claude, or use another writer")
                 }
                 .font(Theme.Fonts.callout)
                 .foregroundStyle(Theme.muted)

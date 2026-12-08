@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import YtmdIntegration
 
@@ -6,6 +7,7 @@ import YtmdIntegration
 struct SettingsView: View {
     @Environment(AppState.self) private var state
     @State private var showingAdvanced = false
+    @State private var showingOtherWriters = false
 
     var body: some View {
         Form {
@@ -33,22 +35,28 @@ struct SettingsView: View {
         Section("Briefs") {
             Picker("Write briefs with", selection: $state.briefAgentChoice) {
                 Text(automaticLabel).tag("")
-                ForEach(BriefAgent.allCases) { agent in
-                    Text(agent.executable() == nil ? "\(agent.label) (not installed)" : agent.label)
-                        .tag(agent.rawValue)
+                ForEach(SubscriptionService.allCases) { service in
+                    Text(service.name).tag(service.agent.rawValue)
                 }
-                Divider()
-                ForEach(BriefAPIProvider.allCases) { provider in
-                    Text(provider.choiceLabel).tag(provider.rawValue)
+                // Other writers are chosen below; listed here only while in use.
+                if !isPrimaryChoice {
+                    Text(otherChoiceLabel).tag(state.briefAgentChoice)
                 }
             }
-            if case .api(let provider) = state.briefWriterChoice {
-                APIKeyField(provider: provider)
+            ForEach(SubscriptionService.allCases) { service in
+                SubscriptionRow(service: service)
             }
             Toggle("Write a brief whenever I save a video", isOn: $state.autoBrief)
             Toggle("Save and brief new uploads from channels I follow", isOn: $state.autoBriefInbox)
                 .disabled(!state.autoBrief)
             note(privacyNote)
+            DisclosureGroup("Other ways to write briefs", isExpanded: $showingOtherWriters) {
+                OtherWriters()
+            }
+        }
+        .task { await state.refreshSubscriptions() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await state.refreshSubscriptions() }
         }
     }
 
@@ -109,9 +117,25 @@ struct SettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    private var isPrimaryChoice: Bool {
+        switch state.briefWriterChoice {
+        case .automatic: return true
+        case .agent(let agent): return SubscriptionService(agent: agent) != nil
+        case .api: return false
+        }
+    }
+
+    private var otherChoiceLabel: String {
+        switch state.briefWriterChoice {
+        case .api(let provider): return provider.choiceLabel
+        case .agent(let agent): return agent.label
+        case .automatic: return ""
+        }
+    }
+
     private var automaticLabel: String {
-        BriefBackend.resolve(.automatic, hasKey: { state.savedAPIKeys.contains($0) })
-            .map { "Automatic (\($0.label))" } ?? "Automatic (none found)"
+        BriefBackend.resolve(.automatic, hasKey: { state.savedAPIKeys.contains($0) }, status: { state.subscriptionStatus[$0] })
+            .map { "Automatic (\($0.label))" } ?? "Automatic"
     }
 
     /// Says where the captions go for the writer that will actually be used.
@@ -119,11 +143,102 @@ struct SettingsView: View {
         switch state.resolvedBriefWriter {
         case .api(let provider)?:
             return "The saved captions of each video you brief are sent to \(provider.vendor) with your key. Nothing else leaves your Mac."
-        case .agent?:
+        case .agent(let agent, _)?:
+            if let service = SubscriptionService(agent: agent) {
+                return "\(service.agent.label) sends only the saved captions to \(service.name), with its tools turned off; ytmd never sees your sign-in."
+            }
             return "Your agent reads only the saved captions, with its tools turned off, and prints a brief. ytmd uploads nothing itself."
         case nil:
-            return "Install Pi, Claude Code, or Codex, or choose an API key above. Until then the Inbox works without briefs."
+            return "Sign in with ChatGPT or Claude above to get briefs. Until then the Inbox works without them."
         }
+    }
+}
+
+/// One subscription: its name, the CLI it goes through, and whether it is
+/// ready, with the one action that makes it ready.
+private struct SubscriptionRow: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.openURL) private var openURL
+    let service: SubscriptionService
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                Text(statusText)
+                    .font(.callout)
+                    .foregroundStyle(Theme.muted)
+                    .help(helpText)
+                action
+            }
+        } label: {
+            Text(service.name)
+            Text(service.via)
+        }
+    }
+
+    private var status: SubscriptionStatus? { state.subscriptionStatus[service] }
+
+    private var statusText: String {
+        switch status {
+        case nil: return "Checking…"
+        case .notInstalled?: return "Not installed"
+        case .signedOut?: return "Not signed in"
+        case .signedIn(true, _)?: return "Signed in with your \(service.name) subscription"
+        case .signedIn(false, _)?: return "Signed in with an API key"
+        case .unknown?: return "Couldn’t check sign-in"
+        }
+    }
+
+    private var helpText: String {
+        switch status {
+        case .unknown(let message)?: return message
+        case .signedIn(_, let detail)?: return "\(service.agent.label): \(detail)"
+        default: return ""
+        }
+    }
+
+    @ViewBuilder
+    private var action: some View {
+        switch status {
+        case .notInstalled?:
+            Button("Install \(service.agent.label)…") { openURL(service.installURL) }
+                .buttonStyle(.link)
+                .help("Opens the \(service.agent.label) setup page")
+        case .signedOut?, .signedIn(false, _)?:
+            Button("Sign In…") { state.signIn(service) }
+                .help("Opens Terminal to sign in with \(service.agent.label). ytmd never sees your password or tokens.")
+        case .unknown?:
+            Button("Check Again") { Task { await state.refreshSubscriptions() } }
+                .disabled(state.isCheckingSubscriptions)
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// Pi and API keys: still fully working, folded away under the subscriptions.
+private struct OtherWriters: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        LabeledContent("Pi") {
+            HStack(spacing: 8) {
+                if BriefAgent.pi.executable() == nil {
+                    Text("Not installed").font(.callout).foregroundStyle(Theme.muted)
+                } else if state.briefWriterChoice == .agent(.pi) {
+                    Text("In use").font(.callout).foregroundStyle(Theme.muted)
+                } else {
+                    Button("Use Pi") { state.briefAgentChoice = BriefAgent.pi.rawValue }
+                }
+            }
+        }
+        ForEach(BriefAPIProvider.allCases) { provider in
+            APIKeyField(provider: provider)
+        }
+        Text("With an API key, the saved captions of each video you brief are sent to that provider and billed to your key. Keys stay in your Keychain.")
+            .font(.caption)
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -135,10 +250,14 @@ private struct APIKeyField: View {
     @State private var draft = ""
 
     var body: some View {
-        LabeledContent("\(provider.vendor) key") {
+        LabeledContent(provider.choiceLabel) {
             HStack(spacing: 8) {
                 if state.savedAPIKeys.contains(provider) {
-                    Text("Saved in Keychain").font(.callout).foregroundStyle(Theme.muted)
+                    Text(state.briefWriterChoice == .api(provider) ? "In use · saved in Keychain" : "Saved in Keychain")
+                        .font(.callout).foregroundStyle(Theme.muted)
+                    if state.briefWriterChoice != .api(provider) {
+                        Button("Use") { state.briefAgentChoice = provider.rawValue }
+                    }
                     Button("Remove") { state.removeAPIKey(for: provider) }
                 } else {
                     SecureField("Paste key", text: $draft)
