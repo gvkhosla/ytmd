@@ -8,7 +8,7 @@ One download gives you the app, plus the `ytmd` CLI and its agent skill as an op
 
 ## First run
 
-1. **Follow a channel.** Click **Follow a Channel…** in the sidebar (⇧⌘N) and paste an `@handle`, a channel link, or a link to any of its videos. Up to 12 channels. Feeds are public RSS; no cookies or login are sent.
+1. **Follow a channel.** The empty Inbox has one button, **Follow a Channel…** (also in the sidebar, ⇧⌘N): paste an `@handle`, a channel link, or a link to any of its videos. Or click one of the suggested channels under it (Fireship, 3Blue1Brown, Andrej Karpathy, Lex Clips) to follow it at once. Up to 12 channels. Feeds are public RSS; no cookies or login are sent. Nothing else needs installing: release builds carry their own yt-dlp. If nothing on the Mac can write briefs yet, the empty Inbox says so once, with a link to **Settings → Briefs**.
 2. **Read the digest.** New uploads land in the Inbox. ytmd saves their captions (with yt-dlp) and asks your agent (or API key) for a brief in the background, so each row gets a verdict (**Watch**, **Skim from 16:55**, or **Skip**) and a one-line gist. Hover a video and click **Save & Brief** to do it by hand.
 3. **Open a video.** Read the brief, then watch from the key moment in the in-app player. Click any timestamp to seek; the transcript beside it follows the playhead.
 4. **Search.** Type in the toolbar to search titles and every saved caption at once.
@@ -30,7 +30,7 @@ Either way the reply is JSON; ytmd then checks each quote against the captions, 
 
 - **Inbox:** a digest of the last week's uploads from up to 12 followed channels, each with a verdict and gist.
 - **Library:** every saved video in the same row list; per-channel pages; follow and unfollow.
-- **Add Video** (⌘N) by link, including bounded playlists and channels, through your installed yt-dlp.
+- **Add Video** (⌘N) by link, including bounded playlists and channels, through yt-dlp.
 - **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, and a transcript that follows the playhead. Outline and Details are one click away.
 - **Brief queue:** two briefs at a time, more queued; **Brief N more** for an existing library; rewrite with any installed agent or saved API key (⌥⌘B).
 - Search titles and captions from the toolbar, with matches highlighted.
@@ -41,7 +41,7 @@ Settings has three parts: **Briefs** (agent or API key, auto-brief), **Library**
 
 ## Build and run
 
-Requires macOS 14+, the Xcode command-line tools with Swift 5.9+ support, and a current stable Rust toolchain. yt-dlp is required only for YouTube imports, not offline reading. Install it separately using your preferred package manager; the app never installs or updates it automatically.
+Requires macOS 14+, the Xcode command-line tools with Swift 5.9+ support, and a current stable Rust toolchain. yt-dlp is required only for YouTube imports, not offline reading. Release builds bundle it (see below); the app never updates it on its own.
 
 ```sh
 make
@@ -50,13 +50,21 @@ open dist/ytmd.app
 
 The build downloads Rust crates on first use, compiles Rust and Swift, generates an icon, and assembles an ad-hoc-signed `.app`. The engine is statically linked; Rust and Swift toolchains are **not** required to run the built app. It is not notarized, sandboxed, or packaged for the App Store. The build targets the host architecture, not a universal binary.
 
-The app searches PATH and common locations such as `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` for yt-dlp. Settings can override its path and the library folder.
+### yt-dlp
+
+`make bundle` downloads the official standalone `yt-dlp_macos` from the latest [yt-dlp release](https://github.com/yt-dlp/yt-dlp/releases/latest), checks it against that release's `SHA2-256SUMS`, and places it at `ytmd.app/Contents/Resources/bin/yt-dlp` with its licence (The Unlicense) beside it. Verified downloads are cached in `dist/.yt-dlp-cache/`. Control it with `YTMD_BUNDLE_YTDLP`:
+
+- `auto` (default for release builds): bundle it; if GitHub can't be reached, reuse a cached verified copy, or build without it and print a warning.
+- `required`: fail the build unless it is bundled (use for releases).
+- `off` (default for `--debug`): never download, e.g. `YTMD_BUNDLE_YTDLP=off make bundle` offline.
+
+The app looks for yt-dlp in this order: the path set in **Settings → Advanced**, the bundled copy, then PATH and common locations such as `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin`. It always runs yt-dlp with `--ignore-config`, `--skip-download`, and the CLI's other safety flags. A bundled copy goes stale as YouTube changes; rebuild, or point Settings at a Homebrew yt-dlp you keep updated.
 
 ## Use the app and skill together
 
 The app bundles the ytmd CLI, its `SKILL.md` and `LICENSE` in `ytmd.app/Contents/Resources/cli/`. The CLI needs Python 3.9 or newer; the app runs the bundled copy with `/usr/bin/python3` (from the Xcode command-line tools) after checking its version.
 
-1. **Set up once (optional).** After your first brief, if no `ytmd` is on your PATH or no agent has the skill, the app offers **Use ytmd from your coding agent too** once. Choose the detected agents and click **Set up**, or **Not now**. You can run it any time from **Settings → Advanced → Set up CLI & Skill…**. Setup:
+1. **Set up once (optional).** Open **Settings → Advanced → Set up CLI & Skill…**, choose the detected agents and click **Set up**, or **Not now**. After your first brief, if no `ytmd` is on your PATH or no agent has the skill, the app mentions this once in a dismissible message; it never opens the sheet by itself. Setup:
    - copies the bundled CLI, skill and license to `~/Library/Application Support/ytmd/cli/` (running setup again after an app update refreshes that copy);
    - links `~/.local/bin/ytmd` to that copy, unless something the app did not create is already there, which is left alone;
    - runs `ytmd skill --agent <agent>` for each chosen agent (Pi and Codex share `~/.agents/skills/ytmd`, Claude Code uses `~/.claude/skills/ytmd`);
@@ -88,7 +96,7 @@ make parity CLI=/path/to/ytmd
 YTMD_TEST_CLI=/path/to/ytmd make integration
 ```
 
-`make test` runs 35 Rust unit tests, offline Inbox checks (ID parsing, feed parsing, safe links, and the seven-day window, without the network), and 31 Swift integration checks (brief parsing, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
+`make test` runs 36 Rust unit tests (including yt-dlp discovery order), offline Inbox checks (ID parsing, suggested channels, feed parsing, safe links, and the seven-day window, without the network), and 31 Swift integration checks (brief parsing, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
 
 The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 
