@@ -142,7 +142,127 @@ var checks: [(String, () async throws -> Void)] = [
         for choice in [BriefWriterChoice.automatic, .agent(.claude), .api(.openai)] {
             try expect(BriefWriterChoice(choice.stored) == choice)
         }
-        try expect(BriefError.noAgent.localizedDescription.contains("API key") && BriefError.noAgent.localizedDescription.contains("Codex"))
+        try expect(BriefError.noAgent.localizedDescription == "Sign in with ChatGPT or Claude in Settings to get briefs.")
+    }),
+    ("subscription status parsing: codex text and claude JSON", {
+        typealias C = SubscriptionCheck
+        try expect(C.parseCodex(exitStatus: 0, output: "Logged in using ChatGPT\n") == .signedIn(subscription: true, detail: "ChatGPT"))
+        try expect(C.parseCodex(exitStatus: 0, output: "WARNING: something\nLogged in using ChatGPT") == .signedIn(subscription: true, detail: "ChatGPT"), "noise lines are skipped")
+        try expect(C.parseCodex(exitStatus: 0, output: "Logged in using an API key - sk-proj-***ABCDE") == .signedIn(subscription: false, detail: "API key"))
+        try expect(C.parseCodex(exitStatus: 1, output: "Not logged in") == .signedOut)
+        try expect(C.parseCodex(exitStatus: 0, output: "Not logged in") == .signedOut, "text wins over a stray zero exit")
+        if case .unknown = C.parseCodex(exitStatus: 2, output: "error: unexpected argument 'status'") {} else { throw CheckFailure(description: "codex error not unknown") }
+        if case .unknown = C.parseCodex(exitStatus: 1, output: "Logged in using ChatGPT") {} else { throw CheckFailure(description: "nonzero exit is not signed in") }
+        if case .unknown = C.parseCodex(exitStatus: 0, output: "") {} else { throw CheckFailure(description: "empty output not unknown") }
+
+        let signedIn = #"{"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "email": "x@y.z", "subscriptionType": "max"}"#
+        try expect(C.parseClaude(exitStatus: 0, output: signedIn) == .signedIn(subscription: true, detail: "claude.ai (max)"))
+        try expect(C.parseClaude(exitStatus: 0, output: #"{"loggedIn": true, "authMethod": "claude.ai"}"#) == .signedIn(subscription: true, detail: "claude.ai"))
+        try expect(C.parseClaude(exitStatus: 1, output: #"{"loggedIn": false, "authMethod": "none"}"#) == .signedOut)
+        try expect(C.parseClaude(exitStatus: 0, output: #"{"loggedIn": true, "authMethod": "console"}"#) == .signedIn(subscription: false, detail: "console"))
+        try expect(C.parseClaude(exitStatus: 0, output: #"{"loggedIn": true, "authMethod": "api_key"}"#).isSubscription == false)
+        for malformed in ["", "not json", #"{"loggedIn": "yes"}"#, #"{"authMethod": "claude.ai"}"#, "{"] {
+            if case .unknown = C.parseClaude(exitStatus: 0, output: malformed) {} else { throw CheckFailure(description: "malformed accepted: \(malformed)") }
+        }
+        try expect(C.parse(.claude, exitStatus: 0, stdout: signedIn, stderr: "warning") .isSubscription)
+        try expect(C.parse(.chatgpt, exitStatus: 0, stdout: "", stderr: "Logged in using ChatGPT").isSubscription, "codex prints status on stderr")
+    }),
+    ("subscription status check runs the CLI with a time limit and no network", {
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let env = ["PATH": dir.path]
+        let missing = await SubscriptionCheck.check(.chatgpt, environment: env)
+        try expect(missing == .notInstalled)
+        func fake(_ name: String, _ body: String) throws {
+            let url = dir.appendingPathComponent(name)
+            try ("#!/bin/sh\n" + body + "\n").write(to: url, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        }
+        try fake("codex", #"[ "$1 $2" = "login status" ] && echo 'Logged in using ChatGPT' >&2 && exit 0; exit 9"#)
+        try fake("claude", #"[ "$1 $2" = "auth status" ] && echo '{"loggedIn": false, "authMethod": "none"}' && exit 1; exit 9"#)
+        let all = await SubscriptionCheck.checkAll(environment: env)
+        try expect(all[.chatgpt] == .signedIn(subscription: true, detail: "ChatGPT"), "\(String(describing: all[.chatgpt]))")
+        try expect(all[.claude] == .signedOut, "\(String(describing: all[.claude]))")
+        try fake("claude", "/bin/sleep 5")
+        if case .unknown(let message) = await SubscriptionCheck.check(.claude, environment: env, timeout: 0.3) {
+            try expect(message.contains("didn’t answer"), message)
+        } else { throw CheckFailure(description: "hung CLI not reported") }
+    }),
+    ("automatic writer order: subscription CLI, other signed-in agent, API key, none", {
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let env = ["PATH": dir.path]
+        for name in ["pi", "claude", "codex"] {
+            let url = dir.appendingPathComponent(name)
+            try "#!/bin/sh\n".write(to: url, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        }
+        func path(_ name: String) -> String { dir.appendingPathComponent(name).path }
+        func resolve(_ statuses: [SubscriptionService: SubscriptionStatus], keys: Bool = true, env: [String: String] = env) -> BriefBackend? {
+            BriefBackend.resolve(.automatic, environment: env, hasKey: { _ in keys }, status: { statuses[$0] })
+        }
+        let sub = SubscriptionStatus.signedIn(subscription: true, detail: "x")
+        try expect(resolve([.claude: sub, .chatgpt: .signedOut]) == .agent(.claude, executable: path("claude")), "subscription before Pi")
+        try expect(resolve([.claude: sub, .chatgpt: sub]) == .agent(.codex, executable: path("codex")), "ChatGPT before Claude")
+        try expect(resolve([.claude: .signedIn(subscription: false, detail: "console"), .chatgpt: sub]) == .agent(.codex, executable: path("codex")), "subscription before API-key login")
+        try expect(resolve([.claude: .signedOut, .chatgpt: .signedOut]) == .agent(.pi, executable: path("pi")), "then Pi")
+        try fm.removeItem(atPath: path("pi"))
+        try expect(resolve([.claude: .signedIn(subscription: false, detail: "console"), .chatgpt: .signedOut]) == .agent(.claude, executable: path("claude")), "then a CLI signed in another way")
+        try expect(resolve([.claude: .signedOut, .chatgpt: .signedOut]) == .api(.anthropic), "then a saved key")
+        try expect(resolve([.claude: .signedOut, .chatgpt: .signedOut], keys: false) == nil, "else none")
+        try expect(resolve([:]) == .agent(.claude, executable: path("claude")), "unchecked CLIs are still tried")
+        try expect(resolve([.chatgpt: .unknown("x"), .claude: .signedOut]) == .agent(.codex, executable: path("codex")), "an unknown status is not ruled out")
+        try expect(BriefBackend.resolve(.agent(.claude), environment: env, hasKey: { _ in true }, status: { _ in .signedOut }) == .agent(.claude, executable: path("claude")), "an explicit choice is honoured")
+        try expect(BriefBackend.agent(.codex, executable: "/x").label == "ChatGPT" && BriefBackend.agent(.claude, executable: "/x").label == "Claude" && BriefBackend.agent(.pi, executable: "/x").label == "Pi")
+        for agent in BriefAgent.allCases { try expect(BriefWriterChoice(agent.rawValue) == .agent(agent), "stored values unchanged") }
+        try expect(BriefAgent.environment(["PATH": "/usr/bin"], home: "/h")["USER"] == NSUserName(), "Claude Code needs USER to find its login")
+        try expect(BriefAPIProvider.anthropic.defaultModel == "claude-sonnet-5-5" && BriefAPIProvider.openai.defaultModel == "gpt-6.2-sol")
+    }),
+    ("sign-in command runs the official login by absolute path, safely quoted", {
+        let tricky = "/tmp/it's $(touch pwned) `x`/codex"
+        let script = SubscriptionLogin.script(.chatgpt, executable: tricky, path: "/a b:/usr/bin")
+        try expect(script.hasPrefix("#!/bin/sh\n"))
+        try expect(script.contains("'/tmp/it'\"'\"'s $(touch pwned) `x`/codex' 'login'\n"), script)
+        try expect(script.contains("export PATH='/a b:/usr/bin'"))
+        try expect(script.contains("You can close this window"))
+        let claude = SubscriptionLogin.script(.claude, executable: "/usr/local/bin/claude", path: "/usr/bin")
+        try expect(claude.contains("'/usr/local/bin/claude' 'auth' 'login' '--claudeai'"), claude)
+        try expect(SubscriptionService.chatgpt.loginArguments == ["login"] && SubscriptionService.claude.loginArguments == ["auth", "login", "--claudeai"])
+        // The script must parse as shell, and quoting must keep the tricky path one word.
+        let echoScript = SubscriptionLogin.script(.chatgpt, executable: tricky, path: "/usr/bin:/bin")
+            .replacingOccurrences(of: "'/tmp/it'\"'\"'s $(touch pwned) `x`/codex'", with: "printf '%s|' '/tmp/it'\"'\"'s $(touch pwned) `x`/codex'")
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let scriptURL = dir.appendingPathComponent("s.sh")
+        try echoScript.write(to: scriptURL, atomically: true, encoding: .utf8)
+        let ran = try await CommandRunner.run(executable: "/bin/sh", arguments: [scriptURL.path], environment: ["PATH": "/usr/bin:/bin", "TERM": "dumb"], directory: dir)
+        let out = String(decoding: ran.stdout, as: UTF8.self)
+        try expect(out.contains("/tmp/it's $(touch pwned) `x`/codex|login|"), out)
+        try expect(!fm.fileExists(atPath: dir.appendingPathComponent("pwned").path), "no command substitution")
+        try expect(!fm.fileExists(atPath: scriptURL.path), "the script removes itself")
+
+        let file = try SubscriptionLogin.commandFile(.claude, executable: "/usr/local/bin/claude", environment: ["PATH": "/usr/bin"], directory: dir)
+        try expect(file.pathExtension == "command" && fm.isExecutableFile(atPath: file.path))
+        try expect(try String(contentsOf: file, encoding: .utf8).contains("'auth' 'login' '--claudeai'"))
+    }),
+    ("a signed-out CLI brief says to sign in, in one sentence", {
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let codex = dir.appendingPathComponent("codex")
+        try "#!/bin/sh\necho 'Error: Not logged in. Run codex login.' >&2\nexit 1\n".write(to: codex, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: codex.path)
+        do { _ = try await BriefWriter.write(source: briefSource, agent: .codex, executable: codex.path); throw CheckFailure(description: "accepted") }
+        catch BriefError.signedOut(let service) {
+            try expect(service == .chatgpt)
+            try expect(BriefError.signedOut(.chatgpt).localizedDescription == "Sign in to ChatGPT in Settings → Briefs.")
+            try expect(BriefError.signedOut(.claude).localizedDescription == "Sign in to Claude in Settings → Briefs.")
+        }
+        try expect(SubscriptionService.looksSignedOut("Invalid API key · Please run /login"))
+        try expect(!SubscriptionService.looksSignedOut("rate limit reached"))
     }),
     ("brief reply is parsed, quotes verified across passages, times snapped", {
         let reply = """

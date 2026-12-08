@@ -60,7 +60,9 @@ struct BriefPrompt: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Brief failed: \(error)")
             }
-            if let writer = state.resolvedBriefWriter {
+            if let error, Self.isSignedOut(error) {
+                SettingsLink { Text("Open Settings") }
+            } else if let writer = state.resolvedBriefWriter {
                 Text(error == nil
                      ? "\(writer.label) can read the saved captions and tell you whether this is worth watching, and where."
                      : "Nothing was saved. You can try again.")
@@ -71,12 +73,17 @@ struct BriefPrompt: View {
                     .buttonStyle(.borderedProminent)
                     .help("Write a brief with \(writer.label) (⌥⌘B)")
             } else {
-                Text("Briefs need a writer: install Pi, Claude Code, or Codex, or paste an Anthropic or OpenAI API key in Settings.")
+                Text(BriefError.noAgent.localizedDescription)
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 SettingsLink { Text("Set Up Briefs…") }
             }
         }
+    }
+
+    /// A signed-out CLI's message already names the fix; its one button opens Settings.
+    private static func isSignedOut(_ error: String) -> Bool {
+        SubscriptionService.allCases.contains { BriefError.signedOut($0).localizedDescription == error }
     }
 }

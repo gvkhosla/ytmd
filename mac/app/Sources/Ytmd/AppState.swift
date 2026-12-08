@@ -237,6 +237,11 @@ final class AppState {
     /// Providers with a key in the Keychain. Cached so views never query the
     /// Keychain while drawing; the keys themselves are read only to send a brief.
     private(set) var savedAPIKeys: Set<BriefAPIProvider> = []
+    /// Cached sign-in state of the ChatGPT and Claude CLIs. Checked when the
+    /// app starts or becomes active, when Settings opens, and after a brief
+    /// fails as signed out; never before each brief.
+    private(set) var subscriptionStatus: [SubscriptionService: SubscriptionStatus] = [:]
+    private(set) var isCheckingSubscriptions = false
 
     // MARK: Agent integration
 
@@ -329,6 +334,7 @@ final class AppState {
         guard !didStart, !isStarting else { return }
         isStarting = true
         Task { await refreshCLIExecutable() }
+        Task { await refreshSubscriptions() }
         await loadDoctor()
         await loadList()
         if channels.isEmpty && !allVideos.isEmpty { destination = .library }
@@ -359,6 +365,7 @@ final class AppState {
     }
 
     func refreshWhenActive() async {
+        Task { await refreshSubscriptions() }
         guard didStart, !isImporting, !isReloading else { return }
         await reload()
         if let last = lastFeedRefresh, Date().timeIntervalSince(last) > 30 * 60 { await refreshFeeds() }
@@ -695,7 +702,33 @@ final class AppState {
     var briefWriterChoice: BriefWriterChoice { BriefWriterChoice(briefAgentChoice) }
     /// The agent or API that will write the next brief, or nil if none can.
     var resolvedBriefWriter: BriefBackend? {
-        BriefBackend.resolve(briefWriterChoice, hasKey: { self.savedAPIKeys.contains($0) })
+        BriefBackend.resolve(briefWriterChoice, hasKey: { self.savedAPIKeys.contains($0) }, status: { self.subscriptionStatus[$0] })
+    }
+
+    func refreshSubscriptions() async {
+        guard !isCheckingSubscriptions else { return }
+        isCheckingSubscriptions = true
+        defer { isCheckingSubscriptions = false }
+        subscriptionStatus = await SubscriptionCheck.checkAll()
+        if subscriptionStatus.values.contains(where: \.isSignedIn) {
+            let stale = SubscriptionService.allCases.map { BriefError.signedOut($0).localizedDescription }
+            briefErrors = briefErrors.filter { !stale.contains($0.value) }
+            clearNoWriterErrors()
+        }
+    }
+
+    /// Opens the CLI's own subscription login in Terminal. ytmd never sees
+    /// the tokens; status is checked again when the app becomes active.
+    func signIn(_ service: SubscriptionService) {
+        guard let executable = service.agent.executable() else {
+            NSWorkspace.shared.open(service.installURL)
+            return
+        }
+        do {
+            NSWorkspace.shared.open(try SubscriptionLogin.commandFile(service, executable: executable))
+        } catch {
+            report(error, title: "Couldn’t open \(service.name) sign-in")
+        }
     }
 
     func saveAPIKey(_ key: String, for provider: BriefAPIProvider) {
@@ -811,6 +844,7 @@ final class AppState {
                 if error.isMissing { self.savedAPIKeys.remove(error.provider) }
                 self.briefErrors[id] = error.localizedDescription
             case .failure(let error):
+                if case BriefError.signedOut = error { Task { await self.refreshSubscriptions() } }
                 self.briefErrors[id] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
             self.writingBriefs[id] = nil

@@ -1,4 +1,5 @@
 import SwiftUI
+import YtmdIntegration
 
 /// The daily digest: new uploads from followed channels, grouped by day.
 struct InboxView: View {
@@ -18,7 +19,7 @@ struct InboxView: View {
                     .buttonStyle(.plain)
                     .font(Theme.Fonts.callout.weight(.medium))
                     .foregroundStyle(Theme.muted)
-                    .help("Choose a coding agent or paste an API key so new uploads get a verdict")
+                    .help("Sign in with ChatGPT or Claude so new uploads get a verdict")
             }
         } empty: {
             if state.channels.isEmpty {
@@ -66,6 +67,19 @@ struct WelcomeInbox: View {
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
             suggestions
+            if state.resolvedBriefWriter == nil {
+                HStack(spacing: Theme.Metrics.compact / 2) {
+                    Text(BriefError.noAgent.localizedDescription)
+                    SettingsLink { Text("Open Settings") }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.ink)
+                        .underline()
+                        .help("Sign in with ChatGPT or Claude, or use another writer")
+                }
+                .font(Theme.Fonts.callout)
+                .foregroundStyle(Theme.muted)
+                .padding(.top, Theme.Metrics.compact)
+            }
         }
         .padding(.vertical, Theme.Digest.emptyPadding)
         .frame(maxWidth: .infinity)
