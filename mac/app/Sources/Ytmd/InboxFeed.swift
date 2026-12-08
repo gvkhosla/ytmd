@@ -19,6 +19,20 @@ struct InboxVideo: Identifiable, Equatable, Sendable {
     }
 }
 
+/// One-click channels offered on the empty Inbox. Stored as channel IDs, so
+/// following one needs no handle lookup; each was resolved from its @handle.
+struct SuggestedChannel: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+
+    static let all: [SuggestedChannel] = [
+        SuggestedChannel(id: "UCsBjURrPoezykLs9EqgamOA", name: "Fireship"),
+        SuggestedChannel(id: "UCYO_jab_esuFRV4b17AJtAw", name: "3Blue1Brown"),
+        SuggestedChannel(id: "UCXUPKJO5MZQN11PqgIvyuvQ", name: "Andrej Karpathy"),
+        SuggestedChannel(id: "UCJIfeSCssxSC_Dhc5s7woww", name: "Lex Clips"),
+    ]
+}
+
 struct PublicChannelFeed: Equatable, Sendable {
     let id: String
     let title: String
@@ -167,22 +181,10 @@ struct PublicChannelFeed: Equatable, Sendable {
         guard parser.parse(), reader.validRoot, !reader.title.isEmpty else { throw InboxFeedError.invalidFeed }
         return Self(id: channelID, title: reader.title, videos: reader.videos)
     }
-
-    /// The private beta transfers only selected channel IDs, never a token,
-    /// account identifier, or the user's full subscription list.
-    static func importedChannels(from data: Data) throws -> [String] {
-        struct Transfer: Decodable { let channels: [String] }
-        guard data.count <= 4096,
-              let file = try? JSONDecoder().decode(Transfer.self, from: data),
-              (1...maximumChannels).contains(file.channels.count),
-              file.channels.allSatisfy(validChannelID) else { throw InboxFeedError.invalidList }
-        var seen = Set<String>()
-        return file.channels.filter { seen.insert($0).inserted }
-    }
 }
 
 enum InboxFeedError: LocalizedError {
-    case invalidChannel, unavailable, invalidFeed, invalidList, alreadyFollowing, tooMany
+    case invalidChannel, unavailable, invalidFeed, alreadyFollowing, tooMany
 
     var errorDescription: String? {
         switch self {
@@ -191,7 +193,6 @@ enum InboxFeedError: LocalizedError {
         case .invalidChannel: "Paste a channel @handle, a channel link, or a link to any of its videos."
         case .unavailable: "YouTube didn’t return a public feed for this channel. Check the link or try again later."
         case .invalidFeed: "YouTube returned a feed ytmd couldn’t read."
-        case .invalidList: "Choose a JSON file with a channels array of up to \(PublicChannelFeed.maximumChannels) valid channel IDs."
         }
     }
 }

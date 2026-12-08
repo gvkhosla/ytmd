@@ -1,107 +1,33 @@
+import AppKit
 import SwiftUI
 import YtmdIntegration
 
-/// Where the library lives, which yt-dlp is used, and what the engine reports.
+/// Three things: how briefs are written, where the library lives, and,
+/// folded away, the tools behind them.
 struct SettingsView: View {
     @Environment(AppState.self) private var state
+    @State private var showingAdvanced = false
+    @State private var showingOtherWriters = false
 
     var body: some View {
-        @Bindable var state = state
         Form {
-            Section("Library") {
-                LabeledContent("Folder") {
-                    HStack(spacing: 8) {
-                        Text(state.libraryPath.isEmpty ? defaultLibrary : state.libraryPath)
-                            .font(.callout.monospaced())
-                            .foregroundStyle(state.libraryPath.isEmpty ? Theme.muted : Theme.ink)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                        Button("Choose…") { state.chooseLibraryFolder() }
-                        if !state.libraryPath.isEmpty {
-                            Button("Use Default") { state.libraryPath = "" }
-                        }
-                    }
-                    .disabled(state.isImporting)
-                }
-                LabeledContent("Database") {
-                    Text(state.doctor?.database ?? "not found")
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                }
-                LabeledContent("Contents") {
-                    Text(contentsSummary)
-                        .foregroundStyle(Theme.muted)
-                }
-                HStack {
-                    Button("Reveal in Finder") {
-                        if let path = state.doctor?.library { state.reveal(path) }
-                    }
-                    .disabled(state.doctor == nil)
-                    Button("Export All Markdown") { Task { await state.exportAll() } }
-                        .disabled((state.doctor?.videos ?? 0) == 0)
-                }
-            }
-
             briefs
-
-            SetupSettingsSection()
-
-            Section("yt-dlp") {
-                LabeledContent("Executable") {
-                    HStack(spacing: 8) {
-                        Text(state.ytDlpPath.isEmpty ? (state.doctor?.ytDlpPath ?? "not found") : state.ytDlpPath)
-                            .font(.callout.monospaced())
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                        Button("Choose…") { state.chooseYtDlpBinary() }
-                        if !state.ytDlpPath.isEmpty {
-                            Button("Auto-detect") { state.ytDlpPath = "" }
-                        }
-                    }
-                    .disabled(state.isImporting)
-                }
-                LabeledContent("Version") {
-                    Text(state.doctor?.ytDlpVersion ?? "unknown")
-                        .font(Theme.durationFont())
-                        .foregroundStyle(Theme.muted)
-                }
-                if let problem = state.doctor?.ytDlpError {
-                    Label(problem, systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .foregroundStyle(Theme.ink)
-                        .accessibilityLabel("yt-dlp diagnostic: \(problem)")
-                } else {
-                    Label("yt-dlp found. YouTube connectivity has not been checked.", systemImage: "checkmark.circle")
-                        .font(.callout)
-                        .foregroundStyle(Theme.muted)
-                }
-                Text("yt-dlp is used only to read metadata and one caption track. The app never downloads media and never transcribes audio.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+            library
+            if state.doctor?.ytDlpError != nil {
+                Section("Captions") { ytDlp }
             }
-
-            Section("Engine") {
-                LabeledContent("Engine version", value: Engine.version)
-                LabeledContent("Library schema", value: "\(state.doctor?.schema ?? 0)")
-                ForEach(state.doctor?.notes ?? [], id: \.self) { note in
-                    Text(note)
-                        .font(.caption)
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+            Section {
+                DisclosureGroup("Advanced", isExpanded: $showingAdvanced) {
+                    advanced
                 }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 680, height: 660)
-        .task {
-            await state.loadDoctor()
+        .frame(width: 620)
+        .frame(minHeight: 420, idealHeight: 460)
+        .task { await state.loadDoctor() }
+        .task(id: showingAdvanced) {
+            guard showingAdvanced else { return }
             await state.checkAgentIntegration()
         }
     }
@@ -112,38 +38,258 @@ struct SettingsView: View {
         Section("Briefs") {
             Picker("Write briefs with", selection: $state.briefAgentChoice) {
                 Text(automaticLabel).tag("")
-                ForEach(BriefAgent.allCases) { agent in
-                    Text(agent.executable() == nil ? "\(agent.label) (not installed)" : agent.label)
-                        .tag(agent.rawValue)
+                ForEach(SubscriptionService.allCases) { service in
+                    Text(service.name).tag(service.agent.rawValue)
                 }
+                // Other writers are chosen below; listed here only while in use.
+                if !isPrimaryChoice {
+                    Text(otherChoiceLabel).tag(state.briefAgentChoice)
+                }
+            }
+            ForEach(SubscriptionService.allCases) { service in
+                SubscriptionRow(service: service)
             }
             Toggle("Write a brief whenever I save a video", isOn: $state.autoBrief)
             Toggle("Save and brief new uploads from channels I follow", isOn: $state.autoBriefInbox)
                 .disabled(!state.autoBrief)
-            Text("Your agent reads only the saved captions, with its tools turned off, and prints a brief. Nothing is uploaded by ytmd. Briefs are saved as JSON in \(state.activeLibrary)/briefs.")
-                .font(.caption)
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            note(privacyNote)
+            DisclosureGroup("Other ways to write briefs", isExpanded: $showingOtherWriters) {
+                OtherWriters()
+            }
+        }
+        .task { await state.refreshSubscriptions() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await state.refreshSubscriptions() }
+        }
+    }
+
+    private var library: some View {
+        Section("Library") {
+            LabeledContent("Folder") {
+                HStack(spacing: 8) {
+                    Text(state.activeLibrary)
+                        .font(.callout)
+                        .foregroundStyle(state.libraryPath.isEmpty ? Theme.muted : Theme.ink)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Button("Choose…") { state.chooseLibraryFolder() }
+                    if !state.libraryPath.isEmpty {
+                        Button("Use Default") { state.libraryPath = "" }
+                    }
+                }
+                .disabled(state.isImporting)
+            }
+        }
+    }
+
+    /// yt-dlp, the ytmd CLI and agent skill, and the engine. Checked only
+    /// when opened, so Settings never waits on a process.
+    @ViewBuilder
+    private var advanced: some View {
+        if state.doctor?.ytDlpError == nil { ytDlp }
+        AgentSetupSettings()
+        LabeledContent("Version", value: Engine.version)
+        ForEach(state.doctor?.notes ?? [], id: \.self) { note($0) }
+    }
+
+    @ViewBuilder
+    private var ytDlp: some View {
+        LabeledContent("yt-dlp") {
+            HStack(spacing: 8) {
+                Text(state.ytDlpPath.isEmpty ? (state.doctor?.ytDlpPath ?? "Not found") : state.ytDlpPath)
+                    .font(.callout)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                Button("Choose…") { state.chooseYtDlpBinary() }
+                if !state.ytDlpPath.isEmpty {
+                    Button("Auto-detect") { state.ytDlpPath = "" }
+                }
+            }
+            .disabled(state.isImporting)
+        }
+        if let problem = state.doctor?.ytDlpError {
+            note(problem).foregroundStyle(Theme.ink)
+        } else if state.ytDlpPath.isEmpty, state.doctor?.ytDlpPath?.hasSuffix(".app/Contents/Resources/bin/yt-dlp") == true {
+            note("Bundled with the app (The Unlicense). Used only to read a video's details and one caption track. ytmd never downloads media.")
+        } else {
+            note("Used only to read a video's details and one caption track. ytmd never downloads media.")
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var isPrimaryChoice: Bool {
+        switch state.briefWriterChoice {
+        case .automatic: return true
+        case .agent(let agent): return SubscriptionService(agent: agent) != nil
+        case .api: return false
+        }
+    }
+
+    private var otherChoiceLabel: String {
+        switch state.briefWriterChoice {
+        case .api(let provider): return provider.choiceLabel
+        case .agent(let agent): return agent.label
+        case .automatic: return ""
         }
     }
 
     private var automaticLabel: String {
-        BriefAgent.resolve(preferred: nil).map { "Automatic (\($0.0.label))" } ?? "Automatic (none found)"
+        BriefBackend.resolve(.automatic, hasKey: { state.savedAPIKeys.contains($0) }, status: { state.subscriptionStatus[$0] })
+            .map { "Automatic (\($0.label))" } ?? "Automatic"
     }
 
-    private var defaultLibrary: String {
-        state.activeLibrary
+    /// Says where the captions go for the writer that will actually be used.
+    private var privacyNote: String {
+        switch state.resolvedBriefWriter {
+        case .api(let provider)?:
+            return "The saved captions of each video you brief are sent to \(provider.vendor) with your key. Nothing else leaves your Mac."
+        case .agent(let agent, _)?:
+            if let service = SubscriptionService(agent: agent) {
+                return "\(service.agent.label) sends only the saved captions to \(service.name), with its tools turned off; ytmd never sees your sign-in."
+            }
+            return "Your agent reads only the saved captions, with its tools turned off, and prints a brief. ytmd uploads nothing itself."
+        case nil:
+            return "Sign in with ChatGPT or Claude above to get briefs. Until then the Inbox works without them."
+        }
+    }
+}
+
+/// One subscription: its name, the CLI it goes through, and whether it is
+/// ready, with the one action that makes it ready.
+private struct SubscriptionRow: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.openURL) private var openURL
+    let service: SubscriptionService
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                Text(statusText)
+                    .font(.callout)
+                    .foregroundStyle(Theme.muted)
+                    .help(helpText)
+                action
+            }
+        } label: {
+            Text(service.name)
+            Text(service.via)
+        }
     }
 
-    private var contentsSummary: String {
-        guard let doctor = state.doctor else { return "not loaded" }
-        return "\(doctor.videos) videos · \(doctor.passages) passages · \(doctor.markdownFiles) Markdown files"
+    private var status: SubscriptionStatus? { state.subscriptionStatus[service] }
+
+    private var statusText: String {
+        switch status {
+        case nil: return "Checking…"
+        case .notInstalled?: return "Not installed"
+        case .signedOut?: return "Not signed in"
+        case .signedIn(true, _)?: return "Signed in with your \(service.name) subscription"
+        case .signedIn(false, _)?: return "Signed in with an API key"
+        case .unknown?: return "Couldn’t check sign-in"
+        }
+    }
+
+    private var helpText: String {
+        switch status {
+        case .unknown(let message)?: return message
+        case .signedIn(_, let detail)?: return "\(service.agent.label): \(detail)"
+        default: return ""
+        }
+    }
+
+    @ViewBuilder
+    private var action: some View {
+        switch status {
+        case .notInstalled?:
+            Button("Install \(service.agent.label)…") { openURL(service.installURL) }
+                .buttonStyle(.link)
+                .help("Opens the \(service.agent.label) setup page")
+        case .signedOut?, .signedIn(false, _)?:
+            Button("Sign In…") { state.signIn(service) }
+                .help("Opens Terminal to sign in with \(service.agent.label). ytmd never sees your password or tokens.")
+        case .unknown?:
+            Button("Check Again") { Task { await state.refreshSubscriptions() } }
+                .disabled(state.isCheckingSubscriptions)
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// Pi and API keys: still fully working, folded away under the subscriptions.
+private struct OtherWriters: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        LabeledContent("Pi") {
+            HStack(spacing: 8) {
+                if BriefAgent.pi.executable() == nil {
+                    Text("Not installed").font(.callout).foregroundStyle(Theme.muted)
+                } else if state.briefWriterChoice == .agent(.pi) {
+                    Text("In use").font(.callout).foregroundStyle(Theme.muted)
+                } else {
+                    Button("Use Pi") { state.briefAgentChoice = BriefAgent.pi.rawValue }
+                }
+            }
+        }
+        ForEach(BriefAPIProvider.allCases) { provider in
+            APIKeyField(provider: provider)
+        }
+        Text("With an API key, the saved captions of each video you brief are sent to that provider and billed to your key. Keys stay in your Keychain.")
+            .font(.caption)
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Paste, save, or remove one provider's key. The saved key is never shown
+/// again; it lives only in the Keychain.
+private struct APIKeyField: View {
+    @Environment(AppState.self) private var state
+    let provider: BriefAPIProvider
+    @State private var draft = ""
+
+    var body: some View {
+        LabeledContent(provider.choiceLabel) {
+            HStack(spacing: 8) {
+                if state.savedAPIKeys.contains(provider) {
+                    Text(state.briefWriterChoice == .api(provider) ? "In use · saved in Keychain" : "Saved in Keychain")
+                        .font(.callout).foregroundStyle(Theme.muted)
+                    if state.briefWriterChoice != .api(provider) {
+                        Button("Use") { state.briefAgentChoice = provider.rawValue }
+                    }
+                    Button("Remove") { state.removeAPIKey(for: provider) }
+                } else {
+                    SecureField("Paste key", text: $draft)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 260)
+                        .onSubmit(save)
+                    Button("Save", action: save)
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .onChange(of: provider) { draft = "" }
+    }
+
+    private func save() {
+        state.saveAPIKey(draft, for: provider)
+        draft = ""
     }
 }
 
 /// One place for engine outcomes, so failures are never silent.
 struct BannerView: View {
     @Environment(AppState.self) private var state
+    @Environment(\.openSettings) private var openSettings
     let banner: Banner
 
     var body: some View {
@@ -153,23 +299,23 @@ struct BannerView: View {
                 .font(.callout)
             VStack(alignment: .leading, spacing: 3) {
                 Text(banner.title)
-                    .font(.callout.weight(.semibold))
+                    .font(Theme.Fonts.callout.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                 Text(banner.message)
-                    .font(.caption)
+                    .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                if let code = banner.code {
-                    Text(code)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                }
             }
             Spacer(minLength: 0)
-            if let command = banner.command {
-                Button("Copy command") { state.copy(command) }
-                    .buttonStyle(.borderless)
-                    .help("Copy the equivalent CLI command")
+            if let action = banner.action {
+                Button(action.label) {
+                    state.banner = nil
+                    switch action {
+                    case .openSettings: openSettings()
+                    case .setUpAgents: state.showSetupSheet = true
+                    }
+                }
+                .buttonStyle(.borderless)
             }
             Button {
                 state.banner = nil
@@ -187,6 +333,14 @@ struct BannerView: View {
         .padding(Theme.Metrics.group)
         .transition(.opacity)
         .accessibilityElement(children: .contain)
+        .onAppear(perform: announce)
+        .onChange(of: banner.id) { announce() }
+    }
+
+    /// Errors are spoken; VoiceOver doesn't read an overlay that appears on its own.
+    private func announce() {
+        guard banner.kind == .error else { return }
+        AccessibilityNotification.Announcement("\(banner.title). \(banner.message)").post()
     }
 
     private var icon: String {

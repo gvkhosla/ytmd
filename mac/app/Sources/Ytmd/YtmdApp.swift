@@ -30,14 +30,11 @@ struct YtmdApp: App {
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
             CommandGroup(after: .saveItem) {
-                Button("Export All Markdown") { Task { await state.exportAll() } }
-                Divider()
-                Button("Copy Video Markdown") {
-                    guard let selection = state.selection else { return }
-                    Task { await state.copyMarkdown(videoID: selection) }
+                Button(state.resolvedBriefWriter == nil ? "Save" : "Save & Brief") {
+                    if let video = state.saveableVideo { Task { await state.save(video) } }
                 }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-                .disabled(state.selection == nil)
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(state.saveableVideo == nil)
                 Button("Copy Transcript") { state.copyTranscript() }
                     .disabled(state.transcript == nil)
                 Button(state.selection.flatMap { state.brief(for: $0) } == nil ? "Write Brief" : "Rewrite Brief") {
@@ -45,14 +42,19 @@ struct YtmdApp: App {
                 }
                 .keyboardShortcut("b", modifiers: [.command, .option])
                 .disabled(state.path.isEmpty || state.transcript == nil)
-                Button("Ask Your Agent…") { state.prepareHandoff() }
-                    .keyboardShortcut("a", modifiers: [.command, .shift])
-                    .disabled(state.transcript == nil)
+                if state.agentHandoffReady {
+                    Button("Copy for Your Agent") { state.copyAgentRequest() }
+                        .keyboardShortcut("a", modifiers: [.command, .shift])
+                        .disabled(state.transcript == nil)
+                }
             }
             CommandGroup(after: .sidebar) {
-                Button(state.isReloading ? "Refreshing Library…" : "Refresh Library") { Task { await state.reload() } }
+                Button(state.isReloading || state.isLoadingFeeds ? "Refreshing…" : "Refresh") { Task { await state.refreshAll() } }
                     .keyboardShortcut("r", modifiers: .command)
-                    .disabled(state.isReloading)
+                    .disabled(state.isReloading || state.isLoadingFeeds)
+                Button("Back") { if !state.path.isEmpty { state.path.removeLast() } }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .disabled(state.path.isEmpty)
                 Divider()
                 Button("Inbox") { state.destination = .inbox }
                     .keyboardShortcut("1", modifiers: .command)
@@ -68,7 +70,7 @@ struct YtmdApp: App {
             }
             CommandGroup(replacing: .help) {
                 Link("ytmd on GitHub", destination: URL(string: "https://github.com/gvkhosla/ytmd")!)
-                Link("Agent guide", destination: URL(string: "https://gvkhosla.github.io/ytmd/llms.txt")!)
+                Link("Using ytmd with Coding Agents", destination: URL(string: "https://gvkhosla.github.io/ytmd/llms.txt")!)
             }
         }
 

@@ -53,6 +53,8 @@ class LandingPage(unittest.TestCase):
         cls.doc = Document()
         cls.doc.feed((SITE / "index.html").read_text())
         cls.readme = (ROOT / "README.md").read_text()
+        # The full CLI reference moved out of the README; the README keeps one install path.
+        cls.cli_docs = (ROOT / "docs/cli.md").read_text()
         cls.videos = json.loads((ROOT / 'examples/videos.json').read_text())['videos']
 
     def test_local_assets_and_anchors_exist(self):
@@ -80,7 +82,8 @@ class LandingPage(unittest.TestCase):
         self.assertTrue(any(a.get("href") == "./mac/" for _, a in self.doc.elements))
         self.assertIn("https://gvkhosla.github.io/ytmd/mac/", (SITE / "sitemap.xml").read_text())
         hrefs = {a["href"] for tag, a in page.elements if tag == "a"}
-        self.assertIn("https://github.com/gvkhosla/ytmd/releases/tag/mac-v0.3.0", hrefs)
+        # The Mac download is the repository's latest release (asset ytmd-mac-arm64.zip).
+        self.assertIn("https://github.com/gvkhosla/ytmd/releases/latest", hrefs)
         self.assertIn("not notarized", page.text["main"].lower())
         self.assertIn("No Google sign-in", page.text["main"])
         # Briefs are the headline; their limits must stay visible.
@@ -151,9 +154,13 @@ class LandingPage(unittest.TestCase):
         self.assertEqual(self.doc.ids["copy-status"][1]["aria-live"], "polite")
 
     def test_install_commands_match_readme_and_release(self):
-        blocks = re.findall(r'```bash\n(.*?)\n```', self.readme, re.S)
+        blocks = re.findall(r'```bash\n(.*?)\n```', self.cli_docs, re.S)
         commands = next(b for b in blocks if b.startswith('brew install'))
         linux = next(b for b in blocks if b.startswith('pipx install'))
+        readme_blocks = re.findall(r'```bash\n(.*?)\n```', self.readme, re.S)
+        self.assertIn(commands, readme_blocks, 'README install path matches docs/cli.md')
+        self.assertIn('## Use it from your coding agent', self.readme)
+        self.assertIn('### Install', self.readme)
         self.assertEqual(linux, commands.replace('brew install python yt-dlp', 'pipx install yt-dlp'))
         self.assertTrue(any(a.get('href') == 'https://github.com/gvkhosla/ytmd#install' for _, a in self.doc.elements), 'Terminal setup remains one link away')
         version = re.search(r'^VERSION = "([^"]+)"', (ROOT / "ytmd").read_text(), re.M).group(1)
@@ -175,7 +182,7 @@ class LandingPage(unittest.TestCase):
 
     def test_documented_workflow_commands_still_parse(self):
         cli = runpy.run_path(str(ROOT / 'ytmd'), run_name='site_check')
-        blocks = re.findall(r'```bash\n(.*?)\n```', self.readme, re.S)
+        blocks = re.findall(r'```bash\n(.*?)\n```', self.cli_docs, re.S)
         workflow = next(b for b in blocks if b.startswith('ytmd add'))
         for command in workflow.splitlines():
             args = shlex.split(command)
@@ -322,7 +329,7 @@ class LandingPage(unittest.TestCase):
 
     def test_setup_prompt_matches_readme(self):
         prompt = " ".join(self.doc.text["agent-prompt"].split())
-        self.assertIn(prompt, " ".join(self.readme.split()))
+        self.assertIn(prompt, " ".join(self.cli_docs.split()))
 
 
 if __name__ == "__main__":

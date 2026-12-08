@@ -10,6 +10,7 @@ struct AddVideoSheet: View {
     @State private var language = ""
     @State private var useCookies = false
     @State private var browser = "safari"
+    @State private var showingOptions = false
     @FocusState private var urlFocused: Bool
 
     init(prefill: String = "") {
@@ -25,8 +26,14 @@ struct AddVideoSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Metrics.group) {
                     urlField
-                    languageField
-                    cookiesDisclosure
+                    DisclosureGroup("Options", isExpanded: $showingOptions) {
+                        VStack(alignment: .leading, spacing: Theme.Metrics.group) {
+                            languageField
+                            cookiesDisclosure
+                        }
+                        .padding(.top, Theme.Metrics.compact)
+                    }
+                    .font(Theme.Fonts.callout)
                     if !state.importItems.isEmpty {
                         importList
                     }
@@ -44,10 +51,10 @@ struct AddVideoSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Add a video")
-                .font(.title3.weight(.semibold))
+                .font(Theme.Fonts.title)
                 .foregroundStyle(Theme.ink)
-            Text("Saves the caption track locally. A playlist or channel URL expands into individual videos.")
-                .font(.caption)
+            Text("Saves the caption track locally. A playlist or channel link adds up to 25 videos.")
+                .font(Theme.Fonts.callout)
                 .foregroundStyle(Theme.muted)
         }
         .padding(.horizontal, Theme.Metrics.wide)
@@ -57,8 +64,8 @@ struct AddVideoSheet: View {
 
     private var urlField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("YouTube URL or video ID")
-                .font(.subheadline.weight(.medium))
+            Text("YouTube link or video ID")
+                .font(Theme.Fonts.callout.weight(.medium))
                 .foregroundStyle(Theme.ink)
             TextField("https://youtu.be/DHjqpvDnNGE", text: $url)
                 .textFieldStyle(.roundedBorder)
@@ -67,22 +74,22 @@ struct AddVideoSheet: View {
                 .disabled(state.isImporting)
                 .accessibilityLabel("YouTube URL or video ID")
             Text("Watch, youtu.be, shorts, live, and embed links all work.")
-                .font(.caption)
+                .font(Theme.Fonts.caption)
                 .foregroundStyle(Theme.muted)
         }
     }
 
     private var languageField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Caption language (optional)")
-                .font(.subheadline.weight(.medium))
+            Text("Caption language")
+                .font(Theme.Fonts.callout.weight(.medium))
                 .foregroundStyle(Theme.ink)
             TextField("Leave empty for English or the original track", text: $language)
                 .textFieldStyle(.roundedBorder)
                 .disabled(state.isImporting)
                 .accessibilityLabel("Caption language code")
             Text("Use a code such as en, en-US, or ja. The app never falls back to an arbitrary machine translation.")
-                .font(.caption)
+                .font(Theme.Fonts.caption)
                 .foregroundStyle(Theme.muted)
         }
     }
@@ -102,7 +109,7 @@ struct AddVideoSheet: View {
                     .frame(maxWidth: 240)
                     .accessibilityLabel("Browser to read cookies from")
                     Text("This reads session cookies from the browser you select. It may still fail if captions are unavailable.")
-                        .font(.caption)
+                        .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -114,7 +121,7 @@ struct AddVideoSheet: View {
     private var importList: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Progress")
-                .font(.subheadline.weight(.medium))
+                .font(Theme.Fonts.callout.weight(.medium))
                 .foregroundStyle(Theme.ink)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(state.importItems) { item in
@@ -123,11 +130,11 @@ struct AddVideoSheet: View {
                             .frame(width: 16)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.title ?? item.id)
-                                .font(.callout)
+                                .font(Theme.Fonts.callout)
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(1)
                             Text(item.message ?? item.status.label)
-                                .font(.caption)
+                                .font(Theme.Fonts.caption)
                                 .foregroundStyle(item.status == .failed ? Theme.ink : Theme.muted)
                                 .lineLimit(3)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -163,7 +170,7 @@ struct AddVideoSheet: View {
                 Image(systemName: "minus.circle").foregroundStyle(Theme.muted)
             }
         }
-        .font(.callout)
+        .font(Theme.Fonts.callout)
         .accessibilityHidden(true)
     }
 
@@ -172,27 +179,17 @@ struct AddVideoSheet: View {
             if let banner = state.banner, banner.kind == .error {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(banner.title)
-                        .font(.caption.weight(.semibold))
+                        .font(Theme.Fonts.caption.weight(.semibold))
                         .foregroundStyle(Theme.ink)
                     Text(banner.message)
-                        .font(.caption)
+                        .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.muted)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let command = banner.command {
-                        Text(command)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(Theme.muted)
-                            .textSelection(.enabled)
-                            .lineLimit(1)
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text("Captions must be available. Nothing is downloaded except one caption track.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer()
             }
 
             Button(state.isImporting ? (state.importStopRequested ? "Stopping…" : "Stop After Current") : "Close") {
@@ -212,7 +209,7 @@ struct AddVideoSheet: View {
                         Text("Saving…")
                     }
                 } else {
-                    Text("Import")
+                    Text("Add")
                 }
             }
             .buttonStyle(.borderedProminent)

@@ -17,7 +17,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Rust tests, Inbox checks, integration checks
         run: make test
-      - name: Build the app bundle
+      - name: Build the app bundle (with verified yt-dlp)
         run: make bundle
+        env:
+          YTMD_BUNDLE_YTDLP: required
+      - name: Bundle signature is valid
+        run: codesign --verify --strict --deep dist/ytmd.app
+      - name: Bundled yt-dlp runs
+        run: dist/ytmd.app/Contents/Resources/bin/yt-dlp --version
       - name: Bundled CLI runs
         run: /usr/bin/python3 dist/ytmd.app/Contents/Resources/cli/ytmd --version

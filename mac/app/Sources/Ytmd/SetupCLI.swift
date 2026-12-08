@@ -32,7 +32,9 @@ enum SetupCLI {
             report.lines.append("Could not install the CLI: \(error.localizedDescription)")
             report.failed = true
         }
-        guard BundledCLI.systemPythonSupported else {
+        // Computed once per launch by running processes; never on the main thread.
+        let pythonSupported = await Task.detached(priority: .userInitiated) { BundledCLI.systemPythonSupported }.value
+        guard pythonSupported else {
             report.lines.append("The ytmd command and the skill need Python \(BundledCLI.minimumPython.major).\(BundledCLI.minimumPython.minor) or newer at \(BundledCLI.python). Install the Xcode command-line tools, then set up again.")
             report.failed = true
             return report

@@ -235,9 +235,41 @@ fn captions_next(key: Option<&str>) -> Vec<NextStep> {
     ]
 }
 
-/// Find yt-dlp the way a GUI app must: the inherited PATH is minimal when
-/// launched from Finder, so common install locations are searched too.
+/// Find yt-dlp: a configured path first, then the copy bundled inside
+/// ytmd.app, then PATH and common install locations (a GUI app launched from
+/// Finder inherits a minimal PATH).
 pub fn find_binary(override_path: Option<&str>) -> Result<PathBuf> {
+    let mut directories: Vec<PathBuf> = Vec::new();
+    if let Ok(path) = std::env::var("PATH") {
+        directories.extend(std::env::split_paths(&path));
+    }
+    if let Some(home) = dirs_home() {
+        directories.push(home.join(".local/bin"));
+        directories.push(home.join(".pyenv/shims"));
+    }
+    directories.push(PathBuf::from("/opt/homebrew/bin"));
+    directories.push(PathBuf::from("/usr/local/bin"));
+    let bundled = std::env::current_exe()
+        .ok()
+        .and_then(|exe| bundled_binary(&exe));
+    find_binary_in(override_path, bundled.as_deref(), &directories)
+}
+
+/// `ytmd.app/Contents/Resources/bin/yt-dlp` when `exe` is the app's own
+/// `Contents/MacOS` binary; see scripts/build_app.sh.
+pub fn bundled_binary(exe: &Path) -> Option<PathBuf> {
+    let macos = exe.parent()?;
+    if macos.file_name()? != "MacOS" {
+        return None;
+    }
+    Some(macos.parent()?.join("Resources/bin/yt-dlp"))
+}
+
+fn find_binary_in(
+    override_path: Option<&str>,
+    bundled: Option<&Path>,
+    directories: &[PathBuf],
+) -> Result<PathBuf> {
     if let Some(path) = override_path {
         let trimmed = path.trim();
         if !trimmed.is_empty() {
@@ -251,16 +283,11 @@ pub fn find_binary(override_path: Option<&str>) -> Result<PathBuf> {
             ));
         }
     }
-    let mut directories: Vec<PathBuf> = Vec::new();
-    if let Ok(path) = std::env::var("PATH") {
-        directories.extend(std::env::split_paths(&path));
+    if let Some(candidate) = bundled {
+        if is_executable(candidate) {
+            return Ok(candidate.to_path_buf());
+        }
     }
-    if let Some(home) = dirs_home() {
-        directories.push(home.join(".local/bin"));
-        directories.push(home.join(".pyenv/shims"));
-    }
-    directories.push(PathBuf::from("/opt/homebrew/bin"));
-    directories.push(PathBuf::from("/usr/local/bin"));
     for directory in directories {
         let candidate = directory.join("yt-dlp");
         if is_executable(&candidate) {
@@ -970,6 +997,49 @@ mod tests {
             "video_unavailable"
         );
         assert_eq!(ytdlp_error("ERROR: something else").code, "download_failed");
+    }
+
+    #[test]
+    fn binary_discovery_prefers_configured_then_bundled_then_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp_dir("FINDBINARY1");
+        let guard = TempGuard(root.clone());
+        let make = |relative: &str| {
+            let path = root.join(relative);
+            std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+            std::fs::write(&path, b"#!/bin/sh\n").expect("write");
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+            path
+        };
+        let configured = make("chosen/yt-dlp");
+        let app_exe = root.join("ytmd.app/Contents/MacOS/ytmd");
+        let bundled = bundled_binary(&app_exe).expect("bundled path");
+        assert_eq!(bundled, root.join("ytmd.app/Contents/Resources/bin/yt-dlp"));
+        make("ytmd.app/Contents/Resources/bin/yt-dlp");
+        let on_path = make("brew/yt-dlp");
+        let path_dirs = vec![root.join("empty"), root.join("brew")];
+        let configured_text = configured.to_string_lossy().to_string();
+        assert_eq!(
+            find_binary_in(Some(&configured_text), Some(&bundled), &path_dirs).expect("configured"),
+            configured
+        );
+        assert_eq!(
+            find_binary_in(Some("  "), Some(&bundled), &path_dirs).expect("bundled"),
+            bundled
+        );
+        let missing_bundle = root.join("other.app/Contents/Resources/bin/yt-dlp");
+        assert_eq!(
+            find_binary_in(None, Some(&missing_bundle), &path_dirs).expect("path"),
+            on_path
+        );
+        assert_eq!(
+            find_binary_in(Some("/nonexistent/yt-dlp"), Some(&bundled), &path_dirs)
+                .expect_err("bad configured path")
+                .code,
+            "missing_dependency"
+        );
+        assert!(bundled_binary(&root.join("target/release/ytmd")).is_none());
+        drop(guard);
     }
 
     #[test]

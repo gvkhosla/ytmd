@@ -1,4 +1,5 @@
 import SwiftUI
+import YtmdIntegration
 
 /// One plain line with one action, for a brief that is waiting.
 struct BriefStatusLine: View {
@@ -35,7 +36,7 @@ struct BriefProgress: View {
                     Spacer(minLength: 0)
                 }
             }
-            Text("\(agent) is reading the captions. Usually 15–30 seconds; it continues if you leave this page.")
+            Text("\(agent) is reading the captions. It keeps going if you leave this page.")
                 .font(Theme.Fonts.callout)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -51,30 +52,38 @@ struct BriefPrompt: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Metrics.compact) {
-            if let error {
+            // The no-writer explanation below already says what to do.
+            if let error, error != BriefError.noAgent.localizedDescription {
                 Text(error)
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Brief failed: \(error)")
             }
-            if let agent = state.resolvedBriefAgent {
+            if let error, Self.isSignedOut(error) {
+                SettingsLink { Text("Open Settings") }
+            } else if let writer = state.resolvedBriefWriter {
                 Text(error == nil
-                     ? "\(agent.label) can read the saved captions and tell you whether this is worth watching, and where."
+                     ? "\(writer.label) can read the saved captions and tell you whether this is worth watching, and where."
                      : "Nothing was saved. You can try again.")
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(error == nil ? "Write Brief" : "Try Again") { state.writeBrief(for: video.id) }
                     .buttonStyle(.borderedProminent)
-                    .help("Write a brief with \(agent.label) (⌥⌘B)")
+                    .help("Write a brief with \(writer.label) (⌥⌘B)")
             } else {
-                Text("Briefs use the coding agent you already have. Install Pi, Claude Code, or Codex to write them.")
+                Text(BriefError.noAgent.localizedDescription)
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                SettingsLink { Text("Open Settings") }
+                SettingsLink { Text("Set Up Briefs…") }
             }
         }
+    }
+
+    /// A signed-out CLI's message already names the fix; its one button opens Settings.
+    private static func isSignedOut(_ error: String) -> Bool {
+        SubscriptionService.allCases.contains { BriefError.signedOut($0).localizedDescription == error }
     }
 }

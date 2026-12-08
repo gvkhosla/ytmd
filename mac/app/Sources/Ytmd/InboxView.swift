@@ -1,4 +1,5 @@
 import SwiftUI
+import YtmdIntegration
 
 /// The daily digest: new uploads from followed channels, grouped by day.
 struct InboxView: View {
@@ -13,14 +14,24 @@ struct InboxView: View {
             refreshing: state.isLoadingFeeds,
             onRefresh: { Task { await state.refreshFeeds() } }
         ) {
-            EmptyView()
+            if !state.channels.isEmpty, state.resolvedBriefWriter == nil {
+                SettingsLink { Text("Set up briefs") }
+                    .buttonStyle(.plain)
+                    .font(Theme.Fonts.callout.weight(.medium))
+                    .foregroundStyle(Theme.muted)
+                    .help("Sign in with ChatGPT or Claude so new uploads get a verdict")
+            }
         } empty: {
             if state.channels.isEmpty {
+                WelcomeInbox()
+            } else if state.isLoadingFeeds {
+                EmptyView()
+            } else if state.allFeedsFailed {
                 EmptyPage(
-                    message: "Follow the channels you learn from, and new uploads arrive here with a brief that says what’s worth your time.",
-                    action: ("Follow a Channel…", { state.showFollowSheet = true })
+                    message: "Couldn’t reach YouTube. Check your connection.",
+                    action: ("Try Again", { Task { await state.refreshFeeds() } })
                 )
-            } else if !state.isLoadingFeeds {
+            } else {
                 EmptyPage(message: "You’re caught up. Nothing new in the last seven days.")
             }
         }
@@ -30,7 +41,87 @@ struct InboxView: View {
         if let worth = Digest.worthSummary(items.map(\.id), brief: state.brief(for:)) { return worth + " this week" }
         guard !state.channels.isEmpty else { return nil }
         let channels = "\(state.channels.count) channel\(state.channels.count == 1 ? "" : "s")"
-        return items.isEmpty ? "From \(channels)" : "\(items.count) new from \(channels) this week"
+        let line = items.isEmpty ? "From \(channels)" : "\(items.count) new from \(channels) this week"
+        // Say why no verdicts arrive, instead of leaving rows silently unbriefed.
+        return state.resolvedBriefWriter == nil ? line + " · Briefs aren’t set up" : line
+    }
+}
+
+/// First launch: one sentence, one button, and a few channels to follow with
+/// one click. Once a channel is followed, the Inbox header says whether
+/// briefs are set up.
+struct WelcomeInbox: View {
+    @Environment(AppState.self) private var state
+    @State private var following: String?
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: Theme.Metrics.group) {
+            Text("Follow the channels you learn from, and new uploads arrive here with a brief that says what’s worth your time.")
+                .font(Theme.Fonts.body)
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: Theme.Digest.emptyMeasure)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Follow a Channel…") { state.showFollowSheet = true }
+                .controlSize(.large)
+                .buttonStyle(.borderedProminent)
+            suggestions
+            if state.resolvedBriefWriter == nil {
+                HStack(spacing: Theme.Metrics.compact / 2) {
+                    Text(BriefError.noAgent.localizedDescription)
+                    SettingsLink { Text("Open Settings") }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.ink)
+                        .underline()
+                        .help("Sign in with ChatGPT or Claude, or use another writer")
+                }
+                .font(Theme.Fonts.callout)
+                .foregroundStyle(Theme.muted)
+                .padding(.top, Theme.Metrics.compact)
+            }
+        }
+        .padding(.vertical, Theme.Digest.emptyPadding)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var suggestions: some View {
+        VStack(spacing: Theme.Metrics.compact / 2) {
+            HStack(spacing: Theme.Metrics.compact) {
+                Text("Or start with").foregroundStyle(Theme.muted)
+                ForEach(SuggestedChannel.all) { channel in
+                    Button { follow(channel) } label: {
+                        HStack(spacing: 4) {
+                            Text(channel.name)
+                            if following == channel.id { ProgressView().controlSize(.mini) }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.ink)
+                    .fontWeight(.medium)
+                    .disabled(following != nil)
+                    .help("Follow \(channel.name)")
+                    .accessibilityLabel("Follow \(channel.name)")
+                }
+            }
+            if let error {
+                Text(error).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(Theme.Fonts.callout)
+    }
+
+    private func follow(_ channel: SuggestedChannel) {
+        following = channel.id
+        error = nil
+        Task {
+            do {
+                try await state.follow(channel.id)
+            } catch {
+                self.error = (error as? LocalizedError)?.errorDescription ?? "YouTube didn’t return \(channel.name)’s feed. Try again."
+            }
+            following = nil
+        }
     }
 }
 
@@ -87,7 +178,7 @@ struct LibraryView: View {
             summary: "\(state.allVideos.count) saved · \(briefed) with briefs",
             sections: Digest.sections(items)
         ) {
-            if state.missingBriefCount > 0, state.resolvedBriefAgent != nil, state.queuedBriefs.isEmpty, state.writingBriefs.isEmpty {
+            if state.missingBriefCount > 0, state.resolvedBriefWriter != nil, state.queuedBriefs.isEmpty, state.writingBriefs.isEmpty {
                 Button("Brief \(state.missingBriefCount) more") { state.writeMissingBriefs() }
                     .buttonStyle(.plain)
                     .font(Theme.Fonts.callout.weight(.medium))

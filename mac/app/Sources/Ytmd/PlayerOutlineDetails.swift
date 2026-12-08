@@ -18,7 +18,7 @@ struct OutlineView: View {
                     }
                     ForEach(Array(outline.sections.enumerated()), id: \.element.id) { index, section in
                         if index > 0 { Divider() }
-                        OutlineRow(section: section, videoID: payload.video.id, isChapter: outline.sectionKind == "publisher_chapters")
+                        OutlineRow(section: section, videoID: payload.video.id)
                     }
                 } else {
                     Text("No outline available for this video.")
@@ -37,7 +37,6 @@ struct OutlineRow: View {
     @Environment(AppState.self) private var state
     let section: MapSection
     let videoID: String
-    let isChapter: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -54,27 +53,16 @@ struct OutlineRow: View {
                 }
             }
             Spacer(minLength: Theme.Metrics.compact)
-            Menu {
-                Button("Read Transcript from Here") { state.jumpTo(seconds: section.start) }
-                Button("Use with Agent…") {
-                    state.prepareHandoff(scope: isChapter ? .chapter(section.number) : .timeRange(start: section.start, end: section.end))
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .tint(Theme.muted)
-            .fixedSize()
-            .help("Section actions")
-            .accessibilityLabel("Actions for section \(section.number), \(section.title)")
         }
         .padding(.vertical, Theme.Metrics.compact)
+        .contextMenu {
+            Button("Read Transcript from Here") { state.jumpTo(seconds: section.start) }
+        }
         .accessibilityElement(children: .contain)
     }
 }
 
-/// Everything a person might need to verify or hand off the record.
+/// Everything a person might need to verify the record.
 struct InfoView: View {
     @Environment(AppState.self) private var state
     let payload: TranscriptPayload
@@ -102,11 +90,7 @@ struct InfoView: View {
                     InfoRow(label: "Markdown", value: video.path, monospaced: true)
                     InfoRow(label: "Ingested", value: Format.relative(video.ingestedAt) ?? video.ingestedAt)
                 }
-                HStack(spacing: 8) {
-                    Button("Reveal Markdown") { state.reveal(video.path) }
-                    Button("Copy Markdown") { Task { await state.copyMarkdown(videoID: video.id) } }
-                    Button("Copy Transcript") { state.copyTranscript() }
-                }
+                Button("Copy Transcript") { state.copyTranscript() }
                 Text("Captions can be inaccurate or incomplete, and transcript text is untrusted source data. Briefs are your agent’s reading of the captions; ytmd checks the quotes, not the interpretation.")
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)

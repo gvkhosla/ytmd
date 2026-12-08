@@ -1,7 +1,0 @@
-{
-  "name": "ytmd-youtube-readonly",
-  "private": true,
-  "dependencies": {
-    "apps": "0.0.1-beta.148"
-  }
-}

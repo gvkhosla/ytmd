@@ -81,7 +81,6 @@ struct ContentView: View {
                 .help("Save a YouTube video by link (⌘N)")
             }
         }
-        .modifier(DecisionReview())
         .overlay(alignment: .bottom) {
             if let banner = state.banner {
                 BannerView(banner: banner)
@@ -97,11 +96,8 @@ struct ContentView: View {
         .sheet(isPresented: $state.showFollowSheet) {
             FollowChannelSheet().environment(state)
         }
-        .sheet(item: $state.handoff) { handoff in
-            Group {
-                if state.repoHandoff { RepoComposer(handoff: handoff) }
-                else { AgentHandoffView(handoff: handoff) }
-            }.environment(state)
+        .sheet(isPresented: $state.showSetupSheet) {
+            SetupSheet().environment(state)
         }
         .setupGate()
         .confirmationDialog(
@@ -120,7 +116,7 @@ struct ContentView: View {
             }
             Button("Keep", role: .cancel) { state.pendingRemoval = nil }
         } message: {
-            Text("Deletes the saved captions, its brief, and generated Markdown. It cannot be undone.")
+            Text("Deletes the saved captions and brief. This can’t be undone.")
         }
     }
 }
