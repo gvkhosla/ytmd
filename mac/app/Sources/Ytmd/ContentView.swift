@@ -96,6 +96,9 @@ struct ContentView: View {
         .sheet(isPresented: $state.showFollowSheet) {
             FollowChannelSheet().environment(state)
         }
+        .sheet(isPresented: $state.showSetupSheet) {
+            SetupSheet().environment(state)
+        }
         .setupGate()
         .confirmationDialog(
             "Remove “\(state.pendingRemoval.flatMap { state.savedVideo($0)?.title } ?? "this video")”?",
@@ -113,7 +116,7 @@ struct ContentView: View {
             }
             Button("Keep", role: .cancel) { state.pendingRemoval = nil }
         } message: {
-            Text("Deletes the saved captions, its brief, and generated Markdown. It cannot be undone.")
+            Text("Deletes the saved captions and brief. This can’t be undone.")
         }
     }
 }

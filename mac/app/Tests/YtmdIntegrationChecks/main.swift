@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import Security
 import YtmdIntegration
 
 struct CheckFailure: Error, CustomStringConvertible {
@@ -116,6 +117,13 @@ var checks: [(String, () async throws -> Void)] = [
         }
         do { _ = try await BriefWriter.write(source: briefSource, provider: .openai, key: fakeKey, transport: FakeTransport(error: URLError(.cancelled))); throw CheckFailure(description: "cancel accepted") }
         catch IntegrationError.cancelled {}
+    }),
+    ("Keychain read failures explain themselves and flag a missing key", {
+        let denied = APIKeyStore.ReadError(provider: .anthropic, status: errSecUserCanceled)
+        try expect(!denied.isMissing)
+        try expect(denied.localizedDescription.contains("Anthropic key") && denied.localizedDescription.contains("Settings → Briefs"), denied.localizedDescription)
+        try expect(denied.localizedDescription != BriefError.noAgent.localizedDescription, "a denied read is not 'no writer'")
+        try expect(APIKeyStore.ReadError(provider: .openai, status: errSecItemNotFound).isMissing)
     }),
     ("brief writer resolution: agent first, then a saved key, else none", {
         let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

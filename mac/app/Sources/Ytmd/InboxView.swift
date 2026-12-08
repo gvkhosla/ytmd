@@ -13,11 +13,24 @@ struct InboxView: View {
             refreshing: state.isLoadingFeeds,
             onRefresh: { Task { await state.refreshFeeds() } }
         ) {
-            EmptyView()
+            if !state.channels.isEmpty, state.resolvedBriefWriter == nil {
+                SettingsLink { Text("Set up briefs") }
+                    .buttonStyle(.plain)
+                    .font(Theme.Fonts.callout.weight(.medium))
+                    .foregroundStyle(Theme.muted)
+                    .help("Choose a coding agent or paste an API key so new uploads get a verdict")
+            }
         } empty: {
             if state.channels.isEmpty {
                 WelcomeInbox()
-            } else if !state.isLoadingFeeds {
+            } else if state.isLoadingFeeds {
+                EmptyView()
+            } else if state.allFeedsFailed {
+                EmptyPage(
+                    message: "Couldn’t reach YouTube. Check your connection.",
+                    action: ("Try Again", { Task { await state.refreshFeeds() } })
+                )
+            } else {
                 EmptyPage(message: "You’re caught up. Nothing new in the last seven days.")
             }
         }
@@ -27,15 +40,17 @@ struct InboxView: View {
         if let worth = Digest.worthSummary(items.map(\.id), brief: state.brief(for:)) { return worth + " this week" }
         guard !state.channels.isEmpty else { return nil }
         let channels = "\(state.channels.count) channel\(state.channels.count == 1 ? "" : "s")"
-        return items.isEmpty ? "From \(channels)" : "\(items.count) new from \(channels) this week"
+        let line = items.isEmpty ? "From \(channels)" : "\(items.count) new from \(channels) this week"
+        // Say why no verdicts arrive, instead of leaving rows silently unbriefed.
+        return state.resolvedBriefWriter == nil ? line + " · Briefs aren’t set up" : line
     }
 }
 
 /// First launch: one sentence, one button, and a few channels to follow with
-/// one click. Says once, quietly, when nothing can write briefs yet.
+/// one click. Once a channel is followed, the Inbox header says whether
+/// briefs are set up.
 struct WelcomeInbox: View {
     @Environment(AppState.self) private var state
-    @Environment(\.openSettings) private var openSettings
     @State private var following: String?
     @State private var error: String?
 
@@ -51,19 +66,6 @@ struct WelcomeInbox: View {
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
             suggestions
-            if state.resolvedBriefWriter == nil {
-                HStack(spacing: Theme.Metrics.compact / 2) {
-                    Text("Nothing on this Mac can write briefs yet; the Inbox works without them.")
-                    Button("Settings → Briefs") { openSettings() }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Theme.ink)
-                        .underline()
-                        .help("Choose Pi, Claude Code, Codex, or an API key")
-                }
-                .font(Theme.Fonts.callout)
-                .foregroundStyle(Theme.muted)
-                .padding(.top, Theme.Metrics.compact)
-            }
         }
         .padding(.vertical, Theme.Digest.emptyPadding)
         .frame(maxWidth: .infinity)

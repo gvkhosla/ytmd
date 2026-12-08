@@ -11,6 +11,9 @@ struct SettingsView: View {
         Form {
             briefs
             library
+            if state.doctor?.ytDlpError != nil {
+                Section("Captions") { ytDlp }
+            }
             Section {
                 DisclosureGroup("Advanced", isExpanded: $showingAdvanced) {
                     advanced
@@ -20,9 +23,9 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 620)
         .frame(minHeight: 420, idealHeight: 460)
+        .task { await state.loadDoctor() }
         .task(id: showingAdvanced) {
             guard showingAdvanced else { return }
-            await state.loadDoctor()
             await state.checkAgentIntegration()
         }
     }
@@ -44,6 +47,9 @@ struct SettingsView: View {
             }
             if case .api(let provider) = state.briefWriterChoice {
                 APIKeyField(provider: provider)
+            } else if state.resolvedBriefWriter == nil {
+                // Nothing can write briefs: offer both keys without a trip through the picker.
+                ForEach(BriefAPIProvider.allCases) { APIKeyField(provider: $0) }
             }
             Toggle("Write a brief whenever I save a video", isOn: $state.autoBrief)
             Toggle("Save and brief new uploads from channels I follow", isOn: $state.autoBriefInbox)
@@ -76,6 +82,14 @@ struct SettingsView: View {
     /// when opened, so Settings never waits on a process.
     @ViewBuilder
     private var advanced: some View {
+        if state.doctor?.ytDlpError == nil { ytDlp }
+        AgentSetupSettings()
+        LabeledContent("Version", value: Engine.version)
+        ForEach(state.doctor?.notes ?? [], id: \.self) { note($0) }
+    }
+
+    @ViewBuilder
+    private var ytDlp: some View {
         LabeledContent("yt-dlp") {
             HStack(spacing: 8) {
                 Text(state.ytDlpPath.isEmpty ? (state.doctor?.ytDlpPath ?? "Not found") : state.ytDlpPath)
@@ -97,9 +111,6 @@ struct SettingsView: View {
         } else {
             note("Used only to read a video's details and one caption track. ytmd never downloads media.")
         }
-        AgentSetupSettings()
-        LabeledContent("Engine", value: "\(Engine.version) · library schema \(state.doctor?.schema ?? 0)")
-        ForEach(state.doctor?.notes ?? [], id: \.self) { note($0) }
     }
 
     private func note(_ text: String) -> some View {
@@ -122,7 +133,7 @@ struct SettingsView: View {
         case .agent?:
             return "Your agent reads only the saved captions, with its tools turned off, and prints a brief. ytmd uploads nothing itself."
         case nil:
-            return "Install Pi, Claude Code, or Codex, or choose an API key above. Until then the Inbox works without briefs."
+            return "Install Pi, Claude Code, or Codex, or paste an API key above. Until then the Inbox works without briefs."
         }
     }
 }
@@ -162,6 +173,7 @@ private struct APIKeyField: View {
 /// One place for engine outcomes, so failures are never silent.
 struct BannerView: View {
     @Environment(AppState.self) private var state
+    @Environment(\.openSettings) private var openSettings
     let banner: Banner
 
     var body: some View {
@@ -171,23 +183,23 @@ struct BannerView: View {
                 .font(.callout)
             VStack(alignment: .leading, spacing: 3) {
                 Text(banner.title)
-                    .font(.callout.weight(.semibold))
+                    .font(Theme.Fonts.callout.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                 Text(banner.message)
-                    .font(.caption)
+                    .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                if let code = banner.code {
-                    Text(code)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                }
             }
             Spacer(minLength: 0)
-            if let command = banner.command {
-                Button("Copy command") { state.copy(command) }
-                    .buttonStyle(.borderless)
-                    .help("Copy the equivalent CLI command")
+            if let action = banner.action {
+                Button(action.label) {
+                    state.banner = nil
+                    switch action {
+                    case .openSettings: openSettings()
+                    case .setUpAgents: state.showSetupSheet = true
+                    }
+                }
+                .buttonStyle(.borderless)
             }
             Button {
                 state.banner = nil
@@ -205,6 +217,14 @@ struct BannerView: View {
         .padding(Theme.Metrics.group)
         .transition(.opacity)
         .accessibilityElement(children: .contain)
+        .onAppear(perform: announce)
+        .onChange(of: banner.id) { announce() }
+    }
+
+    /// Errors are spoken; VoiceOver doesn't read an overlay that appears on its own.
+    private func announce() {
+        guard banner.kind == .error else { return }
+        AccessibilityNotification.Announcement("\(banner.title). \(banner.message)").post()
     }
 
     private var icon: String {

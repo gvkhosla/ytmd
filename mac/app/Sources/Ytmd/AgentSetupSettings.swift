@@ -9,42 +9,58 @@ struct AgentSetupSettings: View {
 
     var body: some View {
         Group {
-            LabeledContent("ytmd CLI") {
+            LabeledContent("Coding agents") {
                 HStack(spacing: Theme.Metrics.compact / 2) {
-                    VStack(alignment: .trailing) {
-                        Text(state.cliExecutable ?? "Not found")
-                            .font(.callout)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                        Text(source).font(Theme.Fonts.caption).foregroundStyle(Theme.muted)
-                    }
-                    Button("Choose…") { state.chooseCLIExecutable() }
-                    if !state.cliPath.isEmpty {
-                        Button("Auto-detect") { state.cliPath = "" }
-                    }
+                    Text(ready ? "Ready" : "Not set up")
+                        .foregroundStyle(ready ? Theme.ink : Theme.muted)
+                    Button("Set Up…") { showingSetup = true }
+                        .disabled(CLIIntegration.bundledCLI == nil)
+                        .help(CLIIntegration.bundledCLI == nil ? "This build does not include the CLI" : "Install ytmd in ~/.local/bin and add the skill to your agents")
                 }
             }
-            if let diagnostics = state.cliDiagnostics { details(diagnostics) }
-            if let problem = state.cliProblem {
-                note(problem).foregroundStyle(Theme.ink).textSelection(.enabled)
-            }
-            ForEach(state.installedSkills) { skill in
-                LabeledContent(skill.path.contains("/.claude/") ? "Claude Code skill" : "Pi / Codex skill") {
-                    Text(skill.label).font(Theme.Fonts.callout).foregroundStyle(skill.matches ? Theme.ink : Theme.muted)
-                }
-            }
-            HStack {
-                Button("Set up CLI & Skill…") { showingSetup = true }
-                    .disabled(CLIIntegration.bundledCLI == nil)
-                    .help(CLIIntegration.bundledCLI == nil ? "This build does not include the CLI" : "Install ytmd in ~/.local/bin and add the skill to your agents")
-                Button(state.isCheckingCLI ? "Checking…" : "Check Again") { Task { await state.checkAgentIntegration() } }
-                    .disabled(state.isCheckingCLI)
-            }
-            note("Optional. The CLI and skill let your coding agent read your library; the app works without them.")
+            if !ready && !state.isCheckingCLI { problems }
+            note("Optional. Lets Pi, Claude Code, or Codex read your library from the terminal; the app works without it.")
         }
         .font(Theme.Fonts.callout)
         .sheet(isPresented: $showingSetup) { SetupSheet().environment(state) }
+    }
+
+    /// A ytmd command the terminal can run and every installed skill current.
+    private var ready: Bool {
+        state.agentHandoffReady && state.cliProblem == nil
+            && !state.installedSkills.isEmpty && state.installedSkills.allSatisfy { !$0.exists || $0.matches }
+            && state.installedSkills.contains { $0.matches }
+    }
+
+    /// The details, shown only when something needs attention.
+    @ViewBuilder
+    private var problems: some View {
+        LabeledContent("ytmd CLI") {
+            HStack(spacing: Theme.Metrics.compact / 2) {
+                VStack(alignment: .trailing) {
+                    Text(state.cliExecutable ?? "Not found")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Text(source).font(Theme.Fonts.caption).foregroundStyle(Theme.muted)
+                }
+                Button("Choose…") { state.chooseCLIExecutable() }
+                if !state.cliPath.isEmpty {
+                    Button("Auto-detect") { state.cliPath = "" }
+                }
+            }
+        }
+        if let diagnostics = state.cliDiagnostics { details(diagnostics) }
+        if let problem = state.cliProblem {
+            note(problem).foregroundStyle(Theme.ink).textSelection(.enabled)
+        }
+        ForEach(state.installedSkills) { skill in
+            LabeledContent(skill.path.contains("/.claude/") ? "Claude Code skill" : "Pi / Codex skill") {
+                Text(skill.label).foregroundStyle(skill.matches ? Theme.ink : Theme.muted)
+            }
+        }
+        Button(state.isCheckingCLI ? "Checking…" : "Check Again") { Task { await state.checkAgentIntegration() } }
+            .disabled(state.isCheckingCLI)
     }
 
     private var source: String {

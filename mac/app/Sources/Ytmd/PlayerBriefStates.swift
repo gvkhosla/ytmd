@@ -36,7 +36,7 @@ struct BriefProgress: View {
                     Spacer(minLength: 0)
                 }
             }
-            Text("\(agent) is reading the captions. Usually 15–30 seconds; it continues if you leave this page.")
+            Text("\(agent) is reading the captions. It keeps going if you leave this page.")
                 .font(Theme.Fonts.callout)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -71,11 +71,11 @@ struct BriefPrompt: View {
                     .buttonStyle(.borderedProminent)
                     .help("Write a brief with \(writer.label) (⌥⌘B)")
             } else {
-                Text("Briefs need a writer: install Pi, Claude Code, or Codex, or paste an Anthropic or OpenAI API key in Settings → Briefs.")
+                Text("Briefs need a writer: install Pi, Claude Code, or Codex, or paste an Anthropic or OpenAI API key in Settings.")
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                SettingsLink { Text("Open Settings") }
+                SettingsLink { Text("Set Up Briefs…") }
             }
         }
     }

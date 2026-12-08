@@ -21,6 +21,8 @@ jobs:
         run: make bundle
         env:
           YTMD_BUNDLE_YTDLP: required
+      - name: Bundle signature is valid
+        run: codesign --verify --strict --deep dist/ytmd.app
       - name: Bundled yt-dlp runs
         run: dist/ytmd.app/Contents/Resources/bin/yt-dlp --version
       - name: Bundled CLI runs

@@ -52,7 +52,7 @@ struct DigestRow: View {
         .accessibilityAction { state.open(item.id) }
         .accessibilityActions {
             if let video = item.feedVideo, !saved, !working {
-                Button("Save & Brief") { Task { await state.save(video) } }
+                Button(saveLabel) { Task { await state.save(video) } }
             }
         }
     }
@@ -88,13 +88,18 @@ struct DigestRow: View {
     @ViewBuilder
     private var trailing: some View {
         if let video = item.feedVideo, !saved, !working, hovering || selected {
-            Button("Save & Brief") { Task { await state.save(video) } }
+            Button(saveLabel) { Task { await state.save(video) } }
                 .buttonStyle(.plain)
                 .font(Theme.Fonts.callout.weight(.medium))
                 .foregroundStyle(Theme.muted)
-                .help("Save the captions and have your agent write a brief")
+                .help(state.resolvedBriefWriter == nil
+                      ? "Save the captions. Set up briefs in Settings. (⌘S)"
+                      : "Save the captions and write a brief (⌘S)")
         }
     }
+
+    /// No brief writer: don't promise a brief.
+    private var saveLabel: String { state.resolvedBriefWriter == nil ? "Save" : "Save & Brief" }
 
     private var spokenSummary: String {
         var parts: [String] = []
@@ -122,7 +127,7 @@ struct DigestRowMenu: View {
             Button(state.brief(for: item.id) == nil ? "Write Brief" : "Rewrite Brief") { state.writeBrief(for: item.id) }
                 .disabled(state.isWritingBrief(item.id))
         } else if let video = item.feedVideo {
-            Button("Save & Brief") { Task { await state.save(video) } }
+            Button(state.resolvedBriefWriter == nil ? "Save" : "Save & Brief") { Task { await state.save(video) } }
                 .disabled(state.savingIDs.contains(item.id))
         }
         Button("Open on YouTube") {

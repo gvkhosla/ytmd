@@ -149,7 +149,9 @@ private struct VideoMoreMenu: View {
                 }
             }
             Button("Copy Transcript") { state.copyTranscript() }
-            Button("Copy for Your Agent") { state.copyAgentRequest() }
+            if state.agentHandoffReady {
+                Button("Copy for Your Agent") { state.copyAgentRequest() }
+            }
             Divider()
             Button("Remove from Library…", role: .destructive) { state.pendingRemoval = video.id }
         } label: {
@@ -173,13 +175,19 @@ struct UnsavedVideoView: View {
                     Text(video.title).font(Theme.Fonts.title).tracking(-0.2).fixedSize(horizontal: false, vertical: true)
                     Text("\(video.channel) · \(Format.ago(video.published))").font(Theme.Fonts.callout).foregroundStyle(Theme.muted)
                 }
-                Text("Save it to keep the captions and get a brief.")
+                Text(state.resolvedBriefWriter == nil
+                     ? "Save it to keep the captions. Briefs need setup in Settings."
+                     : "Save it to keep the captions and get a brief.")
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                 Button {
                     Task { await state.save(video) }
                 } label: {
-                    if state.savingIDs.contains(video.id) { ProgressView().controlSize(.small) } else { Text("Save & Brief") }
+                    if state.savingIDs.contains(video.id) {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text(state.resolvedBriefWriter == nil ? "Save" : "Save & Brief")
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(state.savingIDs.contains(video.id))
@@ -199,7 +207,7 @@ enum CaptionProvenance {
         case "manual": return "Publisher captions"
         case "auto": return "Automatic captions"
         case "user_supplied": return "Your captions"
-        default: return "Legacy import"
+        default: return "Older import"
         }
     }
 

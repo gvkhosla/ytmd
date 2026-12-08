@@ -56,6 +56,10 @@ public protocol BriefTransport: Sendable {
 /// An ephemeral session: no cookies, cache, or credential storage that could
 /// keep the key or the captions on disk.
 public struct URLSessionBriefTransport: BriefTransport {
+    /// One session for every brief; sessions are never invalidated, so making
+    /// one per request would leak.
+    public static let shared = URLSessionBriefTransport()
+
     private let session: URLSession
 
     public init(timeout: TimeInterval = BriefAPI.timeout) {
@@ -156,7 +160,7 @@ public enum BriefAPI {
 extension BriefWriter {
     /// Writes a brief through a model API with the same prompt and checks as
     /// an agent.
-    public static func write(source: BriefSource, provider: BriefAPIProvider, key: String, model: String? = nil, transport: BriefTransport = URLSessionBriefTransport()) async throws -> Brief {
+    public static func write(source: BriefSource, provider: BriefAPIProvider, key: String, model: String? = nil, transport: BriefTransport = URLSessionBriefTransport.shared) async throws -> Brief {
         guard !source.passages.isEmpty else { throw BriefError.noCaptions }
         let (prompt, truncatedAt) = prompt(for: source)
         let request = BriefAPI.request(provider, key: key, prompt: prompt, model: model)
@@ -200,13 +204,37 @@ public enum APIKeyStore {
         return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
     }
 
-    public static func key(_ provider: BriefAPIProvider) -> String? {
+    /// Why a saved key couldn't be read. A denied Keychain prompt and a key
+    /// removed outside the app both end here, never as a silent no-op.
+    public struct ReadError: Error, LocalizedError, Equatable {
+        public let provider: BriefAPIProvider
+        public let status: OSStatus
+
+        public init(provider: BriefAPIProvider, status: OSStatus) {
+            self.provider = provider
+            self.status = status
+        }
+
+        /// The item is gone, so the app should stop saying a key is saved.
+        public var isMissing: Bool { status == errSecItemNotFound }
+
+        public var errorDescription: String? {
+            "ytmd couldn’t read the \(provider.vendor) key from the Keychain. Allow access when macOS asks, or paste the key again in Settings → Briefs."
+        }
+    }
+
+    /// Reads the secret. Can show the macOS Keychain prompt (after an app
+    /// update changes its signature), so never call it on the main thread.
+    public static func readKey(_ provider: BriefAPIProvider) throws -> String {
         var query = query(provider)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data, let key = String(data: data, encoding: .utf8), !key.isEmpty else { return nil }
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess else { throw ReadError(provider: provider, status: status) }
+        guard let data = result as? Data, let key = String(data: data, encoding: .utf8), !key.isEmpty else {
+            throw ReadError(provider: provider, status: errSecItemNotFound)
+        }
         return key
     }
 
@@ -218,7 +246,11 @@ public enum APIKeyStore {
         item[kSecValueData as String] = Data(key.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
         item[kSecAttrLabel as String] = "ytmd \(provider.choiceLabel)"
-        let status = SecItemAdd(item as CFDictionary, nil)
+        var status = SecItemAdd(item as CFDictionary, nil)
+        // An item from an earlier build may refuse deletion; overwrite it instead.
+        if status == errSecDuplicateItem {
+            status = SecItemUpdate(query(provider) as CFDictionary, [kSecValueData as String: Data(key.utf8)] as CFDictionary)
+        }
         guard status == errSecSuccess else {
             throw BriefError.agentFailed("Couldn’t save the key to the Keychain (error \(status)).")
         }

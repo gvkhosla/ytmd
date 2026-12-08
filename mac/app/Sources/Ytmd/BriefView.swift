@@ -11,7 +11,7 @@ struct BriefView: View {
         if let brief = state.brief(for: video.id) {
             BriefContent(brief: brief, video: video)
         } else if state.isQueued(video.id) {
-            BriefStatusLine(text: "Queued. Your agent is finishing other briefs first.", action: "Cancel") {
+            BriefStatusLine(text: "Queued behind \(state.writingBriefs.count) other brief\(state.writingBriefs.count == 1 ? "" : "s").", action: "Cancel") {
                 state.cancelBrief(for: video.id)
             }
         } else if let started = state.writingBriefs[video.id] {

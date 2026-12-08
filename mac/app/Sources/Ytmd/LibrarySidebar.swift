@@ -18,7 +18,9 @@ struct LibrarySidebar: View {
             Section {
                 ForEach(state.channels, id: \.self) { id in
                     row(.channel(id), state.channelName(id), "person.crop.circle", count: state.uploads(for: id).filter { isNew($0) && !state.isSaved($0.id) }.count)
-                        .opacity(state.feeds[id] == nil && !state.failedFeeds.contains(id) ? 0.5 : 1)
+                        // Dim while loading and when the last check failed; the help says which.
+                        .opacity(state.feeds[id] == nil || state.failedFeeds.contains(id) ? 0.5 : 1)
+                        .help(state.failedFeeds.contains(id) ? "Couldn’t refresh this channel" : state.channelName(id))
                         .contextMenu {
                             Button("Open on YouTube") {
                                 if let url = URL(string: "https://www.youtube.com/channel/\(id)") { NSWorkspace.shared.open(url) }
@@ -99,7 +101,9 @@ struct FollowChannelSheet: View {
         VStack(alignment: .leading, spacing: Theme.Metrics.group) {
             VStack(alignment: .leading, spacing: Theme.Digest.lineSpacing) {
                 Text("Follow a channel").font(Theme.Fonts.title)
-                Text("New uploads arrive in your Inbox with a brief. No sign-in.")
+                Text(state.resolvedBriefWriter == nil
+                     ? "New uploads arrive in your Inbox. No sign-in."
+                     : "New uploads arrive in your Inbox with a brief. No sign-in.")
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
             }

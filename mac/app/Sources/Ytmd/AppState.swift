@@ -34,13 +34,25 @@ enum BannerKind {
     case info
 }
 
+/// The one button a banner can carry.
+enum BannerAction: Equatable {
+    case openSettings
+    case setUpAgents
+
+    var label: String {
+        switch self {
+        case .openSettings: return "Open Settings…"
+        case .setUpAgents: return "Set Up…"
+        }
+    }
+}
+
 struct Banner: Identifiable, Equatable {
     let id = UUID()
     var kind: BannerKind
     var title: String
     var message: String
-    var code: String?
-    var command: String?
+    var action: BannerAction?
 }
 
 /// One row of an in-progress import, so a playlist shows its own progress
@@ -90,7 +102,7 @@ final class AppState {
             allVideos = []
             briefs = [:]
             briefIDs = []
-            for task in briefTasks.values { task.cancel() }
+            for task in briefTasks.values { task.task.cancel() }
             briefTasks = [:]
             queuedBriefs = []
             writingBriefs = [:]
@@ -178,6 +190,7 @@ final class AppState {
     var showAddSheet = false
     var addVideoURL = ""
     var showFollowSheet = false
+    var showSetupSheet = false
     /// A saved video waiting for remove confirmation.
     var pendingRemoval: String?
 
@@ -190,6 +203,13 @@ final class AppState {
     var feeds: [String: PublicChannelFeed] = [:]
     var failedFeeds: Set<String> = []
     var isLoadingFeeds = false
+    /// When feeds were last fetched, so returning to the app can check again.
+    private var lastFeedRefresh: Date?
+    /// Channel ID → title from the last successful fetch, so the sidebar can
+    /// name channels while offline.
+    private var channelTitles: [String: String] {
+        didSet { UserDefaults.standard.set(channelTitles, forKey: Self.channelTitlesKey) }
+    }
     var savingIDs: Set<String> = []
 
     // MARK: Briefs
@@ -199,14 +219,20 @@ final class AppState {
     /// Video ID → when its brief started, for elapsed-time feedback.
     var writingBriefs: [String: Date] = [:]
     var briefErrors: [String: String] = [:]
-    private var briefTasks: [String: Task<Void, Never>] = [:]
+    /// The running brief per video. The token tells a finished task whether
+    /// its slot still belongs to it after a cancel and a rewrite.
+    private var briefTasks: [String: (token: UUID, task: Task<Void, Never>)] = [:]
     /// Videos waiting for a free agent slot, oldest first.
     var queuedBriefs: [String] = []
     private let maxConcurrentBriefs = 2
     /// Empty means Automatic: an installed agent, else a saved API key.
     /// Otherwise a `BriefAgent` or `BriefAPIProvider` raw value.
     var briefAgentChoice: String {
-        didSet { UserDefaults.standard.set(briefAgentChoice, forKey: Self.briefAgentKey) }
+        didSet {
+            UserDefaults.standard.set(briefAgentChoice, forKey: Self.briefAgentKey)
+            if resolvedBriefWriter != nil { clearNoWriterErrors() }
+            autoBriefNewUploads()
+        }
     }
     /// Providers with a key in the Keychain. Cached so views never query the
     /// Keychain while drawing; the keys themselves are read only to send a brief.
@@ -237,11 +263,18 @@ final class AppState {
     /// Resolved off the main thread: finding the bundled CLI may run
     /// `python3 --version`, which must never block a view update.
     private(set) var cliExecutable: String?
+    /// A ytmd command outside the app bundle and a skill an agent can read:
+    /// only then can a copied agent request work.
+    private(set) var agentHandoffReady = false
 
     func refreshCLIExecutable() async {
         let override = cliPath
-        let found = await Task.detached(priority: .userInitiated) { CLIIntegration.findExecutable(override: override) }.value
-        if cliPath == override { cliExecutable = found }
+        let (found, skill) = await Task.detached(priority: .userInitiated) {
+            (CLIIntegration.findExecutable(override: override), BundledCLI.skillInstalled(home: SetupCLI.home))
+        }.value
+        guard cliPath == override else { return }
+        cliExecutable = found
+        agentHandoffReady = found.map { !BundledCLI.isBundled($0) } == true && skill
     }
     var activeLibrary: String {
         let path = libraryPath.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -255,6 +288,7 @@ final class AppState {
     private static let selectionKey = "selectedVideoID"
     private static let channelsKey = "inboxFollowedChannels"
     private static let briefAgentKey = "briefAgent"
+    private static let channelTitlesKey = "inboxChannelTitles"
     private var searchTask: Task<Void, Never>?
 
     init() {
@@ -262,6 +296,7 @@ final class AppState {
         ytDlpPath = UserDefaults.standard.string(forKey: Self.ytDlpKey) ?? ""
         cliPath = UserDefaults.standard.string(forKey: "agentCLIPath") ?? ""
         briefAgentChoice = UserDefaults.standard.string(forKey: Self.briefAgentKey) ?? ""
+        channelTitles = UserDefaults.standard.dictionary(forKey: Self.channelTitlesKey) as? [String: String] ?? [:]
         savedAPIKeys = Set(BriefAPIProvider.allCases.filter(APIKeyStore.hasKey))
         autoBrief = UserDefaults.standard.object(forKey: "autoBrief") as? Bool ?? true
         autoBriefInbox = UserDefaults.standard.object(forKey: "autoBriefInbox") as? Bool ?? true
@@ -326,6 +361,14 @@ final class AppState {
     func refreshWhenActive() async {
         guard didStart, !isImporting, !isReloading else { return }
         await reload()
+        if let last = lastFeedRefresh, Date().timeIntervalSince(last) > 30 * 60 { await refreshFeeds() }
+    }
+
+    /// ⌘R: the library and new uploads from followed channels.
+    func refreshAll() async {
+        async let library: Void = reload()
+        async let uploads: Void = refreshFeeds()
+        _ = await (library, uploads)
     }
 
     func reload() async {
@@ -568,7 +611,14 @@ final class AppState {
         feeds[channel]?.videos.sorted { $0.published > $1.published } ?? []
     }
 
-    func channelName(_ id: String) -> String { feeds[id]?.title ?? "Channel" }
+    func channelName(_ id: String) -> String { feeds[id]?.title ?? channelTitles[id] ?? "Channel" }
+
+    /// Every followed feed failed: almost always no connection.
+    var allFeedsFailed: Bool { !channels.isEmpty && failedFeeds.isSuperset(of: channels) }
+
+    private func remember(_ feed: PublicChannelFeed) {
+        if !feed.title.isEmpty, channelTitles[feed.id] != feed.title { channelTitles[feed.id] = feed.title }
+    }
 
     func refreshFeeds() async {
         let ids = channels
@@ -579,9 +629,16 @@ final class AppState {
             for id in ids { group.addTask { (id, try? await PublicChannelFeed.fetch(id)) } }
             for await (id, feed) in group {
                 guard channels.contains(id) else { continue }
-                if let feed { feeds[id] = feed; failedFeeds.remove(id) } else { failedFeeds.insert(id) }
+                if let feed {
+                    feeds[id] = feed
+                    failedFeeds.remove(id)
+                    remember(feed)
+                } else {
+                    failedFeeds.insert(id)
+                }
             }
         }
+        lastFeedRefresh = Date()
         autoBriefNewUploads()
     }
 
@@ -594,6 +651,7 @@ final class AppState {
         channels.append(id)
         feeds[id] = feed
         failedFeeds.remove(id)
+        remember(feed)
         // The first follow should produce verdicts now, not at the next refresh.
         autoBriefNewUploads()
     }
@@ -602,13 +660,15 @@ final class AppState {
         channels.removeAll { $0 == id }
         feeds[id] = nil
         failedFeeds.remove(id)
+        channelTitles[id] = nil
         if destination == .channel(id) { destination = .inbox }
     }
 
     /// One-click save from the Inbox: captions are fetched, then a brief is
-    /// written in the background. No sheet, no form.
-    func save(_ video: InboxVideo, quietly: Bool = false) async {
-        guard !savingIDs.contains(video.id), !isSaved(video.id) else { return }
+    /// written in the background. No sheet, no form. Returns the failure, if any.
+    @discardableResult
+    func save(_ video: InboxVideo, quietly: Bool = false) async -> Error? {
+        guard !savingIDs.contains(video.id), !isSaved(video.id) else { return nil }
         savingIDs.insert(video.id)
         defer { savingIDs.remove(video.id) }
         do {
@@ -617,9 +677,17 @@ final class AppState {
             await loadDoctor()
             if autoBrief { writeBrief(for: video.id) }
             if selection == video.id { await loadDetail(id: video.id) }
+            return nil
         } catch {
             if !quietly { report(error, title: "Couldn’t save “\(video.title)”") }
+            return error
         }
+    }
+
+    /// ⌘S: save the open feed video.
+    var saveableVideo: InboxVideo? {
+        guard let id = path.last, !isSaved(id), !savingIDs.contains(id) else { return nil }
+        return inboxVideo(id)
     }
 
     // MARK: Briefs
@@ -635,6 +703,8 @@ final class AppState {
             try APIKeyStore.save(key, for: provider)
             savedAPIKeys = Set(BriefAPIProvider.allCases.filter(APIKeyStore.hasKey))
             clearNoWriterErrors()
+            // The Inbox should start filling in now, not at the next refresh.
+            autoBriefNewUploads()
         } catch {
             report(error, title: "Couldn’t save the key")
         }
@@ -701,7 +771,8 @@ final class AppState {
         writingBriefs[id] = Date()
         let library = activeLibrary
         let request = request("transcript").with("video", id).document
-        briefTasks[id] = Task { [weak self] in
+        let token = UUID()
+        let task = Task { [weak self] in
             var result: Result<Brief, Error>
             do {
                 let payload: TranscriptPayload = try await Engine.shared.call(request)
@@ -718,7 +789,8 @@ final class AppState {
                 case .agent(let agent, let executable):
                     brief = try await BriefWriter.write(source: source, agent: agent, executable: executable)
                 case .api(let provider):
-                    guard let key = APIKeyStore.key(provider) else { throw BriefError.noAgent }
+                    // Off the main thread: macOS may ask for Keychain access.
+                    let key = try await Task.detached(priority: .userInitiated) { try APIKeyStore.readKey(provider) }.value
                     brief = try await BriefWriter.write(source: source, provider: provider, key: key)
                 }
                 try BriefStore(library: library).save(brief)
@@ -727,14 +799,17 @@ final class AppState {
                 result = .failure(error)
             }
             guard let self else { return }
-            // A library switch already cleared the slots; don't touch the new library's state.
-            guard self.activeLibrary == library else { return }
+            // A library switch (or a newer brief for this video) owns the slot now.
+            guard self.activeLibrary == library, self.briefTasks[id]?.token == token else { return }
             switch result {
             case .success(let brief):
                 self.briefs[id] = brief
                 self.briefIDs.insert(id)
             case .failure(IntegrationError.cancelled):
                 break
+            case .failure(let error as APIKeyStore.ReadError):
+                if error.isMissing { self.savedAPIKeys.remove(error.provider) }
+                self.briefErrors[id] = error.localizedDescription
             case .failure(let error):
                 self.briefErrors[id] = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
@@ -742,6 +817,7 @@ final class AppState {
             self.briefTasks[id] = nil
             self.drainBriefQueue()
         }
+        briefTasks[id] = (token, task)
     }
 
     /// Queue briefs for every saved video that doesn't have one.
@@ -754,8 +830,9 @@ final class AppState {
     var missingBriefCount: Int { allVideos.filter { briefs[$0.id] == nil }.count }
 
     func cancelBrief(for id: String) {
+        stoppedBriefs.insert(id)
         queuedBriefs.removeAll { $0 == id }
-        briefTasks[id]?.cancel()
+        briefTasks[id]?.task.cancel()
     }
 
     func isQueued(_ id: String) -> Bool { queuedBriefs.contains(id) }
@@ -768,18 +845,18 @@ final class AppState {
         guard let video = transcript?.video else { return }
         let handoff = AgentHandoff(videoID: video.id, library: activeLibrary)
         copy(handoff.prompt(executable: cliExecutable ?? "ytmd"))
-        banner = Banner(kind: .success, title: "Request copied", message: "Paste it into your agent. It needs the ytmd CLI and skill; set them up in Settings → Advanced.")
+        banner = Banner(kind: .success, title: "Request copied", message: "Paste it into your coding agent.")
     }
 
     func copyEvidenceLink(_ passage: Passage) {
         guard let id = transcript?.video.id, let link = EvidenceLink(videoID: id, seconds: passage.start) else { return }
         copy(link.url.absoluteString)
-        banner = Banner(kind: .success, title: "Local evidence link copied", message: "Opens this saved passage in ytmd for Mac. It does not share your captions.")
+        banner = Banner(kind: .success, title: "Link copied", message: "Opens this moment in ytmd on this Mac. It doesn’t share your captions.")
     }
 
     func receiveEvidenceURL(_ url: URL) {
         guard let link = EvidenceLink(url: url) else {
-            banner = Banner(kind: .error, title: "Invalid evidence link", message: "Use ytmd://video/VIDEO_ID?t=SECONDS. Links can only open saved videos in the current library.")
+            banner = Banner(kind: .error, title: "That link isn’t for a saved video", message: "ytmd links open videos saved in this library.")
             return
         }
         // Without a timestamp, a link opens the video's brief.
@@ -916,8 +993,8 @@ final class AppState {
     // MARK: Errors
 
     private func report(_ error: Error, title: String) {
-        if let body = error as? EngineErrorBody {
-            banner = Banner(kind: .error, title: title, message: body.message, code: body.code, command: body.suggestedCommand)
+        if let body = error as? EngineErrorBody, body.code == "missing_dependency" {
+            banner = Banner(kind: .error, title: "yt-dlp isn’t available", message: "ytmd needs it to read captions.", action: .openSettings)
         } else {
             banner = Banner(kind: .error, title: title, message: error.localizedDescription)
         }
@@ -926,7 +1003,7 @@ final class AppState {
     func chooseLibraryFolder() {
         let panel = NSOpenPanel()
         panel.title = "Choose a ytmd library folder"
-        panel.message = "The folder holding ytmd.db and its generated Markdown."
+        panel.message = "The folder holding your saved captions and briefs."
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
@@ -942,7 +1019,7 @@ final class AppState {
     func chooseYtDlpBinary() {
         let panel = NSOpenPanel()
         panel.title = "Choose the yt-dlp executable"
-        panel.message = "Leave empty to search PATH, /opt/homebrew/bin, and /usr/local/bin."
+        panel.message = "Without a choice, ytmd uses its own bundled copy, then PATH, /opt/homebrew/bin, and /usr/local/bin."
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = false
@@ -958,22 +1035,46 @@ final class AppState {
     /// Most new uploads saved and briefed per feed refresh, so a burst of
     /// uploads never floods the agent.
     private static let autoBriefBatch = 6
+    /// Uploads in an automatic batch that hasn't reached them yet.
+    private var pendingAutoSaves: Set<String> = []
+    /// Briefs you stopped; automatic briefing leaves them alone this launch.
+    private var stoppedBriefs: Set<String> = []
+
+    /// Engine failures that will not change on retry, so the Inbox stops trying.
+    private static let finalSaveFailures: Set<String> = [
+        "captions_unavailable", "not_found", "video_unavailable", "unavailable",
+        "invalid_captions", "invalid_video", "authentication_required",
+    ]
 
     /// When `autoBriefInbox` is on, saves and briefs this week's unsaved Inbox
     /// uploads, oldest first, through `save(_:)`, which queues the brief.
+    /// Saved uploads whose brief hasn't been tried this launch are queued too,
+    /// so a network blip never leaves a row without a verdict for good.
     func autoBriefNewUploads() {
         guard autoBriefInbox, autoBrief, resolvedBriefWriter != nil else { return }
-        var attempted = Self.autoAttempted
-        let batch = inboxVideos.reversed()
-            .filter { !isSaved($0.id) && !savingIDs.contains($0.id) && !attempted.contains($0.id) }
+        let attempted = Self.autoAttempted
+        let recent = inboxVideos.reversed()
+        for video in recent where isSaved(video.id) && briefs[video.id] == nil && briefErrors[video.id] == nil
+            && writingBriefs[video.id] == nil && !queuedBriefs.contains(video.id) && !stoppedBriefs.contains(video.id)
+            && attempted.contains(video.id) {
+            writeBrief(for: video.id)
+        }
+        let batch = recent
+            .filter { !isSaved($0.id) && !savingIDs.contains($0.id) && !pendingAutoSaves.contains($0.id) && !attempted.contains($0.id) }
             .prefix(Self.autoBriefBatch)
         guard !batch.isEmpty else { return }
-        // Remember before trying: a video without captions or one you removed
-        // is never retried automatically, and never blocks newer uploads.
-        for video in batch { attempted.insert(video.id) }
-        Self.autoAttempted = attempted
+        for video in batch { pendingAutoSaves.insert(video.id) }
         Task {
-            for video in batch { await save(video, quietly: true) }
+            for video in batch {
+                let error = await save(video, quietly: true)
+                pendingAutoSaves.remove(video.id)
+                // Remembered once saved (so removing it later sticks) or when
+                // the video itself can't be saved; a temporary failure retries
+                // at the next refresh.
+                if error == nil || (error as? EngineErrorBody).map({ Self.finalSaveFailures.contains($0.code) }) == true {
+                    Self.autoAttempted.insert(video.id)
+                }
+            }
         }
     }
 

@@ -126,7 +126,7 @@ struct PassageRow: View {
         .contextMenu {
             Button("Copy Passage") { state.copyPassage(passage) }
             Button("Copy as Quote with Link") { state.copyCitation(passage, title: title) }
-            Button("Copy Local Evidence Link") { state.copyEvidenceLink(passage) }
+            Button("Copy Link to This Moment") { state.copyEvidenceLink(passage) }
             Divider()
             Button("Play from \(Format.timestamp(passage.start))") { state.seek(to: passage.start) }
             if let url = URL(string: passage.url) {
