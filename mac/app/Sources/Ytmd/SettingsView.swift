@@ -37,11 +37,18 @@ struct SettingsView: View {
                     Text(agent.executable() == nil ? "\(agent.label) (not installed)" : agent.label)
                         .tag(agent.rawValue)
                 }
+                Divider()
+                ForEach(BriefAPIProvider.allCases) { provider in
+                    Text(provider.choiceLabel).tag(provider.rawValue)
+                }
+            }
+            if case .api(let provider) = state.briefWriterChoice {
+                APIKeyField(provider: provider)
             }
             Toggle("Write a brief whenever I save a video", isOn: $state.autoBrief)
             Toggle("Save and brief new uploads from channels I follow", isOn: $state.autoBriefInbox)
                 .disabled(!state.autoBrief)
-            note("Your agent reads only the saved captions, with its tools turned off, and prints a brief. Nothing is uploaded by ytmd.")
+            note(privacyNote)
         }
     }
 
@@ -101,7 +108,52 @@ struct SettingsView: View {
     }
 
     private var automaticLabel: String {
-        BriefAgent.resolve(preferred: nil).map { "Automatic (\($0.0.label))" } ?? "Automatic (none found)"
+        BriefBackend.resolve(.automatic, hasKey: { state.savedAPIKeys.contains($0) })
+            .map { "Automatic (\($0.label))" } ?? "Automatic (none found)"
+    }
+
+    /// Says where the captions go for the writer that will actually be used.
+    private var privacyNote: String {
+        switch state.resolvedBriefWriter {
+        case .api(let provider)?:
+            return "The saved captions of each video you brief are sent to \(provider.vendor) with your key. Nothing else leaves your Mac."
+        case .agent?:
+            return "Your agent reads only the saved captions, with its tools turned off, and prints a brief. ytmd uploads nothing itself."
+        case nil:
+            return "Install Pi, Claude Code, or Codex, or choose an API key above. Until then the Inbox works without briefs."
+        }
+    }
+}
+
+/// Paste, save, or remove one provider's key. The saved key is never shown
+/// again; it lives only in the Keychain.
+private struct APIKeyField: View {
+    @Environment(AppState.self) private var state
+    let provider: BriefAPIProvider
+    @State private var draft = ""
+
+    var body: some View {
+        LabeledContent("\(provider.vendor) key") {
+            HStack(spacing: 8) {
+                if state.savedAPIKeys.contains(provider) {
+                    Text("Saved in Keychain").font(.callout).foregroundStyle(Theme.muted)
+                    Button("Remove") { state.removeAPIKey(for: provider) }
+                } else {
+                    SecureField("Paste key", text: $draft)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 260)
+                        .onSubmit(save)
+                    Button("Save", action: save)
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .onChange(of: provider) { draft = "" }
+    }
+
+    private func save() {
+        state.saveAPIKey(draft, for: provider)
+        draft = ""
     }
 }
 

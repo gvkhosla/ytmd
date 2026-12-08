@@ -87,7 +87,7 @@ struct LibraryView: View {
             summary: "\(state.allVideos.count) saved · \(briefed) with briefs",
             sections: Digest.sections(items)
         ) {
-            if state.missingBriefCount > 0, state.resolvedBriefAgent != nil, state.queuedBriefs.isEmpty, state.writingBriefs.isEmpty {
+            if state.missingBriefCount > 0, state.resolvedBriefWriter != nil, state.queuedBriefs.isEmpty, state.writingBriefs.isEmpty {
                 Button("Brief \(state.missingBriefCount) more") { state.writeMissingBriefs() }
                     .buttonStyle(.plain)
                     .font(Theme.Fonts.callout.weight(.medium))

@@ -203,10 +203,14 @@ final class AppState {
     /// Videos waiting for a free agent slot, oldest first.
     var queuedBriefs: [String] = []
     private let maxConcurrentBriefs = 2
-    /// Empty means the first installed agent.
+    /// Empty means Automatic: an installed agent, else a saved API key.
+    /// Otherwise a `BriefAgent` or `BriefAPIProvider` raw value.
     var briefAgentChoice: String {
         didSet { UserDefaults.standard.set(briefAgentChoice, forKey: Self.briefAgentKey) }
     }
+    /// Providers with a key in the Keychain. Cached so views never query the
+    /// Keychain while drawing; the keys themselves are read only to send a brief.
+    private(set) var savedAPIKeys: Set<BriefAPIProvider> = []
 
     // MARK: Agent integration
 
@@ -258,6 +262,7 @@ final class AppState {
         ytDlpPath = UserDefaults.standard.string(forKey: Self.ytDlpKey) ?? ""
         cliPath = UserDefaults.standard.string(forKey: "agentCLIPath") ?? ""
         briefAgentChoice = UserDefaults.standard.string(forKey: Self.briefAgentKey) ?? ""
+        savedAPIKeys = Set(BriefAPIProvider.allCases.filter(APIKeyStore.hasKey))
         autoBrief = UserDefaults.standard.object(forKey: "autoBrief") as? Bool ?? true
         autoBriefInbox = UserDefaults.standard.object(forKey: "autoBriefInbox") as? Bool ?? true
         var seen = Set<String>()
@@ -617,8 +622,32 @@ final class AppState {
 
     // MARK: Briefs
 
-    var briefAgent: BriefAgent? { BriefAgent(rawValue: briefAgentChoice) }
-    var resolvedBriefAgent: BriefAgent? { BriefAgent.resolve(preferred: briefAgent)?.0 }
+    var briefWriterChoice: BriefWriterChoice { BriefWriterChoice(briefAgentChoice) }
+    /// The agent or API that will write the next brief, or nil if none can.
+    var resolvedBriefWriter: BriefBackend? {
+        BriefBackend.resolve(briefWriterChoice, hasKey: { self.savedAPIKeys.contains($0) })
+    }
+
+    func saveAPIKey(_ key: String, for provider: BriefAPIProvider) {
+        do {
+            try APIKeyStore.save(key, for: provider)
+            savedAPIKeys = Set(BriefAPIProvider.allCases.filter(APIKeyStore.hasKey))
+            clearNoWriterErrors()
+        } catch {
+            report(error, title: "Couldn’t save the key")
+        }
+    }
+
+    func removeAPIKey(for provider: BriefAPIProvider) {
+        APIKeyStore.remove(provider)
+        savedAPIKeys.remove(provider)
+    }
+
+    /// Once a writer exists, "nothing can write briefs" is no longer true.
+    private func clearNoWriterErrors() {
+        let stale = BriefError.noAgent.localizedDescription
+        briefErrors = briefErrors.filter { $0.value != stale }
+    }
 
     func brief(for id: String) -> Brief? { briefs[id] }
 
@@ -655,18 +684,18 @@ final class AppState {
     private func drainBriefQueue() {
         while writingBriefs.count < maxConcurrentBriefs, let id = queuedBriefs.first {
             queuedBriefs.removeFirst()
-            guard let (agent, executable) = BriefAgent.resolve(preferred: briefAgent) else {
+            guard let writer = resolvedBriefWriter else {
                 let message = BriefError.noAgent.localizedDescription
                 briefErrors[id] = message
                 for queued in queuedBriefs { briefErrors[queued] = message }
                 queuedBriefs = []
                 return
             }
-            startBrief(id, agent: agent, executable: executable)
+            startBrief(id, writer: writer)
         }
     }
 
-    private func startBrief(_ id: String, agent: BriefAgent, executable: String) {
+    private func startBrief(_ id: String, writer: BriefBackend) {
         writingBriefs[id] = Date()
         let library = activeLibrary
         let request = request("transcript").with("video", id).document
@@ -682,7 +711,14 @@ final class AppState {
                     chapters: payload.video.chapters.map { ($0.start, $0.title) },
                     passages: payload.passages.map { .init(start: $0.start, text: $0.text) }
                 )
-                let brief = try await BriefWriter.write(source: source, agent: agent, executable: executable)
+                let brief: Brief
+                switch writer {
+                case .agent(let agent, let executable):
+                    brief = try await BriefWriter.write(source: source, agent: agent, executable: executable)
+                case .api(let provider):
+                    guard let key = APIKeyStore.key(provider) else { throw BriefError.noAgent }
+                    brief = try await BriefWriter.write(source: source, provider: provider, key: key)
+                }
                 try BriefStore(library: library).save(brief)
                 result = .success(brief)
             } catch {
@@ -924,7 +960,7 @@ final class AppState {
     /// When `autoBriefInbox` is on, saves and briefs this week's unsaved Inbox
     /// uploads, oldest first, through `save(_:)`, which queues the brief.
     func autoBriefNewUploads() {
-        guard autoBriefInbox, autoBrief, resolvedBriefAgent != nil else { return }
+        guard autoBriefInbox, autoBrief, resolvedBriefWriter != nil else { return }
         var attempted = Self.autoAttempted
         let batch = inboxVideos.reversed()
             .filter { !isSaved($0.id) && !savingIDs.contains($0.id) && !attempted.contains($0.id) }

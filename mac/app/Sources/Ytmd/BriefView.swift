@@ -15,7 +15,7 @@ struct BriefView: View {
                 state.cancelBrief(for: video.id)
             }
         } else if let started = state.writingBriefs[video.id] {
-            BriefProgress(started: started, agent: state.resolvedBriefAgent?.label ?? "Your agent") {
+            BriefProgress(started: started, agent: state.resolvedBriefWriter?.label ?? "Your agent") {
                 state.cancelBrief(for: video.id)
             }
         } else {

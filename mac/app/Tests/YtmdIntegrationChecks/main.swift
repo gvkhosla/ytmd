@@ -25,7 +25,117 @@ let briefSource = BriefSource(
         .init(start: 90, text: "Thanks for listening."),
     ])
 
+/// Answers every request with a canned response and remembers what was sent.
+final class FakeTransport: BriefTransport, @unchecked Sendable {
+    let status: Int
+    let body: Data
+    let error: Error?
+    private(set) var sent: [URLRequest] = []
+    init(status: Int = 200, body: String = "", error: Error? = nil) {
+        self.status = status; self.body = Data(body.utf8); self.error = error
+    }
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        sent.append(request)
+        if let error { throw error }
+        return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+let fakeKey = "sk-test-SECRET-1234567890"
+let briefJSON = #"{"summary":"S","verdict":"skim","points":[{"seconds":60,"title":"T","detail":"","quote":"is now the bottleneck for every team"}]}"#
+
+func jsonString(_ value: String) -> String {
+    String(decoding: try! JSONSerialization.data(withJSONObject: [value]), as: UTF8.self).dropFirst().dropLast().description
+}
+
 var checks: [(String, () async throws -> Void)] = [
+    ("API brief requests carry the key only in headers, with bounded output", {
+        let prompt = BriefWriter.prompt(for: briefSource).prompt
+        let anthropic = BriefAPI.request(.anthropic, key: fakeKey, prompt: prompt)
+        try expect(anthropic.url?.absoluteString == "https://api.anthropic.com/v1/messages" && anthropic.httpMethod == "POST")
+        try expect(anthropic.value(forHTTPHeaderField: "x-api-key") == fakeKey)
+        try expect(anthropic.value(forHTTPHeaderField: "anthropic-version") == "2023-06-01")
+        try expect(anthropic.value(forHTTPHeaderField: "Content-Type") == "application/json")
+        try expect(anthropic.timeoutInterval == BriefAPI.timeout)
+        let a = try JSONSerialization.jsonObject(with: anthropic.httpBody!) as! [String: Any]
+        try expect(a["model"] as? String == BriefAPIProvider.anthropic.defaultModel)
+        try expect(a["max_tokens"] as? Int == BriefAPIProvider.anthropic.maxOutputTokens)
+        let am = a["messages"] as! [[String: Any]]
+        try expect(am.count == 1 && am[0]["role"] as? String == "user" && am[0]["content"] as? String == prompt, "same prompt as agents")
+
+        let openai = BriefAPI.request(.openai, key: fakeKey, prompt: prompt, model: "custom-model")
+        try expect(openai.url?.absoluteString == "https://api.openai.com/v1/chat/completions")
+        try expect(openai.value(forHTTPHeaderField: "Authorization") == "Bearer \(fakeKey)")
+        try expect(openai.value(forHTTPHeaderField: "x-api-key") == nil)
+        let o = try JSONSerialization.jsonObject(with: openai.httpBody!) as! [String: Any]
+        try expect(o["model"] as? String == "custom-model")
+        try expect(o["max_completion_tokens"] as? Int == BriefAPIProvider.openai.maxOutputTokens)
+        try expect((o["messages"] as! [[String: Any]])[0]["content"] as? String == prompt)
+        for request in [anthropic, openai] {
+            try expect(!String(decoding: request.httpBody!, as: UTF8.self).contains(fakeKey), "key never in the body")
+            try expect(!request.url!.absoluteString.contains(fakeKey), "key never in the URL")
+        }
+    }),
+    ("API brief responses are extracted and run through the same quote checks", {
+        let anthropicBody = #"{"content":[{"type":"text","text":"Here: "},{"type":"text","text":\#(jsonString(briefJSON))}],"stop_reason":"end_turn"}"#
+        let fake = FakeTransport(body: anthropicBody)
+        let brief = try await BriefWriter.write(source: briefSource, provider: .anthropic, key: fakeKey, transport: fake)
+        try expect(fake.sent.count == 1)
+        try expect(brief.agent == "Anthropic API" && brief.verdict == .skim)
+        try expect(brief.points.first?.verified == true && brief.points.first?.seconds == 60)
+
+        let openaiBody = #"{"choices":[{"index":0,"message":{"role":"assistant","content":\#(jsonString(briefJSON))}}]}"#
+        let viaOpenAI = try await BriefWriter.write(source: briefSource, provider: .openai, key: fakeKey, transport: FakeTransport(body: openaiBody))
+        try expect(viaOpenAI.agent == "OpenAI API" && viaOpenAI.points.first?.verified == true)
+
+        for empty in [#"{"content":[]}"#, "not json", #"{"choices":[{"message":{"content":"no json here"}}]}"#] {
+            do { _ = try await BriefWriter.write(source: briefSource, provider: .openai, key: fakeKey, transport: FakeTransport(body: empty)); throw CheckFailure(description: "accepted: \(empty)") }
+            catch let error as BriefError { try expect(error == .unreadable) }
+        }
+        let silent = FakeTransport(body: anthropicBody)
+        let none = BriefSource(videoID: videoID, title: "t", channel: "", duration: nil, chapters: [], passages: [])
+        do { _ = try await BriefWriter.write(source: none, provider: .anthropic, key: fakeKey, transport: silent); throw CheckFailure(description: "no captions accepted") }
+        catch let error as BriefError { try expect(error == .noCaptions && silent.sent.isEmpty, "nothing sent without captions") }
+    }),
+    ("API brief failures are explained without leaking the key", {
+        let echo = #"{"error":{"message":"bad key \#(fakeKey)"}}"#
+        let cases: [(Int, String)] = [(401, "rejected the API key"), (403, "rejected the API key"), (429, "rate limit"), (503, "HTTP 503"), (400, "bad key •••")]
+        for (status, phrase) in cases {
+            do { _ = try await BriefWriter.write(source: briefSource, provider: .anthropic, key: fakeKey, transport: FakeTransport(status: status, body: echo)); throw CheckFailure(description: "HTTP \(status) accepted") }
+            catch BriefError.agentFailed(let message) {
+                try expect(message.contains(phrase), "\(status): \(message)")
+                try expect(!message.contains(fakeKey), "key leaked for HTTP \(status)")
+            }
+        }
+        let offline = URLError(.notConnectedToInternet, userInfo: [NSURLErrorFailingURLStringErrorKey: "https://x/?k=\(fakeKey)", NSLocalizedDescriptionKey: "offline \(fakeKey)"])
+        for (error, phrase) in [(offline, "internet connection"), (URLError(.timedOut), "took longer"), (URLError(.secureConnectionFailed, userInfo: [NSLocalizedDescriptionKey: "tls \(fakeKey)"]), "Couldn’t reach api.openai.com")] {
+            do { _ = try await BriefWriter.write(source: briefSource, provider: .openai, key: fakeKey, transport: FakeTransport(error: error)); throw CheckFailure(description: "network error accepted") }
+            catch BriefError.agentFailed(let message) {
+                try expect(message.contains(phrase) && !message.contains(fakeKey), message)
+            }
+        }
+        do { _ = try await BriefWriter.write(source: briefSource, provider: .openai, key: fakeKey, transport: FakeTransport(error: URLError(.cancelled))); throw CheckFailure(description: "cancel accepted") }
+        catch IntegrationError.cancelled {}
+    }),
+    ("brief writer resolution: agent first, then a saved key, else none", {
+        let fm = FileManager.default, dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let empty = ["PATH": dir.path]
+        try expect(BriefBackend.resolve(.automatic, environment: empty, hasKey: { _ in false }) == nil)
+        try expect(BriefBackend.resolve(.automatic, environment: empty, hasKey: { $0 == .openai }) == .api(.openai))
+        try expect(BriefBackend.resolve(.automatic, environment: empty, hasKey: { _ in true }) == .api(.anthropic))
+        try expect(BriefBackend.resolve(.api(.openai), environment: empty, hasKey: { _ in false }) == nil, "explicit provider needs its key")
+        let codex = dir.appendingPathComponent("codex")
+        try "#!/bin/sh\n".write(to: codex, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: codex.path)
+        try expect(BriefBackend.resolve(.automatic, environment: empty, hasKey: { _ in true }) == .agent(.codex, executable: codex.path))
+        try expect(BriefBackend.resolve(.api(.anthropic), environment: empty, hasKey: { _ in true }) == .api(.anthropic), "explicit provider wins over agents")
+        for choice in [BriefWriterChoice.automatic, .agent(.claude), .api(.openai)] {
+            try expect(BriefWriterChoice(choice.stored) == choice)
+        }
+        try expect(BriefError.noAgent.localizedDescription.contains("API key") && BriefError.noAgent.localizedDescription.contains("Codex"))
+    }),
     ("brief reply is parsed, quotes verified across passages, times snapped", {
         let reply = """
         Sure! ```json

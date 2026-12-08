@@ -91,10 +91,10 @@ public enum BriefError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .noAgent: return "No coding agent found. Install Pi, Claude Code, or Codex, or choose one in Settings → Briefs."
+        case .noAgent: return "Nothing can write briefs yet: install Pi, Claude Code, or Codex, or paste an Anthropic or OpenAI API key in Settings → Briefs."
         case .noCaptions: return "This video has no saved caption text to brief."
         case .agentFailed(let message): return message
-        case .unreadable: return "The agent replied, but not with a brief ytmd could read. Try again, or pick a different agent in Settings."
+        case .unreadable: return "The reply wasn’t a brief ytmd could read. Try again, or pick a different writer in Settings → Briefs."
         }
     }
 }
