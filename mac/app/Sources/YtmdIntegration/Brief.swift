@@ -19,6 +19,14 @@ public struct Brief: Codable, Sendable, Equatable {
         /// punctuation) in the saved captions.
         public var verified: Bool
         public var id: String { "\(seconds)-\(title)" }
+
+        public init(seconds: Double, title: String, detail: String, quote: String, verified: Bool) {
+            self.seconds = seconds
+            self.title = title
+            self.detail = detail
+            self.quote = quote
+            self.verified = verified
+        }
     }
 
     public var videoID: String
@@ -117,12 +125,21 @@ public enum BriefAgent: String, CaseIterable, Identifiable, Sendable, Codable {
 
     /// Tools are disabled and nothing is persisted: the agent only reads the
     /// prompt on stdin and prints an answer.
-    public var arguments: [String] {
+    public var arguments: [String] { arguments(streaming: false) }
+
+    /// Claude Code can print the reply as it is written (`stream-json`).
+    /// `codex exec --json` only reports the finished message, and Pi prints text.
+    public var canStream: Bool { self == .claude }
+
+    /// `streaming` switches Claude Code to JSON events with partial text.
+    public func arguments(streaming: Bool) -> [String] {
         switch self {
         case .pi: return ["-p", "--no-tools", "--no-session"]
-        case .claude: return ["-p", "--tools", "", "--no-session-persistence", "--output-format", "text", "--effort", "low"]
-        // Low reasoning effort: a brief is reading, not problem solving, and
-        // it saves seconds of startup per brief.
+        case .claude:
+            let output = streaming ? ["stream-json", "--include-partial-messages", "--verbose"] : ["text"]
+            return ["-p", "--tools", "", "--no-session-persistence", "--output-format"] + output + ["--effort", "low"]
+        // Low reasoning effort for briefs and Ask: both are reading, not
+        // problem solving, and it saves seconds of startup per run.
         case .codex: return ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "-c", "model_reasoning_effort=low", "-"]
         }
     }
@@ -343,43 +360,26 @@ public enum BriefWriter {
 
     /// `checking` runs when the reply is in and its quotes are being verified.
     public static func write(source: BriefSource, agent: BriefAgent, executable: String, timeout: TimeInterval = 300, checking: (@Sendable () async -> Void)? = nil) async throws -> Brief {
+        try await write(source: source, with: .agent(agent, executable: executable), timeout: timeout, checking: checking)
+    }
+
+    /// Writes a brief with any writer: the same prompt and checks for all.
+    public static func write(source: BriefSource, with writer: PromptWriter, timeout: TimeInterval = 300, transport: BriefTransport = URLSessionBriefTransport.shared, checking: (@Sendable () async -> Void)? = nil) async throws -> Brief {
         guard !source.passages.isEmpty else { throw BriefError.noCaptions }
         let (prompt, truncatedAt) = prompt(for: source)
-        let result: CommandResult
-        do {
-            result = try await CommandRunner.run(
-                executable: executable,
-                arguments: agent.arguments,
-                environment: BriefAgent.environment(),
-                timeout: timeout,
-                input: Data(prompt.utf8),
-                outputLimit: 4_000_000
-            )
-        } catch IntegrationError.timedOut {
-            throw BriefError.agentFailed("\(agent.label) took longer than \(Int(timeout / 60)) minutes. Try again, or choose a faster agent in Settings.")
-        }
-        let output = String(decoding: result.stdout, as: UTF8.self)
-        guard result.status == 0 else {
-            let stderr = String(decoding: result.stderr, as: UTF8.self)
-            if let service = SubscriptionService(agent: agent), SubscriptionService.looksSignedOut(stderr + "\n" + output) {
-                throw BriefError.signedOut(service)
-            }
-            let detail = stderr
-                .split(separator: "\n").map(String.init).filter { !$0.contains("hook") }.suffix(2).joined(separator: " ")
-            throw BriefError.agentFailed("\(agent.label) stopped with an error\(detail.isEmpty ? "." : ": " + detail)")
-        }
+        let output = try await PromptRunner.run(prompt, with: writer, timeout: timeout, transport: transport)
         await checking?()
-        return try parse(output, source: source, agent: agent.label, truncatedAt: truncatedAt)
+        return try parse(output, source: source, agent: writer.label, truncatedAt: truncatedAt)
     }
 }
 
 /// Case-, punctuation- and whitespace-insensitive lookup of quotes, allowing a
 /// quote to span two neighbouring passages.
-struct QuoteIndex {
+public struct QuoteIndex: Sendable {
     private let starts: [Double]
     private let windows: [String]
 
-    init(_ passages: [BriefSource.Passage]) {
+    public init(_ passages: [BriefSource.Passage]) {
         starts = passages.map(\.start)
         let normalized = passages.map { Self.normalize($0.text) }
         windows = normalized.indices.map { i in
@@ -395,15 +395,31 @@ struct QuoteIndex {
     }
 
     /// Start of the passage containing the quote closest to `near`, or nil.
-    func locate(_ quote: String, near seconds: Double) -> Double? {
+    public func locate(_ quote: String, near seconds: Double) -> Double? {
         let needle = Self.normalize(quote)
         guard needle.split(separator: " ").count >= 3 else { return nil }
         let matches = windows.indices.filter { windows[$0].contains(needle) }
         return matches.map { starts[$0] }.min { abs($0 - seconds) < abs($1 - seconds) }
     }
 
+    /// For a quote that isn't verbatim: the start of the passage sharing the
+    /// most of its words (at least `threshold`), nearest `seconds` on ties.
+    public func bestMatch(_ quote: String, near seconds: Double, threshold: Double = 0.6) -> Double? {
+        let words = Set(Self.normalize(quote).split(separator: " ").map(String.init))
+        guard words.count >= 3 else { return nil }
+        var best: (score: Double, start: Double)?
+        for (index, window) in windows.enumerated() {
+            let present = Set(window.split(separator: " ").map(String.init))
+            let score = Double(words.intersection(present).count) / Double(words.count)
+            guard score >= threshold else { continue }
+            if let current = best, score < current.score || (score == current.score && abs(starts[index] - seconds) >= abs(current.start - seconds)) { continue }
+            best = (score, starts[index])
+        }
+        return best?.start
+    }
+
     /// The start of the passage playing at `seconds`.
-    func snap(_ seconds: Double) -> Double {
+    public func snap(_ seconds: Double) -> Double {
         starts.last(where: { $0 <= seconds + 0.001 }) ?? starts.first ?? 0
     }
 }

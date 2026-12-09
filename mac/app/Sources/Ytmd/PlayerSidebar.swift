@@ -1,8 +1,8 @@
 import SwiftUI
 import YtmdIntegration
 
-/// The video page's right column: the brief's moments, then the transcript
-/// following the playhead.
+/// The video page's right column: the brief's moments, Ask, then the
+/// transcript following the playhead.
 struct PlayerSidebar: View {
     @Environment(AppState.self) private var state
     let payload: TranscriptPayload
@@ -14,6 +14,7 @@ struct PlayerSidebar: View {
             if !stacked, let brief = state.brief(for: payload.video.id), !brief.points.isEmpty {
                 PlayerMoments(points: brief.points, videoID: payload.video.id)
             }
+            AskPanel(payload: payload, maxHistoryHeight: stacked ? Theme.Player.stackedTranscriptHeight : Theme.Player.askHistoryHeight)
             VStack(alignment: .leading, spacing: Theme.Metrics.compact) {
                 Text("Transcript").sectionLabelStyle()
                 PlayerTranscript(payload: payload)

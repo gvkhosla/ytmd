@@ -24,12 +24,13 @@ public enum IntegrationError: Error, LocalizedError {
 /// Direct argv execution, never a shell. File-backed output avoids pipe
 /// deadlocks; execution time and the amount of output read are bounded.
 public enum CommandRunner {
-    public static func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval = 12, input: Data? = nil, directory: URL? = nil, outputLimit: Int = 1_000_000) async throws -> CommandResult {
+    /// `onOutput` receives stdout as it is written, in order, for streaming replies.
+    public static func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval = 12, input: Data? = nil, directory: URL? = nil, outputLimit: Int = 1_000_000, onOutput: (@Sendable (Data) -> Void)? = nil) async throws -> CommandResult {
         let flag = CancelFlag()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .utility).async {
-                    do { continuation.resume(returning: try runSync(executable: executable, arguments: arguments, environment: environment, timeout: timeout, input: input, directory: directory, outputLimit: outputLimit, flag: flag)) }
+                    do { continuation.resume(returning: try runSync(executable: executable, arguments: arguments, environment: environment, timeout: timeout, input: input, directory: directory, outputLimit: outputLimit, flag: flag, onOutput: onOutput)) }
                     catch { continuation.resume(throwing: error) }
                 }
             }
@@ -46,7 +47,7 @@ public enum CommandRunner {
         func cancel() { lock.lock(); value = true; lock.unlock() }
     }
 
-    private static func runSync(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval, input: Data?, directory: URL?, outputLimit: Int, flag: CancelFlag) throws -> CommandResult {
+    private static func runSync(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval, input: Data?, directory: URL?, outputLimit: Int, flag: CancelFlag, onOutput: (@Sendable (Data) -> Void)?) throws -> CommandResult {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ytmd-agent-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }
@@ -74,12 +75,19 @@ public enum CommandRunner {
         process.standardOutput = out
         process.standardError = err
         try process.run()
+        let reader = onOutput == nil ? nil : try? FileHandle(forReadingFrom: outURL)
+        defer { try? reader?.close() }
+        func deliver() {
+            guard let onOutput, let reader, let data = try? reader.readToEnd(), !data.isEmpty else { return }
+            onOutput(data)
+        }
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var failure: IntegrationError?
         while process.isRunning {
             if flag.isCancelled { failure = .cancelled; break }
             if ProcessInfo.processInfo.systemUptime >= deadline { failure = .timedOut; break }
             if fileSize(outURL) + fileSize(errURL) > outputLimit { failure = .outputTooLarge; break }
+            deliver()
             Thread.sleep(forTimeInterval: 0.02)
         }
         if let failure {
@@ -92,6 +100,7 @@ public enum CommandRunner {
         }
         process.waitUntilExit()
         guard fileSize(outURL) + fileSize(errURL) <= outputLimit else { throw IntegrationError.outputTooLarge }
+        deliver()
         return CommandResult(status: process.terminationStatus, stdout: try Data(contentsOf: outURL), stderr: try Data(contentsOf: errURL))
     }
 

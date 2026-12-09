@@ -30,16 +30,29 @@ Either way the reply is JSON; ytmd then checks each quote against the captions, 
 
 `swift run --package-path app BriefProbe VIDEO_ID [pi|claude|codex] [--save ~/ytmd]` writes a brief from the command line through the same code path.
 
+### Ask about a video
+
+On a video page, **Ask** sits in the right column under the moments (⌘L focuses it). Type a question, or click one of three starters made from the brief's moment titles (no extra model call). The same writer as briefs answers it, from the saved captions only:
+
+- Videos that fit the brief budget send the whole transcript as `[m:ss] text` lines. Longer ones send only the passages the library's full-text search finds for the question's words, each with two neighbours on either side (about 6,000 tokens), and the answer says it came "from matching passages".
+- The writer must answer only from the transcript, say plainly when it isn't covered, and cite every claim with `[m:ss]` and a short verbatim quote. ytmd checks each quote against the captions like a brief's: a quote found word for word is snapped to the passage that says it; one that isn't is kept as **Paraphrased** at the passage sharing most of its words (at least 60%), or dropped. Timestamps in the answer are rewritten to match, so every green time points at a real passage. Click one to play from there in the app; ⌥-click opens YouTube.
+- Progress reads “Reading the transcript…”, then “Asking ChatGPT… 6s”, with **Stop**. Claude Code streams the answer as it is written (`--output-format stream-json`); `codex exec` reports only the finished message, so ChatGPT answers arrive whole. Codex runs with low reasoning effort for questions (`-c model_reasoning_effort=low`); briefs keep the default.
+- The last two questions and answers go with each new question, so follow-ups work. History is stored as JSON in `<library>/chats/VIDEO_ID.json`; **Clear** removes it, and removing a video removes it too.
+
+With nothing to write answers, Ask says “Sign in with ChatGPT or Claude in Settings to ask about videos.” with an **Open Settings** button.
+
+`swift run --package-path app AskProbe VIDEO_ID "QUESTION" [pi|claude|codex]` asks from the command line through the same code path. On this Mac, Codex answered a question about a 20-minute talk (45 passages, about 21,700 characters) in 13.5 s with 7 of 7 quotes verified, and said “The transcript does not discuss Kubernetes pricing” for an off-topic question (8.4 s). Claude Code answered in 7.0 s, with its first text after 3.4 s.
+
 ## Features
 
 - **Inbox:** a digest of the last week's uploads from up to 12 followed channels, each with a verdict and gist.
 - **Library:** every saved video in the same row list; per-channel pages; follow and unfollow.
 - **Add Video** (⌘N) by link, including bounded playlists and channels, through yt-dlp.
-- **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, and a transcript that follows the playhead. Outline and Details are one click away.
+- **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, **Ask** (questions answered from the captions with checked, clickable timestamps), and a transcript that follows the playhead. Outline and Details are one click away.
 - **Brief queue:** up to four saves and three briefs at a time, more queued; a save never waits for a brief; **Brief N more** for an existing library; rewrite with the chosen writer (⌥⌘B).
 - Search titles and captions from the toolbar, with matches highlighted.
 - **Copy Transcript**, **Open on YouTube**, and, once the CLI and skill are set up, **Copy for Your Agent** (⇧⌘A), which copies a request citing this video for your own agent.
-- Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘S save the open feed video, ⌘1/⌘2 Inbox/Library, ⌘[ back, ⌘R refresh (library and channel feeds), ⇧⌘B/⇧⌘T Brief/Transcript, ⌥⌘B write or rewrite the brief. Returning to the app re-checks channels if the last check was more than 30 minutes ago.
+- Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘S save the open feed video, ⌘1/⌘2 Inbox/Library, ⌘[ back, ⌘R refresh (library and channel feeds), ⇧⌘B/⇧⌘T Brief/Transcript, ⌘L Ask, ⌥⌘B write or rewrite the brief. Returning to the app re-checks channels if the last check was more than 30 minutes ago.
 - Offline, the Inbox says it couldn’t reach YouTube instead of “caught up”, and followed channels keep their names.
 
 Settings has three parts: **Briefs** (ChatGPT or Claude, other writers, auto-brief), **Library** (folder), and **Advanced** (yt-dlp path, engine and CLI details, CLI & skill setup). If yt-dlp is missing or broken, its row moves out of Advanced and save errors offer **Open Settings…**.
@@ -101,7 +114,7 @@ make parity CLI=/path/to/ytmd
 YTMD_TEST_CLI=/path/to/ytmd make integration
 ```
 
-`make test` runs 37 Rust unit tests (including yt-dlp discovery order and single-run caption choice), offline Inbox checks (ID parsing, suggested channels, feed parsing, safe links, and the seven-day window, without the network), and 40 Swift integration checks (brief parsing, the compact `m:ss` prompt and low-effort agent flags, per-video stage labels and the activity summary, ChatGPT/Claude sign-in status parsing, the automatic writer order, the Terminal sign-in command and its quoting, signed-out brief errors, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
+`make test` runs 37 Rust unit tests (including yt-dlp discovery order and single-run caption choice), offline Inbox checks (ID parsing, suggested channels, feed parsing, safe links, and the seven-day window, without the network), and 44 Swift integration checks (brief parsing, the compact `m:ss` prompt and low-effort agent flags, per-video stage labels and the activity summary, Ask prompts within budget and retrieval for long videos, tolerant answer parsing, citation verification and snapping, streamed answers from a fake Claude Code, Ask history on disk and starter questions, ChatGPT/Claude sign-in status parsing, the automatic writer order, the Terminal sign-in command and its quoting, signed-out brief errors, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
 
 The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 

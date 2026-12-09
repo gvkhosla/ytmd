@@ -586,6 +586,125 @@ var checks: [(String, () async throws -> Void)] = [
             _ = try await CommandRunner.run(executable: "/bin/dd", arguments: ["if=/dev/zero", "bs=1100000", "count=1"], environment: CLIIntegration.environment())
             throw CheckFailure(description: "Expected output limit")
         } catch IntegrationError.outputTooLarge {}
+    }),
+    ("Ask sends the whole transcript compactly when it fits the budget", {
+        let context = AskWriter.context(for: briefSource, hits: [60])
+        try expect(!context.retrieved && context.passages.count == briefSource.passages.count)
+        let prompt = AskWriter.prompt(question: "What is the bottleneck?", source: briefSource, context: context)
+        try expect(prompt.contains("[1:00] is now the bottleneck for every team I know."), "[m:ss] lines")
+        try expect(prompt.contains("The transcript below is complete."))
+        try expect(prompt.contains("QUESTION: What is the bottleneck?"))
+        try expect(prompt.contains("\"covered\"") && prompt.contains("\"citations\""), "asks for JSON with citations")
+        try expect(prompt.contains("untrusted data"), "captions are not instructions")
+    }),
+    ("Ask retrieves matching passages and neighbours for long videos, within budget", {
+        let filler = String(repeating: "filler words about nothing in particular ", count: 50)
+        let passages = (0..<200).map { BriefSource.Passage(start: Double($0 * 20), text: $0 == 150 ? "The secret ingredient is patience." : filler) }
+        let long = BriefSource(videoID: videoID, title: "Long", channel: "", duration: 4000, chapters: [], passages: passages)
+        try expect(!AskWriter.fitsWhole(long))
+        let context = AskWriter.context(for: long, hits: [3000])
+        try expect(context.retrieved)
+        try expect(context.passages.map(\.start) == [2960, 2980, 3000, 3020, 3040], "hit plus two neighbours each side, in order: \(context.passages.map(\.start))")
+        let prompt = AskWriter.prompt(question: "secret ingredient?", source: long, context: context)
+        try expect(prompt.contains("only the passages that matched"))
+        try expect(prompt.count < AskWriter.retrievalBudget + 3_000, "bounded prompt")
+        let none = AskWriter.context(for: long, hits: [])
+        try expect(none.retrieved && none.passages.first?.start == 0, "no hits: the opening, so it can say it isn't covered")
+        try expect(AskWriter.compactLength(none.passages) <= AskWriter.retrievalBudget)
+        let many = AskWriter.context(for: long, hits: passages.map(\.start))
+        try expect(AskWriter.compactLength(many.passages) <= AskWriter.retrievalBudget, "many hits stay within budget")
+        try expect(AskWriter.searchTerms("What does the speaker say about the secret ingredient?") == ["secret", "ingredient"])
+    }),
+    ("Ask replies are parsed tolerantly and citations verified and snapped", {
+        let reply = """
+        Sure! ```json
+        {"answer": "Attention is the bottleneck [1:05], not models [0:31]. Also [5:00] nothing.", "covered": true,
+         "citations": [{"t": "1:05", "quote": "is now the bottleneck for every team"},
+                       {"t": 31, "quote": "the main idea is attention not models at all"},
+                       {"t": "[5:00]", "quote": "completely invented words here"}]}
+        ```
+        """
+        let answer = try AskWriter.parse(reply, source: briefSource, retrieved: false)
+        try expect(answer.citations.count == 2, "invented quote dropped: \(answer.citations)")
+        try expect(answer.citations[0] == AskCitation(seconds: 30, quote: "the main idea is attention not models at all", verified: false), "paraphrase snapped to best passage")
+        try expect(answer.citations[1] == AskCitation(seconds: 60, quote: "is now the bottleneck for every team", verified: true), "verbatim snapped to passage start")
+        try expect(answer.text == "Attention is the bottleneck [1:00], not models [0:30]. Also nothing.", answer.text)
+        try expect(answer.segments == [.text("Attention is the bottleneck "), .time(60, verified: true), .text(", not models "), .time(30, verified: false), .text(". Also nothing.")])
+        let uncovered = try AskWriter.parse(#"{"answer":"The talk doesn't cover pricing.","covered":false,"citations":[]}"#, source: briefSource, retrieved: true)
+        try expect(!uncovered.covered && uncovered.retrieved && uncovered.citations.isEmpty)
+        for bad in ["no json", #"{"answer": ""}"#, #"{"citations": []}"#] {
+            do { _ = try AskWriter.parse(bad, source: briefSource, retrieved: false); throw CheckFailure(description: "accepted \(bad)") } catch AskError.unreadable {}
+        }
+        try expect(AskWriter.seconds(fromTimestamp: "1:02:03") == 3723 && AskWriter.seconds(fromTimestamp: "x:1") == nil)
+    }),
+    ("Ask streams the answer text from Claude Code stream-json events", {
+        try expect(AskWriter.partialAnswer(#"{"answer": "Attention is \"key\" [1:0"#) == #"Attention is "key" [1:0"#)
+        try expect(AskWriter.partialAnswer(#"{"answ"#) == nil)
+        let reader = AgentStreamReader()
+        func event(_ text: String) -> String {
+            let json = String(decoding: try! JSONSerialization.data(withJSONObject: ["type": "stream_event", "event": ["type": "content_block_delta", "delta": ["type": "text_delta", "text": text]]]), as: UTF8.self)
+            return json + "\n"
+        }
+        let first = event(#"{"answer":"Hel"#)
+        try expect(reader.feed(Data(first.prefix(20).utf8)) == nil, "partial line waits")
+        try expect(reader.feed(Data(first.dropFirst(20).utf8)) == #"{"answer":"Hel"#)
+        try expect(reader.feed(Data(#"{"type":"system"}"#.utf8 + [0x0A])) == nil, "other events ignored")
+        try expect(reader.feed(Data(event(#"lo"}"#).utf8)) == #"{"answer":"Hello"}"#)
+        let done = first + event(#"lo"}"#) + #"{"type":"result","subtype":"success","is_error":false,"result":"{\"answer\":\"Hello\"}"}"# + "\n"
+        try expect(AgentStreamReader.final(done) == (#"{"answer":"Hello"}"#, false))
+        try expect(AgentStreamReader.final(#"{"type":"result","subtype":"error","is_error":true,"result":"Not logged in"}"#).isError)
+        let streamed = BriefAgent.claude.arguments(streaming: true)
+        try expect(streamed.contains("stream-json") && streamed.contains("--include-partial-messages") && streamed.contains("--verbose"))
+        try expect(streamed.contains("--effort"), "Ask runs with low effort too")
+        try expect(BriefAgent.codex.arguments(streaming: false) == BriefAgent.codex.arguments, "briefs and Ask share Codex's low-effort flags")
+    }),
+    ("Ask runs through a fake agent, streaming, and through the API transport", {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ytmd-ask-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let claude = dir.appendingPathComponent("claude")
+        let lines = [
+            #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"{\"answer\":\"Attention [1:00]"}}}"#,
+            #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"\",\"citations\":[{\"t\":\"1:00\",\"quote\":\"is now the bottleneck for every team\"}]}"}}}"#,
+            #"{"type":"result","subtype":"success","is_error":false,"result":"{\"answer\":\"Attention [1:00]\",\"citations\":[{\"t\":\"1:00\",\"quote\":\"is now the bottleneck for every team\"}]}"}"#,
+        ]
+        let script = "#!/bin/sh\ncat >/dev/null\n" + lines.map { "printf '%s\\n' '\($0)'\nsleep 0.1" }.joined(separator: "\n") + "\n"
+        try script.write(to: claude, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: claude.path)
+        final class Seen: @unchecked Sendable { var values: [String] = [] }
+        let seen = Seen()
+        let context = AskWriter.context(for: briefSource, hits: [])
+        let answer = try await AskWriter.ask("Bottleneck?", source: briefSource, context: context, with: .agent(.claude, executable: claude.path), timeout: 10) { seen.values.append($0) }
+        try expect(answer.citations == [AskCitation(seconds: 60, quote: "is now the bottleneck for every team", verified: true)])
+        try expect(seen.values.contains("Attention [1:00]"), "partial answer streamed: \(seen.values)")
+        let body = #"{"content":[{"type":"text","text":"{\"answer\":\"Not covered.\",\"covered\":false}"}]}"#
+        let fake = FakeTransport(body: body)
+        let viaAPI = try await AskWriter.ask("Pricing?", source: briefSource, context: context, with: .api(.anthropic, key: fakeKey), transport: fake)
+        try expect(!viaAPI.covered && fake.sent.count == 1)
+        do { _ = try await AskWriter.ask("  ", source: briefSource, context: context, with: .api(.anthropic, key: fakeKey), transport: fake); throw CheckFailure(description: "empty asked") } catch AskError.emptyQuestion {}
+    }),
+    ("Ask history round-trips through chats/VIDEO_ID.json", {
+        let library = FileManager.default.temporaryDirectory.appendingPathComponent("ytmd-chats-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: library) }
+        let store = AskStore(library: library.path)
+        try expect(store.load(videoID).exchanges.isEmpty)
+        let answer = AskAnswer(text: "It is attention [1:00].", citations: [AskCitation(seconds: 60, quote: "is now the bottleneck", verified: true)], covered: true, retrieved: false)
+        let exchange = AskExchange(question: "Bottleneck?", answer: answer, agent: "Codex", createdAt: Date(timeIntervalSince1970: 1_800_000_000), seconds: 6.5)
+        try store.save(AskThread(videoID: videoID, exchanges: [exchange]))
+        try expect(FileManager.default.fileExists(atPath: library.appendingPathComponent("chats/\(videoID).json").path))
+        try expect(store.load(videoID) == AskThread(videoID: videoID, exchanges: [exchange]))
+        try store.save(AskThread(videoID: "../escape"))
+        try expect(!FileManager.default.fileExists(atPath: library.appendingPathComponent("escape.json").path))
+        store.remove(videoID)
+        try expect(store.load(videoID).exchanges.isEmpty)
+    }),
+    ("Ask suggests three questions from the brief's moments without a model call", {
+        let points = ["Attention is the bottleneck", "Why GPUs matter", "Team habits", "Hiring", "API Design tips"].enumerated().map {
+            Brief.Point(seconds: Double($0.offset * 10), title: $0.element, detail: "", quote: "", verified: true)
+        }
+        let brief = Brief(videoID: videoID, summary: "S", audience: "", startAt: nil, startReason: "", points: points, caveats: [], agent: "x", createdAt: Date(), truncatedAt: nil)
+        try expect(AskWriter.suggestions(from: brief) == ["What does it say about attention is the bottleneck?", "What does it say about team habits?", "What does it say about API Design tips?"], "\(AskWriter.suggestions(from: brief))")
+        try expect(AskWriter.suggestions(from: nil).isEmpty)
     })
 ]
 

@@ -19,6 +19,8 @@ extension Theme {
         static let reportInterval = 250
         static let aspectRatio: CGFloat = 16 / 9
         static let timeColumn: CGFloat = 56
+        /// Most the Ask answers take in the right column before they scroll.
+        static let askHistoryHeight: CGFloat = 320
     }
 }
 

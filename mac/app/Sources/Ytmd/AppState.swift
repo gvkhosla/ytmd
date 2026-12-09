@@ -110,6 +110,10 @@ final class AppState {
             checkingQuotes = []
             briefErrors = [:]
             saveErrors = [:]
+            for run in askRuns.values { run.task?.cancel() }
+            askRuns = [:]
+            askThreads = [:]
+            askErrors = [:]
             searchHits = []
             highlightedPassage = nil
             Task { await reload() }
@@ -247,6 +251,16 @@ final class AppState {
     /// Videos waiting for a free agent slot, oldest first.
     var queuedBriefs: [String] = []
     private let maxConcurrentBriefs = 3
+
+    // MARK: Ask (state; behaviour in AppState+Ask.swift)
+
+    /// Questions and answers per video, loaded from `chats/` when a video opens.
+    var askThreads: [String: AskThread] = [:]
+    /// The question being answered per video.
+    var askRuns: [String: AskRun] = [:]
+    var askErrors: [String: String] = [:]
+    /// Set by ⌘L; the Ask field takes focus and clears it.
+    var askFocusPending = false
     /// Empty means Automatic: an installed agent, else a saved API key.
     /// Otherwise a `BriefAgent` or `BriefAPIProvider` raw value.
     var briefAgentChoice: String {
@@ -349,7 +363,7 @@ final class AppState {
         return request
     }
 
-    private func request(_ command: String) -> EngineRequest {
+    func request(_ command: String) -> EngineRequest {
         var request = base
         request.command = command
         return request
@@ -495,6 +509,7 @@ final class AppState {
             guard selection == id, activeLibrary == library else { return }
             transcript = payload
             outline = map
+            loadAskThread(id)
         } catch {
             guard selection == id, activeLibrary == library else { return }
             transcript = nil
@@ -824,6 +839,11 @@ final class AppState {
         savedAPIKeys.remove(provider)
     }
 
+    /// The Keychain item is gone, so stop saying a key is saved.
+    func forgetAPIKey(_ provider: BriefAPIProvider) {
+        savedAPIKeys.remove(provider)
+    }
+
     /// Once a writer exists, "nothing can write briefs" is no longer true.
     private func clearNoWriterErrors() {
         let stale = BriefError.noAgent.localizedDescription
@@ -887,23 +907,7 @@ final class AppState {
             var result: Result<Brief, Error>
             do {
                 let payload: TranscriptPayload = try await Engine.shared.call(request)
-                let source = BriefSource(
-                    videoID: id,
-                    title: payload.video.title,
-                    channel: payload.video.channel,
-                    duration: payload.video.durationS,
-                    chapters: payload.video.chapters.map { ($0.start, $0.title) },
-                    passages: payload.passages.map { .init(start: $0.start, text: $0.text) }
-                )
-                let brief: Brief
-                switch writer {
-                case .agent(let agent, let executable):
-                    brief = try await BriefWriter.write(source: source, agent: agent, executable: executable, checking: checking)
-                case .api(let provider):
-                    // Off the main thread: macOS may ask for Keychain access.
-                    let key = try await Task.detached(priority: .userInitiated) { try APIKeyStore.readKey(provider) }.value
-                    brief = try await BriefWriter.write(source: source, provider: provider, key: key, checking: checking)
-                }
+                let brief = try await BriefWriter.write(source: payload.briefSource, with: Self.promptWriter(for: writer), checking: checking)
                 try await Task.detached(priority: .userInitiated) { try BriefStore(library: library).save(brief) }.value
                 result = .success(brief)
             } catch {
@@ -920,7 +924,7 @@ final class AppState {
             case .failure(IntegrationError.cancelled):
                 break
             case .failure(let error as APIKeyStore.ReadError):
-                if error.isMissing { self.savedAPIKeys.remove(error.provider) }
+                if error.isMissing { self.forgetAPIKey(error.provider) }
                 self.briefErrors[id] = error.localizedDescription
             case .failure(let error):
                 if case BriefError.signedOut = error { Task { await self.refreshSubscriptions() } }
@@ -932,6 +936,18 @@ final class AppState {
             self.drainBriefQueue()
         }
         briefTasks[id] = (token, task)
+    }
+
+    /// The writer ready to run: an API key is read here, off the main thread,
+    /// because macOS may ask for Keychain access.
+    nonisolated static func promptWriter(for backend: BriefBackend) async throws -> PromptWriter {
+        switch backend {
+        case .agent(let agent, let executable):
+            return .agent(agent, executable: executable)
+        case .api(let provider):
+            let key = try await Task.detached(priority: .userInitiated) { try APIKeyStore.readKey(provider) }.value
+            return .api(provider, key: key)
+        }
     }
 
     /// Queue briefs for every saved video that doesn't have one.
@@ -1113,6 +1129,8 @@ final class AppState {
                 outline = nil
             }
             BriefStore(library: activeLibrary).remove(payload.id)
+            AskStore(library: activeLibrary).remove(payload.id)
+            askThreads[payload.id] = nil
             briefs[payload.id] = nil
             briefIDs.remove(payload.id)
             await loadDoctor()
