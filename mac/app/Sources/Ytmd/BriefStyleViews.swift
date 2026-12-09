@@ -161,7 +161,7 @@ private struct BriefSetupPopover: View {
         case .api(let provider)?:
             return "They are sent to \(provider.vendor) with your key, which stays in your Keychain."
         case nil:
-            return "No briefs yet: sign in with ChatGPT or Claude to get them."
+            return "Sign in with ChatGPT or Claude to get briefs."
         }
     }
 

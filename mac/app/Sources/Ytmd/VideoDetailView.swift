@@ -208,7 +208,7 @@ struct UnsavedVideoView: View {
                 ? "Saving the captions, then writing a brief. This page fills in when it’s ready."
                 : "Saving the captions. This page fills in when it’s ready."
         }
-        return writer ? "Save it to keep the captions and get a brief." : "Save it to keep the captions. Briefs need setup in Settings."
+        return writer ? "Save it to keep the captions and get a brief." : "Save it to keep the captions. Sign in with ChatGPT or Claude to get briefs."
     }
 }
 

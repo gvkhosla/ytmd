@@ -11,7 +11,7 @@ One download gives you the app, plus the `ytmd` CLI and its agent skill as an op
 The first launch opens a three-step setup sheet (Return continues, Esc skips; it never appears again, and **Settings → Briefs → Run Setup Again** reopens it):
 
 - **What do you want from videos?** Pick a brief style and, optionally, write what you care about.
-- **Who writes your briefs?** ChatGPT (via Codex) and Claude (via Claude Code), each with its live sign-in state and **Sign In…** or **Install…**, plus *Use an API key instead*. Skip with **Digest Without Briefs**.
+- **Who writes your briefs?** ChatGPT (via Codex) and Claude (via Claude Code), each with its live sign-in state and **Sign In…** or **Install…**, plus *Use an API key instead*. Without one, the button reads **Continue Without Briefs**.
 - **Follow a few channels.** The suggested channels as checkboxes, or paste an @handle. **Finish** opens the Inbox and starts filling it.
 
 People upgrading with channels or saved videos skip it. After that:
@@ -36,7 +36,7 @@ While a video is being saved or briefed, its Inbox row and its page say which st
 
 ### Brief styles
 
-Every brief is written in a style, set in the setup sheet, in **Settings → Briefs → Style**, from the sidebar's **Briefs: ChatGPT · Key takeaways** line, or from the **Style** menu on a video's brief:
+Every brief is written in a style, set in the setup sheet, in **Settings → Briefs → Style**, from the sidebar's **Briefs: ChatGPT · Key takeaways** line, or from the **New briefs: …** menu on a video's brief:
 
 | Style | What it asks for |
 | --- | --- |
@@ -59,10 +59,10 @@ Either way the reply is JSON; ytmd then checks each quote against the captions, 
 
 On a video page, **Ask** sits in the right column under the moments (⌘L focuses it). Type a question, or click one of three starters made from the brief's moment titles (no extra model call). The same writer as briefs answers it, from the saved captions only:
 
-- Videos that fit the brief budget send the whole transcript as `[m:ss] text` lines. Longer ones send only the passages the library's full-text search finds for the question's words, each with two neighbours on either side (about 6,000 tokens), and the answer says it came "from matching passages".
+- Videos that fit the brief budget send the whole transcript as `[m:ss] text` lines. Longer ones send only the passages the library's full-text search finds for the question's words, each with two neighbours on either side (about 6,000 tokens), and the answer says it came "from the parts that match your question". An answer the captions don't cover is labelled **Not covered in this video**; one whose quotes all failed the check says no quotes could be checked.
 - The writer must answer only from the transcript, say plainly when it isn't covered, and cite every claim with `[m:ss]` and a short verbatim quote. ytmd checks each quote against the captions like a brief's: a quote found word for word is snapped to the passage that says it; one that isn't is kept as **Paraphrased** at the passage sharing most of its words (at least 60%), or dropped. Timestamps in the answer are rewritten to match, so every green time points at a real passage. Click one to play from there in the app; ⌥-click opens YouTube.
 - Progress reads “Reading the transcript…”, then “Asking ChatGPT… 6s”, with **Stop**. Claude Code streams the answer as it is written (`--output-format stream-json`); `codex exec` reports only the finished message, so ChatGPT answers arrive whole. Questions and briefs both run with low reasoning effort (Codex `-c model_reasoning_effort=low`, Claude Code `--effort low`).
-- The last two questions and answers go with each new question, so follow-ups work. History is stored as JSON in `<library>/chats/VIDEO_ID.json`; **Clear** removes it, and removing a video removes it too.
+- The last two questions and answers go with each new question, so follow-ups work. History is stored as JSON in `<library>/chats/VIDEO_ID.json`; **Clear** removes it after asking, and removing a video removes it too (and stops a question or brief still running for it). A chat file that can't be read is moved aside as `VIDEO_ID.json.unreadable-DATE`, never overwritten.
 
 With nothing to write answers, Ask says “Sign in with ChatGPT or Claude in Settings to ask about videos.” with an **Open Settings** button.
 

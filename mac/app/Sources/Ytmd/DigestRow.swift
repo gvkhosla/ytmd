@@ -114,7 +114,7 @@ struct DigestRow: View {
                 .font(Theme.Fonts.callout.weight(.medium))
                 .foregroundStyle(Theme.muted)
                 .help(state.resolvedBriefWriter == nil
-                      ? "Save the captions. Set up briefs in Settings. (⌘S)"
+                      ? "Save the captions. Sign in with ChatGPT or Claude to get briefs. (⌘S)"
                       : "Save the captions and write a brief (⌘S)")
         }
     }

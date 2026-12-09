@@ -126,7 +126,7 @@ private struct BriefContent: View {
                 .buttonStyle(.link)
                 .font(Theme.Fonts.callout)
                 .disabled(busy || state.resolvedBriefWriter == nil)
-                .help(state.resolvedBriefWriter == nil ? "Set up briefs in Settings first" : "Write this brief again as \(state.briefStyle.label) (⌥⌘B)")
+                .help(state.resolvedBriefWriter == nil ? "Sign in with ChatGPT or Claude to get briefs." : "Write this brief again as \(state.briefStyle.label) (⌥⌘B)")
         }
     }
 
