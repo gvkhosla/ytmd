@@ -9,9 +9,9 @@
 # YTMD_BUNDLE_YTDLP controls the yt-dlp copy shipped inside the app, so
 # people without a terminal never install it themselves:
 #   auto      (default for release builds) download the official onedir
-#             yt-dlp_macos.zip from the latest yt-dlp release, verify it
-#             against SHA2-256SUMS, and unpack it to Resources/yt-dlp/; if
-#             offline, reuse a verified cached copy or build without it.
+#             yt-dlp_macos.zip from the pinned yt-dlp release (ytdlp_tag
+#             below), verify it against the pinned sha256, and unpack it to
+#             Resources/yt-dlp/; if that fails, build without it.
 #   required  the same, but fail the build if it can't be bundled.
 #   off       (default for --debug) never download; the app finds yt-dlp on
 #             PATH or Homebrew instead.
@@ -37,36 +37,26 @@ esac
 # about 0.2 s; the onefile yt-dlp_macos unpacks itself on every run (~7 s).
 ytdlp_asset="yt-dlp_macos.zip"
 
-# True when DIR holds a yt-dlp_macos.zip matching DIR/SHA2-256SUMS.
+# The bundled yt-dlp is pinned: the tag and the sha256 of its yt-dlp_macos.zip
+# are part of the repo, so builds are reproducible and a replaced release
+# asset is refused. To update, set both from the new release's SHA2-256SUMS
+# and rebuild.
+ytdlp_tag="2026.12.06"
+ytdlp_sha256="c3cbf6c48e3bfcee55a645b4d801b3840641ba49e1223afc2c2db42e7d91f58a"
+
+# True when DIR holds a yt-dlp_macos.zip with the pinned sha256.
 verify_ytdlp() {
-  [ -f "$1/$ytdlp_asset" ] && [ -f "$1/SHA2-256SUMS" ] || return 1
-  expected="$(awk -v name="$ytdlp_asset" '$2 == name || $2 == "*" name {print $1}' "$1/SHA2-256SUMS")"
+  [ -f "$1/$ytdlp_asset" ] || return 1
   actual="$(shasum -a 256 "$1/$ytdlp_asset" | awk '{print $1}')"
-  [ -n "$expected" ] && [ "$expected" = "$actual" ]
+  [ "$actual" = "$ytdlp_sha256" ]
 }
 
-# Prints the path of a verified yt-dlp_macos.zip, downloading it if needed.
-# Verified downloads are cached per release in dist/.yt-dlp-cache/TAG with
-# their SHA2-256SUMS, and re-checked every time the cache is used.
+# Prints the path of the verified, pinned yt-dlp_macos.zip, downloading it if
+# needed. The download is cached in dist/.yt-dlp-cache/TAG and re-checked
+# every time the cache is used, so offline builds work after the first.
 fetch_ytdlp() {
   cache="$root/dist/.yt-dlp-cache"
-  repo="https://github.com/yt-dlp/yt-dlp/releases"
-  tag="$(curl -fsSLI --max-time 20 -o /dev/null -w '%{url_effective}' "$repo/latest" 2>/dev/null | sed -n 's#.*/releases/tag/##p')"
-  if [ -z "$tag" ]; then
-    for cached in $(ls -1 "$cache" 2>/dev/null | sort -r); do
-      if verify_ytdlp "$cache/$cached"; then
-        echo "   offline: reusing verified yt-dlp $cached from the cache" >&2
-        echo "$cache/$cached/$ytdlp_asset"
-        return 0
-      fi
-    done
-    echo "   could not reach GitHub to find the latest yt-dlp release" >&2
-    return 1
-  fi
-  case "$tag" in
-    *[!A-Za-z0-9._-]*) echo "   unexpected yt-dlp release tag: $tag" >&2; return 1 ;;
-  esac
-  target="$cache/$tag"
+  target="$cache/$ytdlp_tag"
   if verify_ytdlp "$target"; then
     echo "$target/$ytdlp_asset"
     return 0
@@ -75,21 +65,20 @@ fetch_ytdlp() {
   # interrupted build never leaves a partial copy under the tag's name.
   mkdir -p "$cache"
   work="$(mktemp -d "$cache/.tmp.XXXXXX")"
-  if ! curl -fsSL --max-time 300 -o "$work/SHA2-256SUMS" "$repo/download/$tag/SHA2-256SUMS" ||
-     ! curl -fsSL --max-time 600 -o "$work/$ytdlp_asset" "$repo/download/$tag/$ytdlp_asset"; then
+  url="https://github.com/yt-dlp/yt-dlp/releases/download/$ytdlp_tag/$ytdlp_asset"
+  if ! curl -fsSL --max-time 600 -o "$work/$ytdlp_asset" "$url"; then
     rm -rf "$work"
-    echo "   download of yt-dlp $tag failed" >&2
+    echo "   download of yt-dlp $ytdlp_tag failed" >&2
     return 1
   fi
   if ! verify_ytdlp "$work"; then
     rm -rf "$work"
-    echo "   $ytdlp_asset $tag does not match SHA2-256SUMS; not bundling it" >&2
+    echo "   $ytdlp_asset $ytdlp_tag does not match the pinned sha256; not bundling it" >&2
     return 1
   fi
-  actual="$(shasum -a 256 "$work/$ytdlp_asset" | awk '{print $1}')"
   rm -rf "$target"
   mv "$work" "$target"
-  echo "   verified yt-dlp $tag (sha256 $actual)" >&2
+  echo "   verified yt-dlp $ytdlp_tag (sha256 $ytdlp_sha256)" >&2
   echo "$target/$ytdlp_asset"
 }
 
