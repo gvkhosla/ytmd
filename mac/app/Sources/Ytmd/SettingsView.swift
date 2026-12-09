@@ -56,6 +56,18 @@ struct SettingsView: View {
             DisclosureGroup("Other ways to write briefs", isExpanded: $showingOtherWriters) {
                 OtherWriters()
             }
+            Button("Run Setup Again") {
+                // The setup sheet opens over the main window.
+                NSApp.keyWindow?.close()
+                state.showOnboarding = true
+            }
+                .help("Choose a style, a writer and channels again")
+        }
+        Section {
+            BriefStyleFields()
+            note("New briefs use this style. Briefs you already have keep theirs; rewrite one from its page.")
+        } header: {
+            Text("Style")
         }
         .task { await state.refreshSubscriptions() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -164,7 +176,7 @@ struct SettingsView: View {
 
 /// One subscription: its name, the CLI it goes through, and whether it is
 /// ready, with the one action that makes it ready.
-private struct SubscriptionRow: View {
+struct SubscriptionRow: View {
     @Environment(AppState.self) private var state
     @Environment(\.openURL) private var openURL
     let service: SubscriptionService
@@ -252,7 +264,7 @@ private struct OtherWriters: View {
 
 /// Paste, save, or remove one provider's key. The saved key is never shown
 /// again; it lives only in the Keychain.
-private struct APIKeyField: View {
+struct APIKeyField: View {
     @Environment(AppState.self) private var state
     let provider: BriefAPIProvider
     @State private var draft = ""

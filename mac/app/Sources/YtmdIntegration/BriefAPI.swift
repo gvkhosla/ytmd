@@ -160,8 +160,8 @@ public enum BriefAPI {
 extension BriefWriter {
     /// Writes a brief through a model API with the same prompt and checks as
     /// an agent.
-    public static func write(source: BriefSource, provider: BriefAPIProvider, key: String, model: String? = nil, transport: BriefTransport = URLSessionBriefTransport.shared, checking: (@Sendable () async -> Void)? = nil) async throws -> Brief {
-        try await write(source: source, with: .api(provider, key: key, model: model), transport: transport, checking: checking)
+    public static func write(source: BriefSource, provider: BriefAPIProvider, key: String, model: String? = nil, style: BriefStyle = .default, transport: BriefTransport = URLSessionBriefTransport.shared, checking: (@Sendable () async -> Void)? = nil) async throws -> Brief {
+        try await write(source: source, with: .api(provider, key: key, model: model), style: style, transport: transport, checking: checking)
     }
 }
 

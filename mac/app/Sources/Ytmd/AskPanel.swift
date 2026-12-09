@@ -117,7 +117,7 @@ struct AskPanel: View {
     }
 }
 
-/// Progress for a question: what is happening, for how long, and Stop.
+/// Progress for a question: the current step with elapsed seconds, and Stop.
 private struct AskRunView: View {
     let run: AskRun
     let cancel: () -> Void
@@ -131,27 +131,20 @@ private struct AskRunView: View {
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            TimelineView(.periodic(from: run.started, by: 1)) { context in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    ProgressView().controlSize(.mini)
-                    Text(status(at: context.date))
-                        .font(Theme.Fonts.callout)
-                        .foregroundStyle(Theme.muted)
-                        .monospacedDigit()
-                    Button("Stop", action: cancel).buttonStyle(.link).font(Theme.Fonts.callout)
-                    Spacer(minLength: 0)
-                }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                StageLabel(stage: stage)
+                Button("Stop", action: cancel).buttonStyle(.link).font(Theme.Fonts.callout)
+                Spacer(minLength: 0)
             }
         }
         .accessibilityElement(children: .contain)
     }
 
-    private func status(at date: Date) -> String {
+    /// The same step-and-seconds wording as saves and briefs.
+    private var stage: VideoStage {
         switch run.phase {
-        case .reading: return "Reading the transcript…"
-        case .asking:
-            let seconds = Int(date.timeIntervalSince(run.started))
-            return run.partial.isEmpty ? "Asking \(run.writer)… \(seconds)s" : "Checking quotes when it finishes… \(seconds)s"
+        case .reading: return .readingTranscript
+        case .asking: return run.partial.isEmpty ? .asking(writer: run.writer, since: run.started) : .answering(since: run.started)
         }
     }
 }

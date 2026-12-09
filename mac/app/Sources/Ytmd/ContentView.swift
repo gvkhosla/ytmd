@@ -99,6 +99,9 @@ struct ContentView: View {
         .sheet(isPresented: $state.showSetupSheet) {
             SetupSheet().environment(state)
         }
+        .sheet(isPresented: $state.showOnboarding, onDismiss: { state.onboardingDone = true }) {
+            OnboardingSheet().environment(state)
+        }
         .setupGate()
         .confirmationDialog(
             "Remove “\(state.pendingRemoval.flatMap { state.savedVideo($0)?.title } ?? "this video")”?",

@@ -9,11 +9,17 @@ public enum VideoStage: Equatable, Sendable {
     case queuedForBrief(ahead: Int)
     case writingBrief(writer: String, since: Date)
     case checkingQuotes
+    /// Ask: choosing the passages to send.
+    case readingTranscript
+    /// Ask: waiting for the writer's answer.
+    case asking(writer: String, since: Date)
+    /// Ask: the answer is streaming in; its quotes are checked when it ends.
+    case answering(since: Date)
     case failed(String)
 
     public var startedAt: Date? {
         switch self {
-        case .gettingCaptions(let since), .writingBrief(_, let since): return since
+        case .gettingCaptions(let since), .writingBrief(_, let since), .asking(_, let since), .answering(let since): return since
         default: return nil
         }
     }
@@ -27,6 +33,9 @@ public enum VideoStage: Equatable, Sendable {
         case .queuedForBrief(let ahead): return Self.queued(ahead)
         case .writingBrief(let writer, let since): return "Writing brief with \(writer)…" + Self.elapsed(since, now)
         case .checkingQuotes: return "Checking quotes…"
+        case .readingTranscript: return "Reading the transcript…"
+        case .asking(let writer, let since): return "Asking \(writer)…" + Self.elapsed(since, now)
+        case .answering(let since): return "Checking quotes when it finishes…" + Self.elapsed(since, now)
         case .failed(let message): return message
         }
     }

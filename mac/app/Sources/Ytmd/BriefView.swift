@@ -9,12 +9,54 @@ struct BriefView: View {
 
     var body: some View {
         if let brief = state.brief(for: video.id) {
-            BriefContent(brief: brief, video: video)
+            VStack(alignment: .leading, spacing: Theme.Metrics.group) {
+                if let stage = state.stage(for: video.id), !stage.isFailure {
+                    // A rewrite in progress over the brief it will replace.
+                    BriefProgress(stage: stage, style: state.pendingStyle(for: video.id), rewriting: true) {
+                        state.cancelBrief(for: video.id)
+                    }
+                    Divider()
+                }
+                BriefContent(brief: brief, video: video)
+            }
         } else if let stage = state.stage(for: video.id), !stage.isFailure {
-            BriefProgress(stage: stage) { state.cancelBrief(for: video.id) }
+            BriefProgress(stage: stage, style: state.pendingStyle(for: video.id)) { state.cancelBrief(for: video.id) }
         } else {
             BriefPrompt(video: video, error: state.briefErrors[video.id])
         }
+    }
+}
+
+/// Changes the default style from the video page. New briefs use it; this
+/// brief changes only when you rewrite it.
+struct BriefStyleMenu: View {
+    @Environment(AppState.self) private var state
+    @State private var editingCareAbout = false
+
+    var body: some View {
+        @Bindable var state = state
+        Menu {
+            Picker("Style", selection: $state.briefStyle.preset) {
+                ForEach(BriefStyle.Preset.allCases) { preset in
+                    Text(preset.name).tag(preset)
+                }
+            }
+            .pickerStyle(.inline)
+            Picker("Length", selection: $state.briefStyle.length) {
+                ForEach(BriefStyle.Length.allCases) { Text($0.name).tag($0) }
+            }
+            Divider()
+            Button("Edit What I Care About…") { editingCareAbout = true }
+        } label: {
+            Text("Style: \(state.briefStyle.preset.name)")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .font(Theme.Fonts.callout)
+        .foregroundStyle(Theme.muted)
+        .help("The style for new briefs. Existing briefs keep theirs until rewritten.")
+        .accessibilityLabel("Brief style: \(state.briefStyle.preset.name)")
+        .sheet(isPresented: $editingCareAbout) { CareAboutSheet().environment(state) }
     }
 }
 
@@ -67,16 +109,31 @@ private struct BriefContent: View {
         }
     }
 
-    @ViewBuilder private var verdictLine: some View {
+    /// Verdict and worth on the left; the style and a rewrite on the right.
+    private var verdictLine: some View {
         let worth = brief.minutes.flatMap { $0 > 0 ? "worth \($0) min" : nil }
-        if brief.verdict != nil || worth != nil {
-            HStack(spacing: 8) {
+        return HStack(spacing: 8) {
+            if brief.verdict != nil || worth != nil {
                 VerdictLabel(verdict: brief.verdict, startAt: brief.verdict == .skim ? brief.startAt : nil)
                 if let worth {
                     Text(worth).font(Theme.Fonts.caption).foregroundStyle(Theme.muted)
                 }
             }
+            Spacer(minLength: Theme.Metrics.compact)
+            BriefStyleMenu()
+            Button(rewriteLabel) { state.writeBrief(for: video.id) }
+                .buttonStyle(.link)
+                .font(Theme.Fonts.callout)
+                .disabled(busy || state.resolvedBriefWriter == nil)
+                .help(state.resolvedBriefWriter == nil ? "Set up briefs in Settings first" : "Write this brief again as \(state.briefStyle.label) (⌥⌘B)")
         }
+    }
+
+    private var busy: Bool { state.isWritingBrief(video.id) || state.isQueued(video.id) }
+
+    /// "Rewrite as Deep notes" when the chosen style differs from this brief's.
+    private var rewriteLabel: String {
+        (brief.style ?? .default) == state.briefStyle ? "Rewrite Brief" : "Rewrite as \(state.briefStyle.preset.name)"
     }
 
     private func startRow(_ seconds: Double) -> some View {
@@ -110,13 +167,13 @@ private struct BriefContent: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// "Deep notes · " for briefs that recorded a style.
+    private var styleNote: String { brief.style.map { $0.label + " · " } ?? "" }
+
     private var footer: some View {
         HStack(spacing: 4) {
-            Text("Written by \(brief.agent) from the saved captions · \(Format.ago(brief.createdAt)) ·")
-            Button("Rewrite") { state.writeBrief(for: video.id) }
-                .buttonStyle(.link)
-                .disabled(state.isWritingBrief(video.id))
-                .help("Write this brief again (⌥⌘B)")
+            Text("Written by \(brief.agent) from the saved captions · \(styleNote)\(Format.ago(brief.createdAt))")
+                .help(brief.style.map { $0.careAbout.isEmpty ? $0.label : "\($0.label). What you care about: \($0.careAbout)" } ?? "Written before brief styles")
             Spacer(minLength: 0)
         }
         .font(Theme.Fonts.caption)

@@ -62,18 +62,22 @@ struct LibrarySidebar: View {
         .tag(destination)
     }
 
-    @ViewBuilder
+    /// How briefs are set up, then what is running now, if anything. The
+    /// activity line carries the app's only spinner.
     private var footer: some View {
-        if let activity {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.mini)
-                Text(activity).font(Theme.Fonts.caption).foregroundStyle(Theme.muted).lineLimit(1)
-                Spacer()
+        VStack(alignment: .leading, spacing: 6) {
+            BriefSetupStatus()
+            if let activity {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.mini)
+                    Text(activity).font(Theme.Fonts.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                    Spacer()
+                }
+                .transition(.opacity)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .transition(.opacity)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     /// "Saving 2 · Briefing 3 · 4 queued", else feed checks, else nothing.
