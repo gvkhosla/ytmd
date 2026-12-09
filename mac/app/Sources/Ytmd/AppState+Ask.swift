@@ -66,7 +66,9 @@ extension AppState {
                 let writer = try await Self.promptWriter(for: backend)
                 await MainActor.run { self?.updateAsk(id, token: token) { $0.phase = .asking } }
                 let answer = try await AskWriter.ask(question, source: source, context: context, history: history, with: writer) { partial in
-                    Task { @MainActor in self?.updateAsk(id, token: token) { $0.partial = partial } }
+                    // Ticks run as separate tasks in no set order; the
+                    // answer only grows, so a shorter partial is stale.
+                    Task { @MainActor in self?.updateAsk(id, token: token) { if partial.count >= $0.partial.count { $0.partial = partial } } }
                 }
                 let exchange = AskExchange(question: question, answer: answer, agent: backend.label, createdAt: Date(), seconds: nil)
                 result = .success(exchange)

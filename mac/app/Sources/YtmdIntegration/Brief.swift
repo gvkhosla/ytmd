@@ -255,18 +255,29 @@ public enum BriefWriter {
         return parts.reduce(0) { $0 * 60 + $1! }
     }
 
-    /// A number the agent may have written as a string, such as "12" or "12 min".
-    private struct LooseNumber: Decodable {
+    /// A number the agent may have written as a string, such as "12" or
+    /// "12 min", or a time such as "1:15", "[1:15]" or "1:15-2:00" (the first
+    /// time counts).
+    struct LooseNumber: Decodable {
         let value: Double?
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let number = try? container.decode(Double.self) {
                 value = number
             } else if let text = try? container.decode(String.self) {
-                value = BriefWriter.seconds(fromClock: text.trimmed) ?? Double(text.trimmed.prefix { $0.isNumber || $0 == "." })
+                value = Self.value(from: text)
             } else {
                 value = nil
             }
+        }
+
+        static func value(from text: String) -> Double? {
+            let text = text.trimmed
+            if let clock = text.range(of: #"(\d+:)?\d{1,2}:\d{2}"#, options: .regularExpression),
+               let seconds = BriefWriter.seconds(fromClock: String(text[clock])) {
+                return seconds
+            }
+            return Double(text.prefix { $0.isNumber || $0 == "." })
         }
     }
 
@@ -382,16 +393,20 @@ public enum BriefWriter {
 }
 
 /// Case-, punctuation- and whitespace-insensitive lookup of quotes, allowing a
-/// quote to span two neighbouring passages.
+/// quote to span two neighbouring passages. Matches are on whole words.
 public struct QuoteIndex: Sendable {
     private let starts: [Double]
+    /// Each passage on its own, padded with spaces for whole-word matching.
+    private let singles: [String]
+    /// Passage `i` followed by passage `i + 1`, padded the same way.
     private let windows: [String]
 
     public init(_ passages: [BriefSource.Passage]) {
         starts = passages.map(\.start)
         let normalized = passages.map { Self.normalize($0.text) }
+        singles = normalized.map { " " + $0 + " " }
         windows = normalized.indices.map { i in
-            i + 1 < normalized.count ? normalized[i] + " " + normalized[i + 1] : normalized[i]
+            " " + (i + 1 < normalized.count ? normalized[i] + " " + normalized[i + 1] : normalized[i]) + " "
         }
     }
 
@@ -403,25 +418,38 @@ public struct QuoteIndex: Sendable {
     }
 
     /// Start of the passage containing the quote closest to `near`, or nil.
+    /// A passage that holds the whole quote wins over a two-passage window,
+    /// so a quote inside passage `i + 1` never points at passage `i`.
     public func locate(_ quote: String, near seconds: Double) -> Double? {
-        let needle = Self.normalize(quote)
-        guard needle.split(separator: " ").count >= 3 else { return nil }
-        let matches = windows.indices.filter { windows[$0].contains(needle) }
+        let normalized = Self.normalize(quote)
+        guard normalized.split(separator: " ").count >= 3 else { return nil }
+        let needle = " " + normalized + " "
+        var matches = singles.indices.filter { singles[$0].contains(needle) }
+        if matches.isEmpty { matches = windows.indices.filter { windows[$0].contains(needle) } }
         return matches.map { starts[$0] }.min { abs($0 - seconds) < abs($1 - seconds) }
     }
 
     /// For a quote that isn't verbatim: the start of the passage sharing the
-    /// most of its words (at least `threshold`), nearest `seconds` on ties.
+    /// most of its words (at least `threshold`, common words not counted),
+    /// nearest `seconds` on ties. A two-passage window must score strictly
+    /// higher than every single passage to win.
     public func bestMatch(_ quote: String, near seconds: Double, threshold: Double = 0.6) -> Double? {
-        let words = Set(Self.normalize(quote).split(separator: " ").map(String.init))
-        guard words.count >= 3 else { return nil }
-        var best: (score: Double, start: Double)?
-        for (index, window) in windows.enumerated() {
-            let present = Set(window.split(separator: " ").map(String.init))
-            let score = Double(words.intersection(present).count) / Double(words.count)
-            guard score >= threshold else { continue }
-            if let current = best, score < current.score || (score == current.score && abs(starts[index] - seconds) >= abs(current.start - seconds)) { continue }
-            best = (score, starts[index])
+        let all = Set(Self.normalize(quote).split(separator: " ").map(String.init))
+        guard all.count >= 3 else { return nil }
+        let content = all.subtracting(AskWriter.stopWords)
+        let words = content.isEmpty ? all : content
+        var best: (score: Double, start: Double, isWindow: Bool)?
+        for (texts, isWindow) in [(singles, false), (windows, true)] {
+            for (index, text) in texts.enumerated() {
+                let present = Set(text.split(separator: " ").map(String.init))
+                let score = Double(words.intersection(present).count) / Double(words.count)
+                guard score >= threshold else { continue }
+                if let current = best, score <= current.score {
+                    let fartherOrSame = abs(starts[index] - seconds) >= abs(current.start - seconds)
+                    if score < current.score || isWindow != current.isWindow || fartherOrSame { continue }
+                }
+                best = (score, starts[index], isWindow)
+            }
         }
         return best?.start
     }
