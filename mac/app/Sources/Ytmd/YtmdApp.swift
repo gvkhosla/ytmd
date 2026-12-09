@@ -1,7 +1,17 @@
 import SwiftUI
+import YtmdIntegration
+
+/// Quitting stops the agents and yt-dlp runs the app started, so they don't
+/// keep using quota or the network after the window is gone.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillTerminate(_ notification: Notification) {
+        ProcessTree.stopAllChildren()
+    }
+}
 
 @main
 struct YtmdApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var state = AppState()
 
     init() {

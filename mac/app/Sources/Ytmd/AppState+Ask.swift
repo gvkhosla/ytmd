@@ -75,7 +75,7 @@ extension AppState {
             } catch {
                 result = .failure(error)
             }
-            guard let self, self.activeLibrary == library, self.askRuns[id]?.token == token else { return }
+            guard let self, !Task.isCancelled, self.activeLibrary == library, self.askRuns[id]?.token == token else { return }
             let started = self.askRuns[id]?.started ?? Date()
             self.askRuns[id] = nil
             switch result {

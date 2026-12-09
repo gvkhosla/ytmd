@@ -173,7 +173,13 @@ private struct AskExchangeView: View {
                     open(seconds)
                     return .handled
                 })
-            if !exchange.answer.citations.isEmpty { quotes }
+            if !exchange.answer.citations.isEmpty {
+                quotes
+            } else if exchange.answer.covered {
+                Text("No quotes could be checked against the captions.")
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.muted)
+            }
             Text(footer)
                 .font(Theme.Fonts.caption)
                 .foregroundStyle(Theme.faint)

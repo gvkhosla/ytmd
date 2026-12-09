@@ -975,6 +975,8 @@ final class AppState {
             do {
                 let payload: TranscriptPayload = try await Engine.shared.call(request)
                 let brief = try await BriefWriter.write(source: payload.briefSource, with: Self.promptWriter(for: writer), style: style, checking: checking)
+                // Stopped (or the video removed) while the reply came in: write nothing.
+                if Task.isCancelled { throw IntegrationError.cancelled }
                 try await Task.detached(priority: .userInitiated) { try BriefStore(library: library).save(brief) }.value
                 result = .success(brief)
             } catch {
@@ -1188,6 +1190,9 @@ final class AppState {
     }
 
     func remove(videoID: String, title: String) async {
+        // A brief or answer finishing later must not bring the video's files back.
+        cancelBrief(for: videoID)
+        cancelAsk(for: videoID)
         do {
             let payload: RemovePayload = try await Engine.shared.call(
                 request("remove").with("video", videoID).with("force", true).document

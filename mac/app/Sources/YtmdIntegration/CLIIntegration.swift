@@ -91,10 +91,10 @@ public enum CommandRunner {
             Thread.sleep(forTimeInterval: 0.02)
         }
         if let failure {
-            if process.isRunning { process.terminate() }
-            let grace = ProcessInfo.processInfo.systemUptime + 0.3
-            while process.isRunning && ProcessInfo.processInfo.systemUptime < grace { Thread.sleep(forTimeInterval: 0.02) }
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            // Launchers such as the npm `codex` wrapper start the real agent
+            // as a child; stop the whole tree, not just the direct child.
+            let tree = [process.processIdentifier] + ProcessTree.descendants(of: process.processIdentifier)
+            ProcessTree.stop(tree)
             process.waitUntilExit()
             throw failure
         }
@@ -109,6 +109,48 @@ public enum CommandRunner {
         // while the child is writing, or the output limit would never fire.
         let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         return (attributes?[.size] as? NSNumber)?.intValue ?? 0
+    }
+}
+
+/// Child processes of this app, for stopping an agent with its helpers, or
+/// everything the app started when it quits.
+public enum ProcessTree {
+    /// Every process below `pid`, children before grandchildren.
+    public static func descendants(of pid: pid_t) -> [pid_t] {
+        var found: [pid_t] = []
+        var frontier = [pid]
+        while let parent = frontier.popLast() {
+            var buffer = [pid_t](repeating: 0, count: 256)
+            let count = proc_listchildpids(parent, &buffer, Int32(buffer.count * MemoryLayout<pid_t>.size))
+            guard count > 0 else { continue }
+            let children = buffer.prefix(Int(count)).filter { $0 > 0 }
+            found.append(contentsOf: children)
+            frontier.append(contentsOf: children)
+        }
+        return found
+    }
+
+    /// SIGTERM, then SIGKILL whatever is still alive after `grace` seconds.
+    public static func stop(_ pids: [pid_t], grace: TimeInterval = 0.3) {
+        guard !pids.isEmpty else { return }
+        for pid in pids { kill(pid, SIGTERM) }
+        let deadline = ProcessInfo.processInfo.systemUptime + grace
+        while pids.contains(where: { kill($0, 0) == 0 && !isZombie($0) }) && ProcessInfo.processInfo.systemUptime < deadline {
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        for pid in pids where kill(pid, 0) == 0 { kill(pid, SIGKILL) }
+    }
+
+    /// Stops every process this app started, for quitting.
+    public static func stopAllChildren() {
+        stop(descendants(of: getpid()))
+    }
+
+    private static func isZombie(_ pid: pid_t) -> Bool {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return true }
+        return info.pbi_status == SZOMB
     }
 }
 

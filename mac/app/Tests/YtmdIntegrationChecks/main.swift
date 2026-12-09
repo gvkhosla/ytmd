@@ -463,6 +463,19 @@ var checks: [(String, () async throws -> Void)] = [
         do { _ = try await task.value; throw CheckFailure(description: "not cancelled") }
         catch IntegrationError.cancelled { try expect(Date().timeIntervalSince(started) < 3) }
     }),
+    ("timing out stops a launcher's own child too, not just the launcher", {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ytmd-tree-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let pidFile = dir.appendingPathComponent("child.pid")
+        // Like the npm codex wrapper: a shell that starts the real worker and waits.
+        let launcher = "/bin/sleep 30 & echo $! > '\(pidFile.path)'; wait"
+        do { _ = try await CommandRunner.run(executable: "/bin/sh", arguments: ["-c", launcher], environment: CLIIntegration.environment(), timeout: 0.5); throw CheckFailure(description: "not timed out") }
+        catch IntegrationError.timedOut {}
+        let pid = try expectValue(pid_t(try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        try await Task.sleep(nanoseconds: 100_000_000)
+        try expect(kill(pid, 0) != 0, "grandchild \(pid) still running")
+    }),
     ("evidence link round trip", {
         guard let link = EvidenceLink(videoID: videoID, seconds: 754.25) else { throw CheckFailure(description: "Valid link rejected") }
         try expect(EvidenceLink(url: link.url) == link)
