@@ -204,7 +204,7 @@ struct SubscriptionRow: View {
         case .notInstalled?: return "Not installed"
         case .signedOut?: return "Not signed in"
         case .signedIn(true, _)?: return "Signed in with your \(service.name) subscription"
-        case .signedIn(false, _)?: return "Signed in with an API key"
+        case .signedIn(false, _)?: return "Using an API key, not your plan"
         case .unknown?: return "Couldn’t check sign-in"
         }
     }
@@ -225,7 +225,7 @@ struct SubscriptionRow: View {
                 .buttonStyle(.link)
                 .help("Opens the \(service.agent.label) setup page")
         case .signedOut?, .signedIn(false, _)?:
-            Button("Sign In…") { state.signIn(service) }
+            Button(status == .signedOut ? "Sign In…" : "Use Your Subscription…") { state.signIn(service) }
                 .help("Opens Terminal to sign in with \(service.agent.label). ytmd never sees your password or tokens.")
         case .unknown?:
             Button("Check Again") { Task { await state.refreshSubscriptions() } }

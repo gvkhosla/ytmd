@@ -58,31 +58,33 @@ struct OnboardingSheet: View {
                 Button("Back") { step = Step(rawValue: step.rawValue - 1) ?? .style }
             }
             Spacer()
-            Button(skipLabel, action: skip)
-                .keyboardShortcut(.cancelAction)
-                .help("Esc")
-            Button(step == .channels ? "Finish" : "Continue", action: next)
+            // One button per outcome: only the first step can skip setup;
+            // later steps have a single way forward, which Esc also takes.
+            if step == .style {
+                Button("Skip Setup", action: finish)
+                    .keyboardShortcut(.cancelAction)
+                    .help("Esc")
+            } else {
+                // Invisible but still in the hierarchy, so Esc keeps working.
+                Button("", action: next).keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+            }
+            Button(nextLabel, action: next)
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
                 .help("Return")
         }
     }
 
-    private var skipLabel: String {
+    private var nextLabel: String {
         switch step {
-        case .style: return "Skip Setup"
-        case .writer: return state.resolvedBriefWriter == nil ? "Digest Without Briefs" : "Skip"
-        case .channels: return "Skip"
+        case .style: return "Continue"
+        case .writer: return state.resolvedBriefWriter == nil ? "Continue Without Briefs" : "Continue"
+        case .channels: return "Finish"
         }
     }
 
     private func next() {
         if let following = Step(rawValue: step.rawValue + 1) { step = following } else { finish() }
-    }
-
-    /// Skipping the first step skips setup; later steps move on.
-    private func skip() {
-        if step == .style { finish() } else { next() }
     }
 
     private func finish() {

@@ -72,6 +72,9 @@ struct DigestRow: View {
             if let video = item.feedVideo, !saved, !working {
                 Button(saveLabel) { Task { await state.save(video) } }
             }
+            if state.briefErrors[item.id] != nil, state.isSaved(item.id), state.resolvedBriefWriter != nil, !working {
+                Button("Write Brief Again") { state.writeBrief(for: item.id) }
+            }
         }
     }
 

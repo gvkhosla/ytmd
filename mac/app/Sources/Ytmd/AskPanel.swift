@@ -10,6 +10,7 @@ struct AskPanel: View {
     var maxHistoryHeight: CGFloat = 320
 
     @State private var question = ""
+    @State private var confirmingClear = false
     @FocusState private var fieldFocused: Bool
 
     private var id: String { payload.video.id }
@@ -21,10 +22,14 @@ struct AskPanel: View {
                 Text("Ask").sectionLabelStyle()
                 Spacer()
                 if !thread.exchanges.isEmpty, state.askRuns[id] == nil {
-                    Button("Clear") { state.clearAsk(for: id) }
+                    Button("Clear") { confirmingClear = true }
                         .buttonStyle(.link)
                         .font(Theme.Fonts.caption)
                         .help("Remove the questions and answers saved for this video")
+                        .confirmationDialog("Clear questions about this video?", isPresented: $confirmingClear) {
+                            Button("Clear", role: .destructive) { state.clearAsk(for: id) }
+                            Button("Keep", role: .cancel) {}
+                        }
                 }
             }
             if state.resolvedBriefWriter == nil {

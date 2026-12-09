@@ -37,15 +37,15 @@ Shown as a small word in caption weight before the gist, not a coloured pill:
 - **Watch** — primary colour, semibold.
 - **Skim 16:55** — primary, with the start time in green.
 - **Skip** — tertiary colour; the whole row dims to 60%.
-- No brief yet — "Briefing…" with a small spinner, or nothing.
+- No brief yet — the current step in caption weight, e.g. "Writing brief with ChatGPT… 12s" or "Queued (2 ahead)", or nothing. The sidebar footer has the app's only spinner.
 
 ## Layout
 
-- **Window:** `NavigationSplitView`, sidebar 200–240pt: *Inbox*, *Library*, then *Channels* (followed). Sidebar is `.sidebar` list style with the system material. Search in the toolbar.
+- **Window:** `NavigationSplitView`, sidebar 200–300pt (ideal 230): *Inbox*, *Library*, then *Channels* (followed). Sidebar is `.sidebar` list style with the system material. Search in the toolbar.
 - **Inbox (the digest):** grouped by day ("Today", "Yesterday", "This week"). Each row: 96×54 rounded thumbnail at 85% opacity (100% on hover) · verdict + gist (2 lines max) · channel · length · "worth 12 min". Rows are 72–84pt tall, separated by hairlines inset to the text. Header line: "3 worth your time this week · 41 min". Hover shows a subtle background; selection uses the accent at low opacity.
 - **Library:** the same row component, sorted by date saved, filterable from the toolbar search. No grid.
 - **Video page:** two columns at ≥ 1000pt, stacked below. Left (flex, min 520): embedded player (16:9, rounded 10, `WKWebView` with the YouTube embed), then title, channel · length · date, then the brief. Right (300–360pt): **Moments** list (timestamp + title, current one highlighted as the video plays) and below it the transcript that follows the playhead. Clicking a timestamp anywhere seeks the in-app player; ⌥-click opens YouTube in the browser.
-- **Empty and error states:** one sentence and one button, centred, no illustration.
+- **Empty and error states:** one sentence and one button, centred, no illustration. The one exception is the first-run Inbox (`WelcomeInbox`), which also offers a few suggested channels to follow in one click and a Settings link, because an empty app with nothing to follow teaches nothing.
 
 ## Motion
 
