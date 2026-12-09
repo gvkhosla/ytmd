@@ -139,7 +139,7 @@ struct SearchResultsView: View {
                     DigestList(sections: [DigestSection(day: nil, items: titles)], takesFocus: false)
                 }
                 label(hitsLabel).padding(.top, titles.isEmpty ? 0 : Theme.Metrics.wide)
-                if state.searchHits.isEmpty {
+                if visibleHits.isEmpty {
                     Text(state.searchQuery.count < 2 ? "Keep typing to search what was said." : "No passages match. Search looks for the exact words, so try fewer or plainer ones.")
                         .font(Theme.Fonts.callout)
                         .foregroundStyle(Theme.muted)
@@ -147,7 +147,7 @@ struct SearchResultsView: View {
                         .padding(.vertical, Theme.Metrics.compact)
                 }
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(state.searchHits.enumerated()), id: \.element.id) { index, hit in
+                    ForEach(Array(visibleHits.enumerated()), id: \.element.id) { index, hit in
                         if index > 0 {
                             Rectangle().fill(Theme.hairline)
                                 .frame(height: Theme.Metrics.hairline)
@@ -164,8 +164,13 @@ struct SearchResultsView: View {
         }
     }
 
+    /// Hits found for exactly the words in the search field; older ones never show.
+    private var visibleHits: [SearchHit] {
+        state.searchHitsQuery == state.searchQuery ? state.searchHits : []
+    }
+
     private var hitsLabel: String {
-        let count = state.searchHits.count
+        let count = visibleHits.count
         guard count > 0 else { return "Said in your library" }
         return "Said in your library · \(count)\(count == Theme.Digest.searchHitLimit ? "+" : "")"
     }

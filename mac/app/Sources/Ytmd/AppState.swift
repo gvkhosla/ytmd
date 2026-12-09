@@ -116,7 +116,12 @@ final class AppState {
             askThreads = [:]
             askErrors = [:]
             searchHits = []
+            searchGeneration += 1
             highlightedPassage = nil
+            // Pages pushed for the old library may not exist in the new one.
+            path = []
+            savesWaiting = []
+            didLoadLibrary = false
             Task { await reload() }
         }
     }
@@ -267,6 +272,8 @@ final class AppState {
     /// Videos whose saved questions couldn't be read or set aside; asking is
     /// blocked so a new answer can't overwrite them.
     var askUnsafe: Set<String> = []
+    /// Videos being removed; nothing may write a brief or answer for them.
+    var removingIDs: Set<String> = []
     /// The question being answered per video.
     var askRuns: [String: AskRun] = [:]
     var askErrors: [String: String] = [:]
@@ -364,6 +371,10 @@ final class AppState {
     private static let channelTitlesKey = "inboxChannelTitles"
     private static let onboardingKey = "onboardingDone"
     private var searchTask: Task<Void, Never>?
+    /// Bumped for every new search and library switch; older results are dropped.
+    private var searchGeneration = 0
+    /// The words `searchHits` were found for.
+    private(set) var searchHitsQuery = ""
 
     init() {
         libraryPath = UserDefaults.standard.string(forKey: Self.libraryKey) ?? ""
@@ -413,6 +424,10 @@ final class AppState {
         Task { await loadDoctor() }
         await loadList()
         if channels.isEmpty && !allVideos.isEmpty { destination = .library }
+        // Reopen the video you were reading, if it is still in this library.
+        if path.isEmpty, let last = UserDefaults.standard.string(forKey: Self.selectionKey), isSaved(last) {
+            open(last)
+        }
         // People upgrading with channels or videos already set up skip it.
         if !onboardingDone {
             if channels.isEmpty && allVideos.isEmpty { showOnboarding = true } else { onboardingDone = true }
@@ -483,6 +498,8 @@ final class AppState {
 
     /// Incremented by each `loadList`; an older call's result is dropped.
     private var listGeneration = 0
+    /// The current library's list and brief index have been read at least once.
+    private(set) var didLoadLibrary = false
 
     func loadList() async {
         listGeneration += 1
@@ -517,6 +534,11 @@ final class AppState {
             // Briefs finished while the files were read stay.
             briefIDs = ids.union(briefs.keys)
             briefs = loaded.merging(briefs) { _, current in current }
+            if !didLoadLibrary {
+                didLoadLibrary = true
+                // Feeds may have arrived first; their saves waited for this.
+                autoBriefNewUploads()
+            }
         } catch {
             report(error, title: "Could not list saved videos")
         }
@@ -563,7 +585,10 @@ final class AppState {
 
     func scheduleSearch(immediate: Bool = false) {
         searchTask?.cancel()
+        searchGeneration += 1
         let text = searchQuery
+        // Hits for the previous words must not show under the new ones.
+        if text != searchHitsQuery { searchHits = [] }
         guard text.count >= 2 else {
             searchHits = []
             return
@@ -583,6 +608,10 @@ final class AppState {
             searchHits = []
             return
         }
+        let generation = searchGeneration
+        let library = activeLibrary
+        // Only the newest search in the current library may change the hits.
+        func current() -> Bool { generation == searchGeneration && library == activeLibrary && words == searchQuery }
         let request = request("search")
             .with("query", words)
             .with("limit", 40)
@@ -590,11 +619,14 @@ final class AppState {
             .with("match", "all")
         do {
             let payload: SearchPayload = try await Engine.shared.call(request.document)
-            guard words == searchQuery else { return }
+            guard current() else { return }
             searchHits = payload.hits
+            searchHitsQuery = words
         } catch let error as EngineErrorBody where error.code == "invalid_query" {
+            guard current() else { return }
             searchHits = []
         } catch {
+            guard current() else { return }
             searchHits = []
             report(error, title: "Search failed")
         }
@@ -641,6 +673,11 @@ final class AppState {
                     }
                     continue
                 }
+                if let cooldown = saveCooldownError() {
+                    stopReason = cooldown.message
+                    update(entry.id) { $0.status = .skipped; $0.message = cooldown.message }
+                    continue
+                }
                 update(entry.id) { $0.status = .running; $0.message = nil }
                 do {
                     let saved: SavedVideo = try await Engine.shared.call(
@@ -659,6 +696,7 @@ final class AppState {
                     let message = (error as? EngineErrorBody)?.message ?? error.localizedDescription
                     update(entry.id) { $0.status = .failed; $0.message = message }
                     if let code = (error as? EngineErrorBody)?.code, ["rate_limited", "interrupted"].contains(code) {
+                        if code == "rate_limited" { startSaveCooldown() }
                         stopReason = "Batch stopped after \(code); no request made."
                     }
                 }
@@ -669,6 +707,10 @@ final class AppState {
             let skipped = importItems.filter { $0.status == .skipped }.count
             await loadDoctor()
             await loadList()
+            // Every video this import saved gets a brief, whatever happened to the rest.
+            if autoBrief {
+                for item in importItems where item.status == .saved { writeBriefIfMissing(item.id) }
+            }
             if failed == 0 && skipped == 0 {
                 banner = Banner(
                     kind: .success,
@@ -676,7 +718,6 @@ final class AppState {
                     message: existing > 0 && saved == 0 ? "\(existing) video\(existing == 1 ? " was" : "s were") already in the library." : "Captions are stored locally and ready to read."
                 )
                 if let first = importItems.first(where: { $0.status == .saved || $0.status == .existing })?.id {
-                    if autoBrief, brief(for: first) == nil { writeBrief(for: first) }
                     open(first)
                 }
                 showAddSheet = false
@@ -776,6 +817,10 @@ final class AppState {
         guard !channels.contains(id) else { throw InboxFeedError.alreadyFollowing }
         guard channels.count < PublicChannelFeed.maximumChannels else { throw InboxFeedError.tooMany }
         guard let feed = await Self.fetchFeed(id, ytDlp: resolvedYtDlpForFeeds()) else { throw InboxFeedError.unavailable }
+        // The sheet may have been cancelled, or another follow finished, meanwhile.
+        try Task.checkCancellation()
+        guard !channels.contains(id) else { throw InboxFeedError.alreadyFollowing }
+        guard channels.count < PublicChannelFeed.maximumChannels else { throw InboxFeedError.tooMany }
         channels.append(id)
         feeds[id] = feed
         failedFeeds.remove(id)
@@ -800,9 +845,13 @@ final class AppState {
         let id = video.id
         guard !savingIDs.contains(id), !isSaved(id) else { return nil }
         saveErrors[id] = nil
+        // A queued save belongs to the library it was asked for in.
+        let library = activeLibrary
         savesWaiting.append(id)
         while !(savesRunning.count < maxConcurrentSaves && savesWaiting.first == id) {
             await withCheckedContinuation { saveSlotWaiters.append($0) }
+            // A library switch empties the queue; this save was for the old one.
+            guard library == activeLibrary, savesWaiting.contains(id) else { wakeSaveWaiters(); return nil }
         }
         savesWaiting.removeFirst()
         if let cooldown = saveCooldownError() {
@@ -817,14 +866,20 @@ final class AppState {
             savesRunning[id] = nil
             wakeSaveWaiters()
         }
-        let library = activeLibrary
+        let startedAt = Date()
         do {
-            let _: SavedVideo = try await Engine.shared.call(request("add").with("url", video.url.absoluteString).document)
-            saveRateLimitStrikes = 0
-            saveCooldownUntil = nil
+            let saved: SavedVideo = try await Engine.shared.call(request("add").with("url", video.url.absoluteString).document)
+            // Only a real fetch that started after the latest pause proves
+            // YouTube is answering again; an older or cached result doesn't.
+            if saved.status == "saved", saveCooldownUntil.map({ startedAt >= $0 }) ?? true {
+                saveRateLimitStrikes = 0
+                saveCooldownUntil = nil
+            }
             guard library == activeLibrary else { return nil }
             await loadList()
-            if autoBrief { writeBrief(for: id) }
+            guard library == activeLibrary else { return nil }
+            // Never spend a brief on a video that already has one.
+            if autoBrief, saved.status == "saved" || brief(for: id) == nil { writeBriefIfMissing(id) }
             if selection == id { await loadDetail(id: id) }
             return nil
         } catch {
@@ -873,9 +928,17 @@ final class AppState {
     /// must not do on every update.
     private(set) var resolvedBriefWriter: BriefBackend?
 
+    /// What "Automatic" would pick now, for the Settings label.
+    private(set) var automaticBriefWriter: BriefBackend?
+
     private func updateResolvedBriefWriter() {
-        let resolved = BriefBackend.resolve(briefWriterChoice, hasKey: { self.savedAPIKeys.contains($0) }, status: { self.subscriptionStatus[$0] })
+        let resolve = { (choice: BriefWriterChoice) in
+            BriefBackend.resolve(choice, hasKey: { self.savedAPIKeys.contains($0) }, status: { self.subscriptionStatus[$0] })
+        }
+        let resolved = resolve(briefWriterChoice)
         if resolved != resolvedBriefWriter { resolvedBriefWriter = resolved }
+        let automatic = briefWriterChoice == .automatic ? resolved : resolve(.automatic)
+        if automatic != automaticBriefWriter { automaticBriefWriter = automatic }
     }
 
     /// Which providers have a key, read off the main thread.
@@ -976,6 +1039,13 @@ final class AppState {
     /// Writes (or rewrites) a brief with the user's own agent. Runs in the
     /// background; several can run at once. Uses the default style as it is
     /// now, even if it changes while the brief waits.
+    /// Queues a brief only when none is saved, queued or being written.
+    /// Automatic paths use this; Rewrite uses `writeBrief(for:)`.
+    func writeBriefIfMissing(_ id: String) {
+        guard briefs[id] == nil, !briefIDs.contains(id) else { return }
+        writeBrief(for: id)
+    }
+
     func writeBrief(for id: String) {
         guard writingBriefs[id] == nil, !queuedBriefs.contains(id) else { return }
         briefErrors[id] = nil
@@ -1018,8 +1088,14 @@ final class AppState {
             do {
                 let payload: TranscriptPayload = try await Engine.shared.call(request)
                 let brief = try await BriefWriter.write(source: payload.briefSource, with: Self.promptWriter(for: writer), style: style, checking: checking)
-                // Stopped (or the video removed) while the reply came in: write nothing.
-                if Task.isCancelled { throw IntegrationError.cancelled }
+                // Stopped, replaced, or the video removed while the reply came
+                // in: write nothing. Checked on the main actor, where Stop and
+                // Remove run, right before the file is written.
+                let stillWanted = await MainActor.run { [weak self] in
+                    !Task.isCancelled && self?.activeLibrary == library && self?.briefTasks[id]?.token == token
+                        && self?.removingIDs.contains(id) == false
+                }
+                guard stillWanted else { throw IntegrationError.cancelled }
                 try await Task.detached(priority: .userInitiated) { try BriefStore(library: library).save(brief) }.value
                 result = .success(brief)
             } catch {
@@ -1234,6 +1310,8 @@ final class AppState {
 
     func remove(videoID: String, title: String) async {
         // A brief or answer finishing later must not bring the video's files back.
+        removingIDs.insert(videoID)
+        defer { removingIDs.remove(videoID) }
         cancelBrief(for: videoID)
         cancelAsk(for: videoID)
         // Everything below belongs to the library the video was removed from,
@@ -1328,13 +1406,15 @@ final class AppState {
     /// Saved uploads whose brief hasn't been tried this launch are queued too,
     /// so a network blip never leaves a row without a verdict for good.
     func autoBriefNewUploads() {
-        guard autoBriefInbox, autoBrief, resolvedBriefWriter != nil else { return }
+        // Until the library and its briefs are loaded, "not saved" and "no
+        // brief" can't be told apart from "not loaded yet".
+        guard autoBriefInbox, autoBrief, resolvedBriefWriter != nil, didLoadLibrary else { return }
         let attempted = Self.autoAttempted
         let recent = inboxVideos.reversed()
         for video in recent where isSaved(video.id) && briefs[video.id] == nil && briefErrors[video.id] == nil
             && writingBriefs[video.id] == nil && !queuedBriefs.contains(video.id) && !stoppedBriefs.contains(video.id)
             && attempted.contains(video.id) {
-            writeBrief(for: video.id)
+            writeBriefIfMissing(video.id)
         }
         let batch = recent
             .filter { !isSaved($0.id) && !savingIDs.contains($0.id) && !pendingAutoSaves.contains($0.id) && !attempted.contains($0.id) }

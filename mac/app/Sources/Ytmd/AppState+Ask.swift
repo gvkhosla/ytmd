@@ -62,7 +62,7 @@ extension AppState {
     func ask(_ question: String, about id: String) {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, askRuns[id] == nil, !askUnsafe.contains(id), !askLoading.contains(id),
-              let payload = transcript, payload.video.id == id else { return }
+              !removingIDs.contains(id), let payload = transcript, payload.video.id == id else { return }
         askErrors[id] = nil
         guard let backend = resolvedBriefWriter else {
             askErrors[id] = AppState.noAskWriter
@@ -91,7 +91,8 @@ extension AppState {
             } catch {
                 result = .failure(error)
             }
-            guard let self, !Task.isCancelled, self.activeLibrary == library, self.askRuns[id]?.token == token else { return }
+            guard let self, !Task.isCancelled, self.activeLibrary == library, self.askRuns[id]?.token == token,
+                  !self.removingIDs.contains(id) else { return }
             let started = self.askRuns[id]?.started ?? Date()
             self.askRuns[id] = nil
             switch result {

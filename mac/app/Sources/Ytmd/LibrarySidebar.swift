@@ -100,6 +100,7 @@ struct FollowChannelSheet: View {
     @State private var input = ""
     @State private var error: String?
     @State private var working = false
+    @State private var followTask: Task<Void, Never>?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -127,7 +128,7 @@ struct FollowChannelSheet: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { followTask?.cancel(); dismiss() }.keyboardShortcut(.cancelAction)
                 Button(action: submit) {
                     if working { ProgressView().controlSize(.small).frame(width: Theme.Digest.sheetButtonWidth) } else { Text("Follow").frame(width: Theme.Digest.sheetButtonWidth) }
                 }
@@ -146,10 +147,12 @@ struct FollowChannelSheet: View {
         let text = input
         working = true
         error = nil
-        Task {
+        followTask = Task {
             do {
                 try await state.follow(text)
                 dismiss()
+            } catch is CancellationError {
+                // Cancelled from the sheet: nothing was followed.
             } catch {
                 self.error = (error as? LocalizedError)?.errorDescription ?? "That channel couldn’t be found."
             }

@@ -153,9 +153,10 @@ struct SettingsView: View {
         }
     }
 
+    /// From the cached resolution; resolving here would search PATH on
+    /// every redraw.
     private var automaticLabel: String {
-        BriefBackend.resolve(.automatic, hasKey: { state.savedAPIKeys.contains($0) }, status: { state.subscriptionStatus[$0] })
-            .map { "Automatic (\($0.label))" } ?? "Automatic"
+        state.automaticBriefWriter.map { "Automatic (\($0.label))" } ?? "Automatic"
     }
 
     /// Says where the captions go for the writer that will actually be used.
