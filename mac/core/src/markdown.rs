@@ -112,10 +112,21 @@ pub fn write_markdown(root: &Path, row: &VideoRow) -> Result<PathBuf> {
     }
     std::fs::create_dir_all(root)?;
     let path = root.join(format!("{}.md", row.id));
-    let temporary = root.join(format!(".ytmd-{}-{}.tmp", row.id, std::process::id()));
+    // Unique per write and created exclusively: parallel saves of the same
+    // video in one process must never share (and truncate) a temporary file.
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let temporary = root.join(format!(
+        ".ytmd-{}-{}-{}.tmp",
+        row.id,
+        std::process::id(),
+        COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
     {
         use std::io::Write;
-        let mut file = std::fs::File::create(&temporary)?;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
         file.write_all(markdown(row).as_bytes())?;
         file.sync_all()?;
     }

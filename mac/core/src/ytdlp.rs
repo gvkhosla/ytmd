@@ -363,75 +363,16 @@ impl YtDlp {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = command.spawn().map_err(|error| {
-            EngineError::new(
-                "missing_dependency",
-                format!(
-                    "Could not run yt-dlp ({}): {}",
-                    self.binary.display(),
-                    error
-                ),
-            )
+        let (status, out, err) = run_bounded(&mut command, timeout_secs).map_err(|error| {
+            if error.code == "missing_dependency" {
+                EngineError::new(
+                    "missing_dependency",
+                    format!("Could not run yt-dlp ({}): {}", self.binary.display(), error.message),
+                )
+            } else {
+                error
+            }
         })?;
-        // Read both pipes on their own threads: yt-dlp can emit more than a
-        // pipe buffer of JSON while we wait for the process to exit.
-        let streams: Vec<(&'static str, Option<Box<dyn Read + Send>>)> = vec![
-            (
-                "stdout",
-                child
-                    .stdout
-                    .take()
-                    .map(|stream| Box::new(stream) as Box<dyn Read + Send>),
-            ),
-            (
-                "stderr",
-                child
-                    .stderr
-                    .take()
-                    .map(|stream| Box::new(stream) as Box<dyn Read + Send>),
-            ),
-        ];
-        let (sender, receiver) = mpsc::channel();
-        for (label, stream) in streams {
-            let sender = sender.clone();
-            let mut stream = stream;
-            std::thread::spawn(move || {
-                let mut buffer = String::new();
-                if let Some(handle) = stream.as_mut() {
-                    let _ = handle.read_to_string(&mut buffer);
-                }
-                let _ = sender.send((label, buffer));
-            });
-        }
-        drop(sender);
-        let deadline = Instant::now() + Duration::from_secs(timeout_secs);
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) => {
-                    if Instant::now() >= deadline {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        return Err(EngineError::new(
-                            "timeout",
-                            "YouTube request timed out. Try again later.",
-                        ));
-                    }
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                Err(error) => return Err(EngineError::io(error.to_string())),
-            }
-        };
-        let mut out = String::new();
-        let mut err = String::new();
-        for _ in 0..2 {
-            if let Ok((label, buffer)) = receiver.recv() {
-                match label {
-                    "stdout" => out = buffer,
-                    _ => err = buffer,
-                }
-            }
-        }
         if !status.success() {
             let detail = if err.trim().is_empty() {
                 out.trim().to_string()
@@ -450,16 +391,16 @@ impl YtDlp {
         })
     }
 
+    /// `yt-dlp --version`, bounded: a hung or wedged binary must not stall
+    /// the doctor (and with it every library refresh).
     pub fn version(&self) -> Option<String> {
-        let output = Command::new(&self.binary)
-            .args(["--ignore-config", "--version"])
-            .stdin(Stdio::null())
-            .output()
-            .ok()?;
-        if !output.status.success() {
+        let mut command = Command::new(&self.binary);
+        command.args(["--ignore-config", "--version"]);
+        let (status, out, _) = run_bounded(&mut command, VERSION_TIMEOUT_SECS).ok()?;
+        if !status.success() {
             return None;
         }
-        let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        let text = out.trim().to_string();
         if text.is_empty() {
             None
         } else {
@@ -1006,9 +947,140 @@ pub fn choose_track(info: &serde_json::Value, language: Option<&str>) -> Result<
     Ok((lang, source.to_string()))
 }
 
+
+/// The first run of a bundled onedir yt-dlp can take ~12 s while macOS
+/// scans it; anything past this is hung.
+const VERSION_TIMEOUT_SECS: u64 = 30;
+
+/// Runs `command` in its own process group with stdin closed, draining both
+/// pipes on threads (yt-dlp can print more than a pipe buffer). The deadline
+/// covers the process *and* draining its output: on timeout, or when the
+/// launcher exits but a descendant still holds the pipes, the whole group is
+/// killed, so no yt-dlp worker outlives the call.
+fn run_bounded(
+    command: &mut Command,
+    timeout_secs: u64,
+) -> Result<(std::process::ExitStatus, String, String)> {
+    use std::os::unix::process::CommandExt;
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0);
+    let mut child = command
+        .spawn()
+        .map_err(|error| EngineError::new("missing_dependency", error.to_string()))?;
+    let group = child.id() as i32;
+    let kill_group = || unsafe {
+        libc_kill(-group, 9);
+    };
+    let (sender, receiver) = mpsc::channel();
+    let streams: [(&'static str, Option<Box<dyn Read + Send>>); 2] = [
+        ("stdout", child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>)),
+        ("stderr", child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>)),
+    ];
+    for (label, stream) in streams {
+        let sender = sender.clone();
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            if let Some(mut handle) = stream {
+                let _ = handle.read_to_end(&mut bytes);
+            }
+            let _ = sender.send((label, String::from_utf8_lossy(&bytes).into_owned()));
+        });
+    }
+    drop(sender);
+    let deadline = Instant::now() + Duration::from_secs(timeout_secs);
+    let timed_out = || {
+        EngineError::new("timeout", "YouTube request timed out. Try again later.")
+    };
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() >= deadline => {
+                kill_group();
+                let _ = child.wait();
+                return Err(timed_out());
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(error) => {
+                kill_group();
+                let _ = child.wait();
+                return Err(EngineError::io(error.to_string()));
+            }
+        }
+    };
+    let (mut out, mut err) = (String::new(), String::new());
+    for _ in 0..2 {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        match receiver.recv_timeout(remaining.max(Duration::from_millis(1))) {
+            Ok(("stdout", text)) => out = text,
+            Ok((_, text)) => err = text,
+            Err(_) => {
+                // The launcher exited but something it started still holds
+                // the pipes; end the group so the reader threads finish.
+                kill_group();
+                return Err(timed_out());
+            }
+        }
+    }
+    Ok((status, out, err))
+}
+
+extern "C" {
+    #[link_name = "kill"]
+    fn libc_kill(pid: i32, signal: i32) -> i32;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn script(name: &str, body: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("ytmd-bounded-{}-{}", name, std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("yt-dlp");
+        std::fs::write(&path, format!("#!/bin/sh\n{}\n", body)).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    #[test]
+    fn bounded_run_times_out_a_hung_binary() {
+        let path = script("hang", "sleep 30");
+        let started = Instant::now();
+        let error = run_bounded(&mut Command::new(&path), 1).expect_err("hung");
+        assert_eq!(error.code, "timeout");
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn bounded_run_kills_descendants_that_keep_the_pipes_open() {
+        let marker = std::env::temp_dir().join(format!("ytmd-orphan-{}", std::process::id()));
+        let _ = std::fs::remove_file(&marker);
+        // The launcher exits at once; its child keeps stdout open, then
+        // would write a marker if it survived.
+        let path = script(
+            "orphan",
+            &format!("(sleep 3; touch '{}') & echo started", marker.display()),
+        );
+        let started = Instant::now();
+        let error = run_bounded(&mut Command::new(&path), 1).expect_err("descendant held pipes");
+        assert_eq!(error.code, "timeout");
+        assert!(started.elapsed() < Duration::from_secs(3));
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(!marker.exists(), "the descendant must be killed with the group");
+    }
+
+    #[test]
+    fn bounded_run_returns_output_and_version_is_bounded() {
+        let path = script("ok", "echo 2026.12.06");
+        let (status, out, _) = run_bounded(&mut Command::new(&path), 5).expect("runs");
+        assert!(status.success());
+        assert_eq!(out.trim(), "2026.12.06");
+    }
+
 
     #[test]
     fn classifies_ids_and_urls() {

@@ -292,12 +292,7 @@ fn create_schema(conn: &Connection) -> Result<()> {
 
 /// Additive v0.4→v0.5 migration: chapters backfill, no data loss.
 fn migrate_v2(conn: &Connection) -> Result<()> {
-    let columns: Vec<String> = conn
-        .prepare("PRAGMA table_info(videos)")?
-        .query_map([], |row| row.get::<_, String>(1))?
-        .filter_map(|row| row.ok())
-        .collect();
-    if !columns.iter().any(|column| column == "chapters_json") {
+    if !videos_has_column(conn, "chapters_json")? {
         conn.execute("ALTER TABLE videos ADD COLUMN chapters_json TEXT", [])?;
     }
     let mut statement =
@@ -355,8 +350,23 @@ fn row_to_video(row: &rusqlite::Row<'_>) -> rusqlite::Result<VideoRow> {
         caption_format: row
             .get::<_, Option<String>>("caption_format")?
             .unwrap_or_else(|| "legacy".to_string()),
-        chapters_json: row.get("chapters_json")?,
+        // Schema-1 libraries have no chapters_json column until their first write.
+        chapters_json: match row.get::<_, Option<String>>("chapters_json") {
+            Err(rusqlite::Error::InvalidColumnName(_)) => None,
+            other => other?,
+        },
     })
+}
+
+/// Whether `videos` has a column; schema-1 libraries lack `chapters_json`
+/// until `open_write` migrates them, and browsing must still work.
+fn videos_has_column(conn: &Connection, name: &str) -> Result<bool> {
+    let columns: Vec<String> = conn
+        .prepare("PRAGMA table_info(videos)")?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .filter_map(|row| row.ok())
+        .collect();
+    Ok(columns.iter().any(|column| column == name))
 }
 
 /// Resolve an ID, unambiguous ID prefix, or title substring — never SQL
@@ -434,13 +444,19 @@ pub fn list(
         .replace('%', "\\%")
         .replace('_', "\\_");
     let term = format!("%{}%", literal);
-    let mut statement = conn.prepare(
-        "SELECT id,title,channel,url,lang,captions,duration_s,uploaded_at,ingested_at,caption_format,chapters_json,description,
+    let chapters = if videos_has_column(conn, "chapters_json")? {
+        "chapters_json"
+    } else {
+        "NULL AS chapters_json"
+    };
+    let mut statement = conn.prepare(&format!(
+        "SELECT id,title,channel,url,lang,captions,duration_s,uploaded_at,ingested_at,caption_format,{},description,
                 (SELECT count(*) FROM passages WHERE passages.video_id = videos.id) AS passage_count
          FROM videos
          WHERE title LIKE ? ESCAPE '\\' OR channel LIKE ? ESCAPE '\\' OR id LIKE ? ESCAPE '\\'
          ORDER BY ingested_at DESC,id LIMIT ? OFFSET ?",
-    )?;
+        chapters
+    ))?;
     let rows = statement.query_map(
         rusqlite::params![term, term, term, limit as i64, offset as i64],
         |row| {
@@ -567,9 +583,33 @@ pub fn insert_passages(conn: &Connection, id: &str, cues: &[Cue]) -> Result<()> 
     Ok(())
 }
 
+/// Saves `row` unless the video already exists, checked inside the write
+/// transaction. Returns false when another save got there first, so a
+/// non-forced save never replaces captions a parallel save just stored.
+pub fn save_if_absent(conn: &mut Connection, row: &VideoRow) -> Result<bool> {
+    let transaction = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if transaction
+        .query_row("SELECT 1 FROM videos WHERE id=?", [&row.id], |r| r.get::<_, i64>(0))
+        .optional()?
+        .is_some()
+    {
+        return Ok(false);
+    }
+    write_row(&transaction, row)?;
+    transaction.commit()?;
+    Ok(true)
+}
+
 pub fn save(conn: &mut Connection, row: &VideoRow) -> Result<()> {
-    let cues = cues_of(row);
     let transaction = conn.transaction()?;
+    write_row(&transaction, row)?;
+    transaction.commit()?;
+    Ok(())
+}
+
+/// Upserts the video row and replaces its passages inside `transaction`.
+fn write_row(transaction: &rusqlite::Transaction, row: &VideoRow) -> Result<()> {
+    let cues = cues_of(row);
     transaction.execute(
         "INSERT INTO videos (id,title,channel,url,uploaded_at,duration_s,description,captions,lang,ingested_at,transcript,cues_json,raw_captions,caption_format,chapters_json)
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)
@@ -597,8 +637,7 @@ pub fn save(conn: &mut Connection, row: &VideoRow) -> Result<()> {
             row.chapters_json
         ],
     )?;
-    insert_passages(&transaction, &row.id, &cues)?;
-    transaction.commit()?;
+    insert_passages(transaction, &row.id, &cues)?;
     Ok(())
 }
 
@@ -620,18 +659,24 @@ pub fn remove(conn: &Connection, library: &Library, key: &str) -> Result<String>
             "Deletion requires the exact 11-character video ID.",
         ));
     }
-    let row = resolve(conn, key)?;
-    conn.execute("DELETE FROM videos WHERE id=?", [&row.id])?;
-    let _ = std::fs::remove_file(library.markdown_path(&row.id));
+    // Exact ID only: `resolve` also matches titles, which must never pick
+    // a different video to delete.
+    if conn.execute("DELETE FROM videos WHERE id=?", [key])? == 0 {
+        return Err(EngineError::new(
+            "not_found",
+            format!("No saved video has the ID {}.", key),
+        ));
+    }
+    let _ = std::fs::remove_file(library.markdown_path(key));
     if let Ok(entries) = std::fs::read_dir(&library.dir) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with(&format!("{}-", row.id)) && name.ends_with(".md") {
+            if name.starts_with(&format!("{}-", key)) && name.ends_with(".md") {
                 let _ = std::fs::remove_file(entry.path());
             }
         }
     }
-    Ok(row.id)
+    Ok(key.to_string())
 }
 
 pub fn export_all(conn: &Connection, library: &Library) -> Result<Vec<String>> {
@@ -655,14 +700,16 @@ pub fn export_all(conn: &Connection, library: &Library) -> Result<Vec<String>> {
 /// Turn a person's words into an FTS5 query. Punctuation separates terms; raw
 /// FTS operators are never exposed.
 pub fn lexical_query(text: &str, matching: &str) -> Result<String> {
-    let mut tokens: Vec<String> = Vec::new();
-    for token in regex::Regex::new(r"\w+")
+    let words: Vec<String> = regex::Regex::new(r"\w+")
         .expect("word regex")
         .find_iter(text)
         .map(|found| found.as_str().to_string())
-    {
-        if !tokens.contains(&token) {
-            tokens.push(token);
+        .collect();
+    // A phrase keeps every word in order; all/any only need each word once.
+    let mut tokens: Vec<String> = Vec::new();
+    for token in &words {
+        if !tokens.contains(token) {
+            tokens.push(token.clone());
         }
     }
     if tokens.is_empty() {
@@ -676,7 +723,7 @@ pub fn lexical_query(text: &str, matching: &str) -> Result<String> {
         .map(|token| format!("\"{}\"", token))
         .collect();
     Ok(match matching {
-        "phrase" => format!("\"{}\"", tokens.join(" ")),
+        "phrase" => format!("\"{}\"", words.join(" ")),
         "any" => quoted.join(" OR "),
         _ => quoted.join(" AND "),
     })
@@ -1081,5 +1128,60 @@ mod tests {
             .as_deref()
             .map_or(false, |value| value.contains("Body")));
         let _ = std::fs::remove_dir_all(&library.dir);
+    }
+
+    #[test]
+    fn remove_needs_an_exact_saved_id_not_a_title_match() {
+        let library = library_in_temp("remove-exact");
+        let mut conn = library.open_write().expect("open");
+        let mut row = sample_row("BBBBBBBBBBB", r#"[{"start":0.0,"end":2.0,"text":"hello there"}]"#);
+        row.title = "A talk mentioning AAAAAAAAAAA".to_string();
+        save(&mut conn, &row).expect("save");
+        let error = remove(&conn, &library, "AAAAAAAAAAA").expect_err("no such video");
+        assert_eq!(error.code, "not_found");
+        assert!(exists(&conn, "BBBBBBBBBBB"), "a title match must never be deleted");
+    }
+
+    #[test]
+    fn schema_one_library_without_chapters_column_is_browsable() {
+        let library = library_in_temp("schema1");
+        std::fs::create_dir_all(&library.dir).expect("dir");
+        let conn = Connection::open(library.db_path()).expect("db");
+        create_schema(&conn).expect("schema");
+        // A real schema-1 library: same tables, no chapters_json column.
+        conn.execute_batch(
+            "ALTER TABLE videos DROP COLUMN chapters_json; PRAGMA user_version=1;",
+        )
+        .expect("downgrade to schema 1");
+        conn.execute(
+            "INSERT INTO videos (id,title,channel,url,uploaded_at,duration_s,description,captions,lang,ingested_at,transcript,cues_json,raw_captions,caption_format)
+             VALUES ('CCCCCCCCCCC','Old','Ch','https://www.youtube.com/watch?v=CCCCCCCCCCC','2024-01-01',60,'','manual','en','2024-01-01T00:00:00Z','','[]','{}','json3')",
+            [],
+        ).expect("insert");
+        drop(conn);
+        let read = library.open_read().expect("open").expect("exists");
+        let listed = list(&read, None, 50, 0).expect("list a schema-1 library");
+        assert_eq!(listed.len(), 1);
+        let row = resolve(&read, "CCCCCCCCCCC").expect("open a schema-1 video");
+        assert!(row.chapters_json.is_none());
+    }
+
+    #[test]
+    fn phrase_search_keeps_repeated_words() {
+        assert_eq!(lexical_query("very very good", "phrase").unwrap(), "\"very very good\"");
+        assert_eq!(lexical_query("very very good", "all").unwrap(), "\"very\" AND \"good\"");
+    }
+
+    #[test]
+    fn save_if_absent_never_replaces_a_parallel_save() {
+        let library = library_in_temp("absent");
+        let mut conn = library.open_write().expect("open");
+        let first = sample_row("DDDDDDDDDDD", r#"[{"start":0.0,"end":2.0,"text":"first track"}]"#);
+        let mut second = first.clone();
+        second.cues_json = r#"[{"start":0.0,"end":2.0,"text":"second track"}]"#.to_string();
+        assert!(save_if_absent(&mut conn, &first).expect("first"));
+        assert!(!save_if_absent(&mut conn, &second).expect("second"));
+        let kept = resolve(&conn, "DDDDDDDDDDD").expect("row");
+        assert!(kept.cues_json.contains("first track"));
     }
 }

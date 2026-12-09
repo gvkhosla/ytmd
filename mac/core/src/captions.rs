@@ -245,16 +245,8 @@ pub fn parse_json3(raw: &str) -> Result<Vec<Cue>> {
         if text.is_empty() {
             continue;
         }
-        let start = event
-            .get("tStartMs")
-            .and_then(|value| value.as_f64())
-            .unwrap_or(0.0)
-            / 1000.0;
-        let duration = event
-            .get("dDurationMs")
-            .and_then(|value| value.as_f64())
-            .unwrap_or(0.0)
-            / 1000.0;
+        let start = json3_millis(event, "tStartMs")? / 1000.0;
+        let duration = json3_millis(event, "dDurationMs")? / 1000.0;
         cues.push(Cue {
             start,
             end: start + duration,
@@ -440,10 +432,26 @@ pub fn transcript(cues: &[Cue]) -> String {
         .join("\n\n")
 }
 
+/// A JSON3 timing field: absent means 0 (the format omits zero values), but
+/// a present value that isn't a number is malformed, not 0:00.
+fn json3_millis(event: &serde_json::Value, key: &str) -> Result<f64> {
+    match event.get(key) {
+        None | Some(serde_json::Value::Null) => Ok(0.0),
+        Some(value) => value.as_f64().ok_or_else(|| {
+            EngineError::new(
+                "invalid_captions",
+                format!("Malformed JSON3 timestamp in {}.", key),
+            )
+        }),
+    }
+}
+
 /// Detect and parse a caption file, mirroring `ytmd import`'s detection order.
 pub fn parse_caption_file(raw: &str, suffix: &str) -> Result<(Vec<Cue>, String)> {
-    let trimmed = raw.trim_start();
-    let lower = suffix.to_ascii_lowercase();
+    // A UTF-8 BOM is common in exported files; extensions arrive with or
+    // without the leading dot.
+    let trimmed = raw.trim_start_matches('\u{feff}').trim_start();
+    let lower = format!(".{}", suffix.trim_start_matches('.').to_ascii_lowercase());
     if lower == ".json3" || lower == ".json" || trimmed.starts_with('{') {
         return Ok((parse_json3(raw)?, "json3".to_string()));
     }
@@ -544,5 +552,25 @@ mod tests {
         .expect("detect");
         assert_eq!(format, "json3");
         assert_eq!(cues.len(), 1);
+    }
+
+    #[test]
+    fn bom_prefixed_vtt_is_detected_from_content_and_extension() {
+        let raw = "\u{feff}WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello there\n";
+        let (cues, format) = parse_caption_file(raw, "").expect("BOM vtt by content");
+        assert_eq!(format, "vtt");
+        assert_eq!(cues.len(), 1);
+        let (_, format) = parse_caption_file(raw, "vtt").expect("extension without a dot");
+        assert_eq!(format, "vtt");
+        let (_, format) = parse_caption_file("1\n00:00:01,000 --> 00:00:02,000\nHi\n", "SRT").expect("srt ext");
+        assert_eq!(format, "srt");
+    }
+
+    #[test]
+    fn json3_rejects_present_but_non_numeric_timing() {
+        let raw = r#"{"events":[{"tStartMs":"90000","dDurationMs":1000,"segs":[{"utf8":"hello"}]}]}"#;
+        assert!(parse_json3(raw).is_err(), "a string start time must not become 0:00");
+        let ok = r#"{"events":[{"tStartMs":1000,"segs":[{"utf8":"hello"}]}]}"#;
+        assert!(parse_json3(ok).is_ok(), "an omitted duration is still allowed");
     }
 }

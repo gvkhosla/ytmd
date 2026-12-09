@@ -488,7 +488,14 @@ fn add(request: &Request) -> Result<Value> {
                 return Ok(saved_payload(&library, &row, "existing", path));
             }
             let row = tool.fetch(&target, language, browser)?;
-            db::save(&mut conn, &row)?;
+            if force {
+                db::save(&mut conn, &row)?;
+            } else if !db::save_if_absent(&mut conn, &row)? {
+                // A parallel save stored this video while we fetched; keep it.
+                let row = db::resolve(&conn, &target)?;
+                let path = library.markdown_path(&row.id).to_string_lossy().to_string();
+                return Ok(saved_payload(&library, &row, "existing", path));
+            }
             let path = markdown::write_markdown(&library.dir, &row)?
                 .to_string_lossy()
                 .to_string();
