@@ -235,9 +235,10 @@ fn captions_next(key: Option<&str>) -> Vec<NextStep> {
     ]
 }
 
-/// Find yt-dlp: a configured path first, then the copy bundled inside
-/// ytmd.app, then PATH and common install locations (a GUI app launched from
-/// Finder inherits a minimal PATH).
+/// Find yt-dlp: a configured path first, then PATH and common install
+/// locations (a GUI app launched from Finder inherits a minimal PATH), then
+/// the copy bundled inside ytmd.app. A Homebrew or pip yt-dlp starts fast and
+/// is kept current by its owner; the bundled one is the fallback.
 pub fn find_binary(override_path: Option<&str>) -> Result<PathBuf> {
     let mut directories: Vec<PathBuf> = Vec::new();
     if let Ok(path) = std::env::var("PATH") {
@@ -255,14 +256,15 @@ pub fn find_binary(override_path: Option<&str>) -> Result<PathBuf> {
     find_binary_in(override_path, bundled.as_deref(), &directories)
 }
 
-/// `ytmd.app/Contents/Resources/bin/yt-dlp` when `exe` is the app's own
-/// `Contents/MacOS` binary; see scripts/build_app.sh.
+/// `ytmd.app/Contents/Resources/yt-dlp/yt-dlp` (the onedir build, beside its
+/// `_internal/`) when `exe` is the app's own `Contents/MacOS` binary; see
+/// scripts/build_app.sh.
 pub fn bundled_binary(exe: &Path) -> Option<PathBuf> {
     let macos = exe.parent()?;
     if macos.file_name()? != "MacOS" {
         return None;
     }
-    Some(macos.parent()?.join("Resources/bin/yt-dlp"))
+    Some(macos.parent()?.join("Resources/yt-dlp/yt-dlp"))
 }
 
 fn find_binary_in(
@@ -283,15 +285,15 @@ fn find_binary_in(
             ));
         }
     }
-    if let Some(candidate) = bundled {
-        if is_executable(candidate) {
-            return Ok(candidate.to_path_buf());
-        }
-    }
     for directory in directories {
         let candidate = directory.join("yt-dlp");
         if is_executable(&candidate) {
             return Ok(candidate);
+        }
+    }
+    if let Some(candidate) = bundled {
+        if is_executable(candidate) {
+            return Ok(candidate.to_path_buf());
         }
     }
     Err(EngineError::new(
@@ -1000,7 +1002,7 @@ mod tests {
     }
 
     #[test]
-    fn binary_discovery_prefers_configured_then_bundled_then_path() {
+    fn binary_discovery_prefers_configured_then_path_then_bundled() {
         use std::os::unix::fs::PermissionsExt;
         let root = temp_dir("FINDBINARY1");
         let guard = TempGuard(root.clone());
@@ -1014,8 +1016,11 @@ mod tests {
         let configured = make("chosen/yt-dlp");
         let app_exe = root.join("ytmd.app/Contents/MacOS/ytmd");
         let bundled = bundled_binary(&app_exe).expect("bundled path");
-        assert_eq!(bundled, root.join("ytmd.app/Contents/Resources/bin/yt-dlp"));
-        make("ytmd.app/Contents/Resources/bin/yt-dlp");
+        assert_eq!(
+            bundled,
+            root.join("ytmd.app/Contents/Resources/yt-dlp/yt-dlp")
+        );
+        make("ytmd.app/Contents/Resources/yt-dlp/yt-dlp");
         let on_path = make("brew/yt-dlp");
         let path_dirs = vec![root.join("empty"), root.join("brew")];
         let configured_text = configured.to_string_lossy().to_string();
@@ -1024,13 +1029,19 @@ mod tests {
             configured
         );
         assert_eq!(
-            find_binary_in(Some("  "), Some(&bundled), &path_dirs).expect("bundled"),
+            find_binary_in(Some("  "), Some(&bundled), &path_dirs).expect("path"),
+            on_path
+        );
+        assert_eq!(
+            find_binary_in(None, Some(&bundled), &[root.join("empty")]).expect("bundled"),
             bundled
         );
-        let missing_bundle = root.join("other.app/Contents/Resources/bin/yt-dlp");
+        let missing_bundle = root.join("other.app/Contents/Resources/yt-dlp/yt-dlp");
         assert_eq!(
-            find_binary_in(None, Some(&missing_bundle), &path_dirs).expect("path"),
-            on_path
+            find_binary_in(None, Some(&missing_bundle), &[root.join("empty")])
+                .expect_err("nothing")
+                .code,
+            "missing_dependency"
         );
         assert_eq!(
             find_binary_in(Some("/nonexistent/yt-dlp"), Some(&bundled), &path_dirs)

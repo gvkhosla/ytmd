@@ -23,7 +23,9 @@ jobs:
           YTMD_BUNDLE_YTDLP: required
       - name: Bundle signature is valid
         run: codesign --verify --strict --deep dist/ytmd.app
-      - name: Bundled yt-dlp runs
-        run: dist/ytmd.app/Contents/Resources/bin/yt-dlp --version
+      - name: Bundled yt-dlp (onedir) runs
+        run: |
+          test -d dist/ytmd.app/Contents/Resources/yt-dlp/_internal
+          dist/ytmd.app/Contents/Resources/yt-dlp/yt-dlp --version
       - name: Bundled CLI runs
         run: /usr/bin/python3 dist/ytmd.app/Contents/Resources/cli/ytmd --version

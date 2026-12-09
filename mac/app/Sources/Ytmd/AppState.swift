@@ -335,7 +335,10 @@ final class AppState {
         isStarting = true
         Task { await refreshCLIExecutable() }
         Task { await refreshSubscriptions() }
-        await loadDoctor()
+        // Feeds and the doctor (whose `yt-dlp --version` also warms a cold
+        // yt-dlp, so the first save isn't slow) run beside the library list.
+        Task { await refreshFeeds() }
+        Task { await loadDoctor() }
         await loadList()
         if channels.isEmpty && !allVideos.isEmpty { destination = .library }
         #if DEBUG
@@ -356,7 +359,6 @@ final class AppState {
         }
         #endif
         didStart = true
-        Task { await refreshFeeds() }
         isStarting = false
         if let link = pendingEvidenceLink {
             pendingEvidenceLink = nil
@@ -1053,7 +1055,7 @@ final class AppState {
     func chooseYtDlpBinary() {
         let panel = NSOpenPanel()
         panel.title = "Choose the yt-dlp executable"
-        panel.message = "Without a choice, ytmd uses its own bundled copy, then PATH, /opt/homebrew/bin, and /usr/local/bin."
+        panel.message = "Without a choice, ytmd uses yt-dlp from PATH, /opt/homebrew/bin or /usr/local/bin, then its own bundled copy."
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = false

@@ -53,13 +53,13 @@ The build downloads Rust crates on first use, compiles Rust and Swift, generates
 
 ### yt-dlp
 
-`make bundle` downloads the official standalone `yt-dlp_macos` from the latest [yt-dlp release](https://github.com/yt-dlp/yt-dlp/releases/latest), checks it against that release's `SHA2-256SUMS`, and places it at `ytmd.app/Contents/Resources/bin/yt-dlp` with its licence (The Unlicense) beside it. Verified downloads are cached in `dist/.yt-dlp-cache/`. Control it with `YTMD_BUNDLE_YTDLP`:
+`make bundle` downloads the official onedir build `yt-dlp_macos.zip` from the latest [yt-dlp release](https://github.com/yt-dlp/yt-dlp/releases/latest), checks it against that release's `SHA2-256SUMS`, unpacks it to `ytmd.app/Contents/Resources/yt-dlp/` (the `yt-dlp` launcher, its `_internal/` folder, and its licence, The Unlicense), and ad-hoc signs every binary inside so `codesign --verify --strict --deep` passes. The onedir build starts in about 0.2 s; the single-file `yt-dlp_macos` unpacked itself on every run and took about 7 s. Verified downloads are cached in `dist/.yt-dlp-cache/` and re-checked whenever they are reused. Control it with `YTMD_BUNDLE_YTDLP`:
 
 - `auto` (default for release builds): bundle it; if GitHub can't be reached, reuse a cached verified copy, or build without it and print a warning.
 - `required`: fail the build unless it is bundled (use for releases).
 - `off` (default for `--debug`): never download, e.g. `YTMD_BUNDLE_YTDLP=off make bundle` offline.
 
-The app looks for yt-dlp in this order: the path set in **Settings → Advanced**, the bundled copy, then PATH and common locations such as `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin`. It always runs yt-dlp with `--ignore-config`, `--skip-download`, and the CLI's other safety flags. A bundled copy goes stale as YouTube changes; rebuild, or point Settings at a Homebrew yt-dlp you keep updated.
+The app looks for yt-dlp in this order: the path set in **Settings → Advanced**, then PATH and common locations such as `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` (a Homebrew yt-dlp starts fast and you keep it current), then the bundled copy. At launch the app runs `yt-dlp --version` once in the background, so a cold first run (macOS scans new binaries once) doesn't land on your first save. It always runs yt-dlp with `--ignore-config`, `--skip-download`, and the CLI's other safety flags. A bundled copy goes stale as YouTube changes; rebuild, or install yt-dlp with Homebrew.
 
 ## Use the app and skill together
 
