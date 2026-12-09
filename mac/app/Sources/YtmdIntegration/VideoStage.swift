@@ -35,7 +35,7 @@ public enum VideoStage: Equatable, Sendable {
         case .checkingQuotes: return "Checking quotes…"
         case .readingTranscript: return "Reading the transcript…"
         case .asking(let writer, let since): return "Asking \(writer)…" + Self.elapsed(since, now)
-        case .answering(let since): return "Checking quotes when it finishes…" + Self.elapsed(since, now)
+        case .answering(let since): return "Writing the answer…" + Self.elapsed(since, now)
         case .failed(let message): return message
         }
     }

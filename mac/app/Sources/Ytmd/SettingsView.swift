@@ -167,7 +167,7 @@ struct SettingsView: View {
             if let service = SubscriptionService(agent: agent) {
                 return "\(service.agent.label) sends only the saved captions to \(service.name), with its tools turned off; ytmd never sees your sign-in."
             }
-            return "Your agent reads only the saved captions, with its tools turned off, and prints a brief. ytmd uploads nothing itself."
+            return "\(agent.label) reads only the saved captions, with its tools turned off, and prints a brief. ytmd uploads nothing itself."
         case nil:
             return "Sign in with ChatGPT or Claude above to get briefs. Until then the Inbox works without them."
         }

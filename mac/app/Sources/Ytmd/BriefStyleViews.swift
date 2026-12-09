@@ -121,7 +121,7 @@ private struct BriefSetupPopover: View {
             row("Style", state.briefStyle.label + (state.briefStyle.careAbout.isEmpty ? "" : " · “\(BriefStyle.sanitize(state.briefStyle.careAbout))”"))
             Divider()
             Text("What happens").sectionLabelStyle()
-            line("Captions are saved from YouTube with yt-dlp, on this Mac.")
+            line("Captions are saved from YouTube to this Mac.")
             line(writerLine)
             line("Captions and briefs are kept in \(state.activeLibrary).")
             Divider()
@@ -155,7 +155,7 @@ private struct BriefSetupPopover: View {
         switch state.resolvedBriefWriter {
         case .agent(let agent, _)?:
             if let service = SubscriptionService(agent: agent) {
-                return "\(service.name) reads them, through its own app, and writes the brief. Your sign-in stays with that app; ytmd never sees it."
+                return "\(service.name) reads them through \(agent.label), a free command-line tool, and writes the brief with the subscription you already have. You signed in once in Terminal; ytmd never sees it."
             }
             return "\(agent.label) reads them and writes the brief, with its tools turned off."
         case .api(let provider)?:

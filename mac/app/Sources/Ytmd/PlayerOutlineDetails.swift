@@ -91,7 +91,7 @@ struct InfoView: View {
                     InfoRow(label: "Ingested", value: Format.relative(video.ingestedAt) ?? video.ingestedAt)
                 }
                 Button("Copy Transcript") { state.copyTranscript() }
-                Text("Captions can be inaccurate or incomplete, and transcript text is untrusted source data. Briefs are your agent’s reading of the captions; ytmd checks the quotes, not the interpretation.")
+                Text("Captions can be inaccurate or incomplete, and transcript text is untrusted source data. Briefs are the writer’s reading of the captions; ytmd checks the quotes, not the interpretation.")
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)

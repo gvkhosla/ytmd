@@ -132,7 +132,7 @@ private struct OnboardingWriterStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Metrics.compact) {
-            Text("ytmd saves the video’s captions on your Mac and asks ChatGPT or Claude, through its own app, to read them and write a brief. Your sign-in stays with that app; ytmd never sees it.")
+            Text("ytmd saves the video’s captions on your Mac. To write briefs it uses Codex (for ChatGPT) or Claude Code, free command-line tools, with the subscription you already have. You sign in once in Terminal; ytmd never sees it.")
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Form {

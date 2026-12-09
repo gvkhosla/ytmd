@@ -51,9 +51,8 @@ struct VideoDetailView: View {
 
 /// The video page proper: two columns when there is room, stacked otherwise.
 private struct VideoPage: View {
-    #if DEBUG
     @Environment(AppState.self) private var state
-    #endif
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let payload: TranscriptPayload
 
     @State private var width: CGFloat = 0
@@ -77,6 +76,10 @@ private struct VideoPage: View {
                     .padding(Theme.Metrics.wide)
                 }
                 .frame(minWidth: wide ? Theme.Player.mainMinWidth : 0)
+                // ⌘L: stacked, Ask sits below the brief and may be off screen.
+                .onChange(of: state.askFocusPending) { _, pending in
+                    if pending, !wide { withAnimation(Theme.motion(reduceMotion)) { reader.scrollTo("ask", anchor: .center) } }
+                }
                 #if DEBUG
                 .task(id: state.brief(for: payload.video.id)?.createdAt) {
                     // `-qa.anchor moments` scrolls to the brief's moments for screenshots.
@@ -177,9 +180,7 @@ struct UnsavedVideoView: View {
                     Text(video.title).font(Theme.Fonts.title).tracking(-0.2).fixedSize(horizontal: false, vertical: true)
                     Text("\(video.channel) · \(Format.ago(video.published))").font(Theme.Fonts.callout).foregroundStyle(Theme.muted)
                 }
-                Text(state.resolvedBriefWriter == nil
-                     ? "Save it to keep the captions. Briefs need setup in Settings."
-                     : "Save it to keep the captions and get a brief.")
+                Text(unsavedMessage)
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                 if let stage = state.stage(for: video.id), !stage.isFailure {
@@ -197,6 +198,17 @@ struct UnsavedVideoView: View {
             .frame(maxWidth: .infinity)
         }
         .spaceTogglesPlayback { state.togglePlayback() }
+    }
+
+    /// Says what is happening while a save is queued or running, not what to do.
+    private var unsavedMessage: String {
+        let writer = state.resolvedBriefWriter != nil
+        if let stage = state.stage(for: video.id), !stage.isFailure {
+            return writer
+                ? "Saving the captions, then writing a brief. This page fills in when it’s ready."
+                : "Saving the captions. This page fills in when it’s ready."
+        }
+        return writer ? "Save it to keep the captions and get a brief." : "Save it to keep the captions. Briefs need setup in Settings."
     }
 }
 

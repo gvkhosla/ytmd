@@ -17,10 +17,12 @@ struct LibrarySidebar: View {
             }
             Section {
                 ForEach(state.channels, id: \.self) { id in
-                    row(.channel(id), state.channelName(id), "person.crop.circle", count: state.uploads(for: id).filter { isNew($0) && !state.isSaved($0.id) }.count)
-                        // Dim while loading and when the last check failed; the help says which.
-                        .opacity(state.feeds[id] == nil || state.failedFeeds.contains(id) ? 0.5 : 1)
-                        .help(state.failedFeeds.contains(id) ? "Couldn’t refresh this channel" : state.channelName(id))
+                    let offline = state.failedFeeds.contains(id)
+                    row(.channel(id), state.channelName(id), "person.crop.circle",
+                        count: state.uploads(for: id).filter { isNew($0) && !state.isSaved($0.id) }.count,
+                        badge: offline ? "Offline" : nil)
+                        .help(offline ? "Couldn’t reach this channel. ⌘R to try again." : state.channelName(id))
+                        .accessibilityValue(offline ? "Couldn’t refresh" : "")
                         .contextMenu {
                             Button("Open on YouTube") {
                                 if let url = URL(string: "https://www.youtube.com/channel/\(id)") { NSWorkspace.shared.open(url) }
@@ -51,14 +53,16 @@ struct LibrarySidebar: View {
         video.published > Date().addingTimeInterval(-7 * 86_400)
     }
 
-    private func row(_ destination: Destination, _ title: String, _ icon: String, count: Int, quiet: Bool = false) -> some View {
+    /// `badge` replaces the count, e.g. "Offline" for a channel that couldn't be reached.
+    private func row(_ destination: Destination, _ title: String, _ icon: String, count: Int, quiet: Bool = false, badge: String? = nil) -> some View {
         Label {
             Text(title).lineLimit(1)
         } icon: {
             // Monochrome: the accent colour is reserved for time and "verified".
             Image(systemName: icon).foregroundStyle(Theme.muted)
         }
-        .badge(count > 0 ? Text("\(count)").font(Theme.Fonts.caption).monospacedDigit().foregroundStyle(quiet ? Theme.faint : Theme.muted) : nil)
+        .badge(badge.map { Text($0).font(Theme.Fonts.caption).foregroundStyle(Theme.muted) }
+            ?? (count > 0 ? Text("\(count)").font(Theme.Fonts.caption).monospacedDigit().foregroundStyle(quiet ? Theme.faint : Theme.muted) : nil))
         .tag(destination)
     }
 

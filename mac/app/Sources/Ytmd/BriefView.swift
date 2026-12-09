@@ -48,14 +48,15 @@ struct BriefStyleMenu: View {
             Divider()
             Button("Edit What I Care About…") { editingCareAbout = true }
         } label: {
-            Text("Style: \(state.briefStyle.preset.name)")
+            Text("New briefs: \(state.briefStyle.preset.name)")
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
         .font(Theme.Fonts.callout)
         .foregroundStyle(Theme.muted)
         .help("The style for new briefs. Existing briefs keep theirs until rewritten.")
-        .accessibilityLabel("Brief style: \(state.briefStyle.preset.name)")
+        .accessibilityLabel("Style for new briefs")
+        .accessibilityValue(state.briefStyle.preset.name)
         .sheet(isPresented: $editingCareAbout) { CareAboutSheet().environment(state) }
     }
 }
@@ -94,7 +95,7 @@ private struct BriefContent: View {
                     Text("\(brief.verifiedCount) of \(brief.points.count) quotes found in captions")
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.faint)
-                        .help("ytmd checks each quote word for word against the saved captions. It can’t check the agent’s reading of them.")
+                        .help("ytmd checks each quote word for word against the saved captions. It can’t check how \(brief.agent) read them.")
                 }
                 .padding(.bottom, 4)
                 ForEach(Array(brief.points.enumerated()), id: \.element.id) { index, point in
@@ -218,7 +219,7 @@ private struct BriefMoment: View {
                 Text("Paraphrased").font(Theme.Fonts.caption).foregroundStyle(Theme.faint)
             }
         }
-        .help(point.verified ? "Found word for word in the saved captions" : "Not found in the captions. The agent may have paraphrased.")
+        .help(point.verified ? "Found word for word in the saved captions" : "Not found word for word in the captions.")
         .accessibilityElement(children: .combine)
         .accessibilityHint(point.verified ? "Verified in the captions" : "Not found in the captions")
     }

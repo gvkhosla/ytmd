@@ -330,7 +330,7 @@ var checks: [(String, () async throws -> Void)] = [
         try expect(VideoStage.readingTranscript.label() == "Reading the transcript…")
         try expect(VideoStage.asking(writer: "ChatGPT", since: start).label(now: start.addingTimeInterval(6.2)) == "Asking ChatGPT… 6s")
         try expect(VideoStage.asking(writer: "Claude", since: start).label(now: start.addingTimeInterval(0.3)) == "Asking Claude…")
-        try expect(VideoStage.answering(since: start).label(now: start.addingTimeInterval(4)) == "Checking quotes when it finishes… 4s")
+        try expect(VideoStage.answering(since: start).label(now: start.addingTimeInterval(4)) == "Writing the answer… 4s")
         try expect(VideoStage.failed("x").isFailure && !VideoStage.checkingQuotes.isFailure)
         try expect(VideoStage.oneSentence("YouTube rate-limited this request. Wait before retrying.") == "YouTube rate-limited this request.")
         try expect(VideoStage.oneSentence("ERROR: boom\nTraceback") == "ERROR: boom.")

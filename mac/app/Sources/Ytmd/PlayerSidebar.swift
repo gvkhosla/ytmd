@@ -15,6 +15,7 @@ struct PlayerSidebar: View {
                 PlayerMoments(points: brief.points, videoID: payload.video.id)
             }
             AskPanel(payload: payload, maxHistoryHeight: stacked ? Theme.Player.stackedTranscriptHeight : Theme.Player.askHistoryHeight)
+                .id("ask")
             VStack(alignment: .leading, spacing: Theme.Metrics.compact) {
                 Text("Transcript").sectionLabelStyle()
                 PlayerTranscript(payload: payload)

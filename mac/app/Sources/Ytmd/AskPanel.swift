@@ -161,6 +161,12 @@ private struct AskExchangeView: View {
                 .font(Theme.Fonts.callout.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
+            if !exchange.answer.covered {
+                Text("Not covered in this video")
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityLabel("Not covered in this video.")
+            }
             Text(answerText)
                 .font(Theme.Fonts.callout)
                 .lineSpacing(3)
@@ -221,7 +227,7 @@ private struct AskExchangeView: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .help(citation.verified ? "Found word for word in the saved captions" : "Not found word for word. The time points at the passage that shares most of its words.")
+                .help(citation.verified ? "Found word for word in the saved captions" : "Not found word for word in the captions. The time points at the passage that shares most of its words.")
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(citation.verified ? "Verified in the captions" : "Paraphrased")
             }
@@ -231,10 +237,9 @@ private struct AskExchangeView: View {
 
     private var footer: String {
         let verified = exchange.answer.citations.filter(\.verified).count
-        var parts = ["\(exchange.agent)"]
+        var parts = [exchange.seconds.map { "Answered by \(exchange.agent) in \(Int($0.rounded()))s" } ?? "Answered by \(exchange.agent)"]
         if !exchange.answer.citations.isEmpty { parts.append("\(verified) of \(exchange.answer.citations.count) quotes found") }
-        if exchange.answer.retrieved { parts.append("from matching passages") }
-        if let seconds = exchange.seconds { parts.append("\(Int(seconds.rounded()))s") }
+        if exchange.answer.retrieved { parts.append("from the parts that match your question") }
         return parts.joined(separator: " · ")
     }
 

@@ -1045,7 +1045,7 @@ final class AppState {
         if let ahead = savesWaiting.firstIndex(of: id) { return .waitingToSave(ahead: ahead) }
         if checkingQuotes.contains(id) { return .checkingQuotes }
         if let started = writingBriefs[id] {
-            return .writingBrief(writer: briefWriterNames[id] ?? resolvedBriefWriter?.label ?? "your agent", since: started)
+            return .writingBrief(writer: briefWriterNames[id] ?? resolvedBriefWriter?.label ?? "the writer", since: started)
         }
         if let ahead = queuedBriefs.firstIndex(of: id) { return .queuedForBrief(ahead: ahead) }
         if let error = saveErrors[id] { return .failed(error) }
