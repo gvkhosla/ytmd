@@ -176,7 +176,7 @@ public enum AskWriter {
         "[\(timestamp(passage.start))] " + passage.text.replacingOccurrences(of: "\n", with: " ")
     }
 
-    static func compactLength(_ passages: [BriefSource.Passage]) -> Int {
+    public static func compactLength(_ passages: [BriefSource.Passage]) -> Int {
         passages.reduce(0) { $0 + line($1).count + 1 }
     }
 

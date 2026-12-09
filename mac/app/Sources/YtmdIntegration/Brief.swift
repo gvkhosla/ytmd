@@ -19,6 +19,14 @@ public struct Brief: Codable, Sendable, Equatable {
         /// punctuation) in the saved captions.
         public var verified: Bool
         public var id: String { "\(seconds)-\(title)" }
+
+        public init(seconds: Double, title: String, detail: String, quote: String, verified: Bool) {
+            self.seconds = seconds
+            self.title = title
+            self.detail = detail
+            self.quote = quote
+            self.verified = verified
+        }
     }
 
     public var videoID: String
