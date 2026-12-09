@@ -1,5 +1,9 @@
 # Changelog
 
+## ytmd for Mac 0.5.0 (unreleased)
+
+- **Ask about a video.** On the video page, an **Ask** panel under the moments (⌘L) answers questions from the saved captions only, using the same writer as briefs (ChatGPT, Claude, Pi, or an API key). It offers three starter questions from the brief's moments. Every claim gets a green timestamp; quotes are checked against the captions, timestamps snap to the passage that says them, close paraphrases are marked **Paraphrased**, and invented ones are dropped. Click a time to play there; ⌥-click opens YouTube. Long videos send only the passages that match the question. Claude Code answers stream in as they're written; ChatGPT shows “Asking ChatGPT… 6s” with **Stop**. History is saved in `<library>/chats/VIDEO_ID.json`. `AskProbe` asks from the command line.
+
 ## ytmd for Mac 0.4.0 — 2026-12-08
 
 The app now does one job: follow up to 12 channels, get a daily digest with a verdict (Watch / Skim from a timestamp / Skip) and gist for each new upload, and open a video to read its brief and watch from the key moment.

@@ -9,7 +9,7 @@
 3. **Everything in Inter.** One family, one scale, tabular numbers for times. No serif, no monospace in the UI. (Monospace only in Details for IDs and paths.)
 4. **No chrome that doesn't earn its place.** No cards with borders around every item, no shadows on content, no badges or pills unless they carry state. Hairlines separate; whitespace groups.
 5. **Fast.** Nothing blocks on the network or an agent. Lists are lazy. Every action responds on press. Briefs and feeds load in the background and fill in.
-6. **Keyboard-first.** ↑/↓ or j/k move through lists, Return opens, Space plays/pauses, ⌘F search, ⌘1/⌘2 Inbox/Library, ⌘[ back, ⌘R refresh, ⌘S save, ⇧⌘B brief, ⌥⌘B write brief.
+6. **Keyboard-first.** ↑/↓ or j/k move through lists, Return opens, Space plays/pauses, ⌘F search, ⌘1/⌘2 Inbox/Library, ⌘[ back, ⌘R refresh, ⌘S save, ⇧⌘B brief, ⌥⌘B write brief, ⌘L ask about the video.
 7. **Honest.** Say what the brief is (the agent's reading of the captions), what was checked (quotes), and what failed, in plain words.
 
 ## Type scale (Inter, via `Font.inter(size, weight)` in `Fonts.swift`)
