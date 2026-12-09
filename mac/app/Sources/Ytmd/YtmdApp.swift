@@ -67,6 +67,12 @@ struct YtmdApp: App {
                 Button("Transcript") { state.detailTab = .transcript }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
                     .disabled(state.path.isEmpty)
+                Button("Ask About This Video") {
+                    state.detailTab = .brief
+                    state.askFocusPending = true
+                }
+                .keyboardShortcut("l", modifiers: .command)
+                .disabled(state.path.isEmpty || state.transcript == nil)
             }
             CommandGroup(replacing: .help) {
                 Link("ytmd on GitHub", destination: URL(string: "https://github.com/gvkhosla/ytmd")!)
