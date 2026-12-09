@@ -21,6 +21,8 @@ struct BriefStatusLine: View {
 struct BriefProgress: View {
     let started: Date
     let agent: String
+    var style: BriefStyle?
+    var rewriting = false
     let cancel: () -> Void
 
     var body: some View {
@@ -36,11 +38,17 @@ struct BriefProgress: View {
                     Spacer(minLength: 0)
                 }
             }
-            Text("\(agent) is reading the captions. It keeps going if you leave this page.")
+            Text(message)
                 .font(Theme.Fonts.callout)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var message: String {
+        let name = style.map { " as \($0.preset.name)" } ?? ""
+        let lead = rewriting ? "\(agent) is rewriting this brief\(name)." : "\(agent) is reading the captions\(name.isEmpty ? "" : " to write it" + name)."
+        return lead + " It keeps going if you leave this page."
     }
 }
 
@@ -69,9 +77,12 @@ struct BriefPrompt: View {
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(error == nil ? "Write Brief" : "Try Again") { state.writeBrief(for: video.id) }
-                    .buttonStyle(.borderedProminent)
-                    .help("Write a brief with \(writer.label) (⌥⌘B)")
+                HStack(spacing: Theme.Metrics.compact) {
+                    Button(error == nil ? "Write Brief" : "Try Again") { state.writeBrief(for: video.id) }
+                        .buttonStyle(.borderedProminent)
+                        .help("Write a \(state.briefStyle.preset.name) brief with \(writer.label) (⌥⌘B)")
+                    BriefStyleMenu()
+                }
             } else {
                 Text(BriefError.noAgent.localizedDescription)
                     .font(Theme.Fonts.callout)

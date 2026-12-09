@@ -105,6 +105,7 @@ final class AppState {
             for task in briefTasks.values { task.task.cancel() }
             briefTasks = [:]
             queuedBriefs = []
+            requestedStyles = [:]
             writingBriefs = [:]
             briefErrors = [:]
             searchHits = []
@@ -234,6 +235,22 @@ final class AppState {
             autoBriefNewUploads()
         }
     }
+    /// The style new briefs are written in. Changing it never rewrites old
+    /// briefs; each brief records the style it used.
+    var briefStyle: BriefStyle {
+        didSet {
+            guard briefStyle != oldValue else { return }
+            BriefStylePreferences.save(briefStyle)
+        }
+    }
+    /// Video ID → the style a queued or running brief was asked in: the
+    /// default at the moment it was queued.
+    private var requestedStyles: [String: BriefStyle] = [:]
+    /// First-launch setup: shown once, re-opened from Settings → Briefs.
+    var showOnboarding = false
+    var onboardingDone: Bool {
+        didSet { UserDefaults.standard.set(onboardingDone, forKey: Self.onboardingKey) }
+    }
     /// Providers with a key in the Keychain. Cached so views never query the
     /// Keychain while drawing; the keys themselves are read only to send a brief.
     private(set) var savedAPIKeys: Set<BriefAPIProvider> = []
@@ -294,6 +311,7 @@ final class AppState {
     private static let channelsKey = "inboxFollowedChannels"
     private static let briefAgentKey = "briefAgent"
     private static let channelTitlesKey = "inboxChannelTitles"
+    private static let onboardingKey = "onboardingDone"
     private var searchTask: Task<Void, Never>?
 
     init() {
@@ -301,6 +319,8 @@ final class AppState {
         ytDlpPath = UserDefaults.standard.string(forKey: Self.ytDlpKey) ?? ""
         cliPath = UserDefaults.standard.string(forKey: "agentCLIPath") ?? ""
         briefAgentChoice = UserDefaults.standard.string(forKey: Self.briefAgentKey) ?? ""
+        briefStyle = BriefStylePreferences.load()
+        onboardingDone = UserDefaults.standard.bool(forKey: Self.onboardingKey)
         channelTitles = UserDefaults.standard.dictionary(forKey: Self.channelTitlesKey) as? [String: String] ?? [:]
         savedAPIKeys = Set(BriefAPIProvider.allCases.filter(APIKeyStore.hasKey))
         autoBrief = UserDefaults.standard.object(forKey: "autoBrief") as? Bool ?? true
@@ -338,12 +358,18 @@ final class AppState {
         await loadDoctor()
         await loadList()
         if channels.isEmpty && !allVideos.isEmpty { destination = .library }
+        // People upgrading with channels or videos already set up skip it.
+        if !onboardingDone {
+            if channels.isEmpty && allVideos.isEmpty { showOnboarding = true } else { onboardingDone = true }
+        }
         #if DEBUG
         // Screenshot routes: -qa.route library|inbox, -qa.search WORDS, -qa.tab transcript.
         let qa = UserDefaults.standard
         if qa.string(forKey: "qa.route") == "library" { destination = .library }
         if let words = qa.string(forKey: "qa.search") { searchText = words }
         if let tab = qa.string(forKey: "qa.tab").flatMap(DetailTab.init(rawValue:)) { pendingTab = tab }
+        // `-qa.onboarding 1` opens first-launch setup for screenshots.
+        if qa.bool(forKey: "qa.onboarding") { showOnboarding = true }
         if let id = qa.string(forKey: "qa.save") {
             Task {
                 await refreshFeeds()
@@ -775,13 +801,18 @@ final class AppState {
     }
 
     /// Writes (or rewrites) a brief with the user's own agent. Runs in the
-    /// background; several can run at once.
+    /// background; several can run at once. Uses the default style as it is
+    /// now, even if it changes while the brief waits.
     func writeBrief(for id: String) {
         guard writingBriefs[id] == nil, !queuedBriefs.contains(id) else { return }
         briefErrors[id] = nil
+        requestedStyles[id] = briefStyle
         queuedBriefs.append(id)
         drainBriefQueue()
     }
+
+    /// The style a queued or running brief for this video is being written in.
+    func pendingStyle(for id: String) -> BriefStyle { requestedStyles[id] ?? briefStyle }
 
     /// Starts queued briefs while there are free agent slots. If no agent is
     /// installed, every queued video gets the same explanation instead of
@@ -791,16 +822,18 @@ final class AppState {
             queuedBriefs.removeFirst()
             guard let writer = resolvedBriefWriter else {
                 let message = BriefError.noAgent.localizedDescription
-                briefErrors[id] = message
-                for queued in queuedBriefs { briefErrors[queued] = message }
+                for queued in [id] + queuedBriefs {
+                    briefErrors[queued] = message
+                    requestedStyles[queued] = nil
+                }
                 queuedBriefs = []
                 return
             }
-            startBrief(id, writer: writer)
+            startBrief(id, writer: writer, style: requestedStyles[id] ?? briefStyle)
         }
     }
 
-    private func startBrief(_ id: String, writer: BriefBackend) {
+    private func startBrief(_ id: String, writer: BriefBackend, style: BriefStyle) {
         writingBriefs[id] = Date()
         let library = activeLibrary
         let request = request("transcript").with("video", id).document
@@ -820,11 +853,11 @@ final class AppState {
                 let brief: Brief
                 switch writer {
                 case .agent(let agent, let executable):
-                    brief = try await BriefWriter.write(source: source, agent: agent, executable: executable)
+                    brief = try await BriefWriter.write(source: source, agent: agent, executable: executable, style: style)
                 case .api(let provider):
                     // Off the main thread: macOS may ask for Keychain access.
                     let key = try await Task.detached(priority: .userInitiated) { try APIKeyStore.readKey(provider) }.value
-                    brief = try await BriefWriter.write(source: source, provider: provider, key: key)
+                    brief = try await BriefWriter.write(source: source, provider: provider, key: key, style: style)
                 }
                 try BriefStore(library: library).save(brief)
                 result = .success(brief)
@@ -849,6 +882,7 @@ final class AppState {
             }
             self.writingBriefs[id] = nil
             self.briefTasks[id] = nil
+            self.requestedStyles[id] = nil
             self.drainBriefQueue()
         }
         briefTasks[id] = (token, task)
@@ -865,6 +899,7 @@ final class AppState {
 
     func cancelBrief(for id: String) {
         stoppedBriefs.insert(id)
+        if queuedBriefs.contains(id) { requestedStyles[id] = nil }
         queuedBriefs.removeAll { $0 == id }
         briefTasks[id]?.task.cancel()
     }

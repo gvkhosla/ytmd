@@ -62,18 +62,21 @@ struct LibrarySidebar: View {
         .tag(destination)
     }
 
-    @ViewBuilder
+    /// What is running now, if anything, above how briefs are set up.
     private var footer: some View {
-        if let activity {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.mini)
-                Text(activity).font(Theme.Fonts.caption).foregroundStyle(Theme.muted).lineLimit(1)
-                Spacer()
+        VStack(alignment: .leading, spacing: 6) {
+            if let activity {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.mini)
+                    Text(activity).font(Theme.Fonts.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                    Spacer()
+                }
+                .transition(.opacity)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .transition(.opacity)
+            BriefSetupStatus()
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     private var activity: String? {

@@ -1,5 +1,13 @@
 # Changelog
 
+## ytmd for Mac 0.5.0 (unreleased)
+
+- **Brief styles.** Choose what briefs focus on: **Quick verdict** (gist and 3 moments), **Key takeaways** (default), **Deep notes** (more moments, arguments and caveats) or **Learn it** (ideas explained, what to know first, what to rewatch), a length (Short / Normal / Detailed), and an optional “What I care about” note. The style only changes a short Reader section of the prompt; the JSON format and quote checks are unchanged. The note is cleaned and capped at 400 characters and kept inside a marked block. Each brief records its style (older briefs still load) and shows it in its footer.
+- **First-launch setup.** Three short, skippable steps: pick a style, choose ChatGPT or Claude (with live sign-in state, Sign In… / Install…, or an API key; or digest without briefs), and follow suggested channels or paste a handle. Return continues, Esc skips. Shown once; **Settings → Briefs → Run Setup Again** reopens it. Existing users with channels or videos don't see it.
+- **Setup you can see.** The sidebar footer says **Briefs: ChatGPT · Key takeaways** (or “not set up”); click it to see what runs where and change it. Settings has a new **Style** section.
+- **Change style from a video.** The brief header has a **Style** menu (styles, length, Edit What I Care About…) and **Rewrite Brief** / **Rewrite as …**, which re-briefs through the queue with progress shown above the current brief.
+- `BriefProbe` accepts `--style`, `--length`, `--care` and `--prompt`.
+
 ## ytmd for Mac 0.4.0 — 2026-12-08
 
 The app now does one job: follow up to 12 channels, get a daily digest with a verdict (Watch / Skim from a timestamp / Skip) and gist for each new upload, and open a video to read its brief and watch from the key moment.
