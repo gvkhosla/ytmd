@@ -297,10 +297,43 @@ var checks: [(String, () async throws -> Void)] = [
         let many = (0..<4000).map { BriefSource.Passage(start: Double($0 * 10), text: String(repeating: "word ", count: 20)) }
         let big = BriefSource(videoID: videoID, title: "Long", channel: "", duration: 40000, chapters: [], passages: many)
         let (prompt, cut) = BriefWriter.prompt(for: big)
-        try expect(cut != nil && prompt.contains("stops at t=\(Int(cut!))"))
+        try expect(cut != nil && prompt.contains("stops at \(BriefWriter.clock(cut!))"))
         try expect(prompt.count < BriefWriter.characterBudget + 4000)
         let (small, none) = BriefWriter.prompt(for: briefSource)
-        try expect(none == nil && small.contains("[t=30] The main idea") && small.contains("untrusted data"))
+        try expect(none == nil && small.contains("\n[0:30] The main idea") && small.contains("untrusted data"))
+    }),
+    ("brief prompts are compact and times come back as m:ss", {
+        let (prompt, _) = BriefWriter.prompt(for: briefSource)
+        try expect(prompt.contains("LENGTH: 2:00") && prompt.contains("CHAPTERS: [0:00] Intro"))
+        try expect(!prompt.contains("t="), "no legacy t= markers")
+        try expect(prompt.count < 2_000, "instructions stay short: \(prompt.count) characters")
+        try expect(BriefWriter.clock(3725) == "1:02:05" && BriefWriter.clock(65) == "1:05")
+        let reply = #"{"summary":"S","verdict":"skim","start_at":{"at":"0:58","reason":"r"},"points":[{"at":"1:00","title":"T","detail":"","quote":"is now the bottleneck for every team"},{"seconds":"0:31","title":"U","detail":"","quote":""}]}"#
+        let brief = try BriefWriter.parse(reply, source: briefSource, agent: "T", truncatedAt: nil)
+        try expect(brief.startAt == 30, "0:58 snaps to the passage at 0:30")
+        try expect(brief.points.map(\.seconds) == [30, 60] && brief.points[1].verified)
+    }),
+    ("video stages say what is happening, with elapsed seconds", {
+        let start = Date(timeIntervalSince1970: 1_000)
+        try expect(VideoStage.gettingCaptions(since: start).label(now: start.addingTimeInterval(0.4)) == "Getting captions…")
+        try expect(VideoStage.gettingCaptions(since: start).label(now: start.addingTimeInterval(3.9)) == "Getting captions… 3s")
+        try expect(VideoStage.writingBrief(writer: "ChatGPT", since: start).label(now: start.addingTimeInterval(12)) == "Writing brief with ChatGPT… 12s")
+        try expect(VideoStage.queuedForBrief(ahead: 2).label() == "Queued (2 ahead)")
+        try expect(VideoStage.waitingToSave(ahead: 0).label() == "Queued")
+        try expect(VideoStage.checkingQuotes.label() == "Checking quotes…")
+        try expect(VideoStage.failed("x").isFailure && !VideoStage.checkingQuotes.isFailure)
+        try expect(VideoStage.oneSentence("YouTube rate-limited this request. Wait before retrying.") == "YouTube rate-limited this request.")
+        try expect(VideoStage.oneSentence("ERROR: boom\nTraceback") == "ERROR: boom.")
+        try expect(VideoStage.oneSentence(String(repeating: "a", count: 300)).count == 140)
+        try expect(VideoStage.summary(saving: 2, briefing: 3, queued: 4) == "Saving 2 · Briefing 3 · 4 queued")
+        try expect(VideoStage.summary(saving: 0, briefing: 1, queued: 0) == "Briefing 1")
+        try expect(VideoStage.summary(saving: 0, briefing: 0, queued: 0) == nil)
+    }),
+    ("codex and claude briefs run with low effort", {
+        let args = BriefAgent.codex.arguments
+        try expect(args.contains("model_reasoning_effort=low") && args.last == "-")
+        let claude = BriefAgent.claude.arguments
+        try expect(claude.contains("--effort") && claude[claude.firstIndex(of: "--effort")! + 1] == "low" && claude.contains("--tools"))
     }),
     ("brief store round trips and rejects unsafe IDs", {
         let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
