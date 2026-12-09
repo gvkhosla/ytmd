@@ -76,12 +76,9 @@ struct LibrarySidebar: View {
         }
     }
 
+    /// "Saving 2 · Briefing 3 · 4 queued", else feed checks, else nothing.
     private var activity: String? {
-        let briefs = state.writingBriefs.count
-        let saving = state.savingIDs.count
-        if saving > 0 { return "Saving captions…" }
-        let queued = state.queuedBriefs.count
-        if briefs > 0 { return (briefs == 1 ? "Writing a brief" : "Writing \(briefs) briefs") + (queued > 0 ? ", \(queued) queued…" : "…") }
+        if let summary = state.activitySummary { return summary }
         if state.isLoadingFeeds { return "Checking channels…" }
         return nil
     }

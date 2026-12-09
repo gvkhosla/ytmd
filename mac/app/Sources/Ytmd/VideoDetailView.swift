@@ -14,7 +14,9 @@ struct VideoDetailView: View {
             } else if !state.isSaved(id), let video = state.inboxVideo(id) {
                 UnsavedVideoView(video: video)
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                // A saved video's captions load from SQLite in milliseconds;
+                // a blank page avoids a spinner that flashes.
+                Color.clear
             }
         }
         .task(id: id) { await state.select(id) }
@@ -180,17 +182,15 @@ struct UnsavedVideoView: View {
                      : "Save it to keep the captions and get a brief.")
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
-                Button {
-                    Task { await state.save(video) }
-                } label: {
-                    if state.savingIDs.contains(video.id) {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text(state.resolvedBriefWriter == nil ? "Save" : "Save & Brief")
+                if let stage = state.stage(for: video.id), !stage.isFailure {
+                    StageLabel(stage: stage)
+                } else {
+                    if let stage = state.stage(for: video.id) { StageLabel(stage: stage) }
+                    Button(state.stage(for: video.id)?.isFailure == true ? "Try Again" : (state.resolvedBriefWriter == nil ? "Save" : "Save & Brief")) {
+                        Task { await state.save(video) }
                     }
+                    .buttonStyle(.borderedProminent)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(state.savingIDs.contains(video.id))
             }
             .frame(maxWidth: Theme.Metrics.readingWidth, alignment: .leading)
             .padding(Theme.Metrics.wide)

@@ -17,30 +17,24 @@ struct BriefStatusLine: View {
     }
 }
 
-/// A brief being written: who is writing it, for how long, and a way to stop.
+/// A brief on its way: the current step with elapsed seconds, and a way to stop.
 struct BriefProgress: View {
-    let started: Date
-    let agent: String
+    let stage: VideoStage
     let cancel: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TimelineView(.periodic(from: started, by: 1)) { context in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    VerdictLabel(verdict: nil, writing: true)
-                    Text(Format.timestamp(context.date.timeIntervalSince(started)))
-                        .font(Theme.Fonts.time)
-                        .foregroundStyle(Theme.faint)
-                        .accessibilityLabel("\(Format.spoken(context.date.timeIntervalSince(started))) elapsed")
-                    Button("Stop", action: cancel).buttonStyle(.link).font(Theme.Fonts.callout)
-                    Spacer(minLength: 0)
-                }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                StageLabel(stage: stage)
+                Button("Stop", action: cancel).buttonStyle(.link).font(Theme.Fonts.callout)
+                Spacer(minLength: 0)
             }
-            Text("\(agent) is reading the captions. It keeps going if you leave this page.")
+            Text("The brief reads the saved captions. It keeps going if you leave this page.")
                 .font(Theme.Fonts.callout)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

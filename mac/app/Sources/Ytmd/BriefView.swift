@@ -10,14 +10,8 @@ struct BriefView: View {
     var body: some View {
         if let brief = state.brief(for: video.id) {
             BriefContent(brief: brief, video: video)
-        } else if state.isQueued(video.id) {
-            BriefStatusLine(text: "Queued behind \(state.writingBriefs.count) other brief\(state.writingBriefs.count == 1 ? "" : "s").", action: "Cancel") {
-                state.cancelBrief(for: video.id)
-            }
-        } else if let started = state.writingBriefs[video.id] {
-            BriefProgress(started: started, agent: state.resolvedBriefWriter?.label ?? "Your agent") {
-                state.cancelBrief(for: video.id)
-            }
+        } else if let stage = state.stage(for: video.id), !stage.isFailure {
+            BriefProgress(stage: stage) { state.cancelBrief(for: video.id) }
         } else {
             BriefPrompt(video: video, error: state.briefErrors[video.id])
         }
