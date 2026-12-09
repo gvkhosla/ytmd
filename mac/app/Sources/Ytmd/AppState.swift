@@ -262,6 +262,11 @@ final class AppState {
 
     /// Questions and answers per video, loaded from `chats/` when a video opens.
     var askThreads: [String: AskThread] = [:]
+    /// Videos whose saved questions are being read from disk.
+    var askLoading: Set<String> = []
+    /// Videos whose saved questions couldn't be read or set aside; asking is
+    /// blocked so a new answer can't overwrite them.
+    var askUnsafe: Set<String> = []
     /// The question being answered per video.
     var askRuns: [String: AskRun] = [:]
     var askErrors: [String: String] = [:]
@@ -908,21 +913,33 @@ final class AppState {
         }
     }
 
+    /// Keychain writes run off the main thread (macOS may show a prompt);
+    /// the UI changes only after the Keychain confirms.
     func saveAPIKey(_ key: String, for provider: BriefAPIProvider) {
-        do {
-            try APIKeyStore.save(key, for: provider)
-            savedAPIKeys.insert(provider)
-            clearNoWriterErrors()
-            // The Inbox should start filling in now, not at the next refresh.
-            autoBriefNewUploads()
-        } catch {
-            report(error, title: "Couldn’t save the key")
+        Task { [weak self] in
+            let saved = await Task.detached { Result { try APIKeyStore.save(key, for: provider) } }.value
+            guard let self else { return }
+            switch saved {
+            case .success:
+                self.savedAPIKeys.insert(provider)
+                self.clearNoWriterErrors()
+                // The Inbox should start filling in now, not at the next refresh.
+                self.autoBriefNewUploads()
+            case .failure(let error):
+                self.report(error, title: "Couldn’t save the key")
+            }
         }
     }
 
     func removeAPIKey(for provider: BriefAPIProvider) {
-        APIKeyStore.remove(provider)
-        savedAPIKeys.remove(provider)
+        Task { [weak self] in
+            let removed = await Task.detached { Result { try APIKeyStore.remove(provider) } }.value
+            guard let self else { return }
+            switch removed {
+            case .success: self.savedAPIKeys.remove(provider)
+            case .failure(let error): self.report(error, title: "Couldn’t remove the key")
+            }
+        }
     }
 
     /// The Keychain item is gone, so stop saying a key is saved.
@@ -1219,24 +1236,33 @@ final class AppState {
         // A brief or answer finishing later must not bring the video's files back.
         cancelBrief(for: videoID)
         cancelAsk(for: videoID)
+        // Everything below belongs to the library the video was removed from,
+        // even if the user switches libraries while the engine works.
+        let library = activeLibrary
         do {
             let payload: RemovePayload = try await Engine.shared.call(
                 request("remove").with("video", videoID).with("force", true).document
             )
-            if selection == payload.id {
+            let id = payload.id
+            await Task.detached {
+                BriefStore(library: library).remove(id)
+                try? AskStore(library: library).remove(id)
+            }.value
+            guard activeLibrary == library else { return }
+            if selection == id {
                 selection = nil
                 transcript = nil
                 outline = nil
             }
-            BriefStore(library: activeLibrary).remove(payload.id)
-            AskStore(library: activeLibrary).remove(payload.id)
-            askThreads[payload.id] = nil
-            briefs[payload.id] = nil
-            briefIDs.remove(payload.id)
+            askThreads[id] = nil
+            askUnsafe.remove(id)
+            briefs[id] = nil
+            briefIDs.remove(id)
             await loadDoctor()
             await loadList()
             banner = Banner(kind: .success, title: "Removed from the library", message: title)
         } catch {
+            guard activeLibrary == library else { return }
             report(error, title: "Could not remove that video")
         }
     }

@@ -370,8 +370,10 @@ public enum AskWriter {
     /// "1:15" → 75, "1:02:03" → 3723.
     public static func seconds(fromTimestamp text: String) -> Double? {
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
-        guard (2...3).contains(parts.count), parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return nil }
-        return parts.reduce(0) { $0 * 60 + Double($1)! }
+        // ASCII digits only: `isNumber` also accepts digits Double() can't read.
+        guard (2...3).contains(parts.count),
+              parts.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } }) else { return nil }
+        return parts.reduce(0) { $0 * 60 + (Double($1) ?? 0) }
     }
 
     /// Asks with any writer and returns a checked answer. `onPartial` gets
@@ -410,17 +412,29 @@ public struct AskStore: Sendable {
         return directory.appendingPathComponent(videoID + ".json")
     }
 
-    /// The saved thread, or an empty one. A file that exists but can't be
-    /// read is moved aside to `VIDEO_ID.json.unreadable-DATE` first, so the
-    /// next answer never overwrites it.
-    public func load(_ videoID: String, now: Date = Date()) -> AskThread {
+    /// The saved thread, or an empty one if there is none. A file that
+    /// exists but can't be decoded (or belongs to another video) is moved
+    /// aside to a unique `VIDEO_ID.json.unreadable-DATE-N` first; if that
+    /// move fails, loading throws, so the next answer can never overwrite it.
+    public func load(_ videoID: String, now: Date = Date()) throws -> AskThread {
+        guard let url = file(videoID) else { return AskThread(videoID: videoID) }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return AskThread(videoID: videoID)
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let url = file(videoID), let data = try? Data(contentsOf: url) else { return AskThread(videoID: videoID) }
-        if let thread = try? decoder.decode(AskThread.self, from: data) { return thread }
+        if let thread = try? decoder.decode(AskThread.self, from: data), thread.videoID == videoID { return thread }
         let stamp = ISO8601DateFormatter().string(from: now).replacingOccurrences(of: ":", with: "-")
-        let aside = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".unreadable-" + stamp)
-        try? FileManager.default.moveItem(at: url, to: aside)
+        var aside = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".unreadable-" + stamp)
+        var attempt = 1
+        while FileManager.default.fileExists(atPath: aside.path) {
+            attempt += 1
+            aside = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".unreadable-\(stamp)-\(attempt)")
+        }
+        try FileManager.default.moveItem(at: url, to: aside)
         return AskThread(videoID: videoID)
     }
 
@@ -437,8 +451,13 @@ public struct AskStore: Sendable {
         try encoder.encode(thread).write(to: url, options: .atomic)
     }
 
-    public func remove(_ videoID: String) {
+    /// Deletes the saved thread. A missing file counts as removed.
+    public func remove(_ videoID: String) throws {
         guard let url = file(videoID) else { return }
-        try? FileManager.default.removeItem(at: url)
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            return
+        }
     }
 }

@@ -132,7 +132,9 @@ public enum BriefAPI {
             message = "\(provider.vendor) is having trouble (HTTP \(status)). Try again in a few minutes."
         default:
             let detail = ((try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["error"] as? [String: Any])?["message"] as? String
-            message = "\(provider.vendor) refused the request (HTTP \(status))" + (detail.map { ": \(String($0.prefix(200)))" } ?? ".")
+            // Redact before clipping: a clipped key no longer matches `redact`.
+            message = "\(provider.vendor) refused the request (HTTP \(status))"
+                + (detail.map { ": \(String(redact($0, key: key).prefix(200)))" } ?? ".")
         }
         return .agentFailed(redact(message, key: key))
     }
@@ -223,23 +225,31 @@ public enum APIKeyStore {
     public static func save(_ key: String, for provider: BriefAPIProvider) throws {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return }
-        SecItemDelete(query(provider) as CFDictionary)
-        var item = query(provider)
-        item[kSecValueData as String] = Data(key.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
-        item[kSecAttrLabel as String] = "ytmd \(provider.choiceLabel)"
-        var status = SecItemAdd(item as CFDictionary, nil)
-        // An item from an earlier build may refuse deletion; overwrite it instead.
-        if status == errSecDuplicateItem {
-            status = SecItemUpdate(query(provider) as CFDictionary, [kSecValueData as String: Data(key.utf8)] as CFDictionary)
+        // Update in place first, add only if there is none: deleting before
+        // adding would lose the old key whenever the add then fails.
+        let value = [kSecValueData as String: Data(key.utf8)] as CFDictionary
+        var status = SecItemUpdate(query(provider) as CFDictionary, value)
+        if status == errSecItemNotFound {
+            var item = query(provider)
+            item[kSecValueData as String] = Data(key.utf8)
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+            item[kSecAttrLabel as String] = "ytmd \(provider.choiceLabel)"
+            status = SecItemAdd(item as CFDictionary, nil)
+            // Another save raced us between the update and the add.
+            if status == errSecDuplicateItem { status = SecItemUpdate(query(provider) as CFDictionary, value) }
         }
         guard status == errSecSuccess else {
             throw BriefError.agentFailed("Couldn’t save the key to the Keychain (error \(status)).")
         }
     }
 
-    public static func remove(_ provider: BriefAPIProvider) {
-        SecItemDelete(query(provider) as CFDictionary)
+    /// Deletes the key; an already-missing key counts as removed. Throws if
+    /// macOS refuses, so Settings never shows a key as gone while it remains.
+    public static func remove(_ provider: BriefAPIProvider) throws {
+        let status = SecItemDelete(query(provider) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw BriefError.agentFailed("Couldn’t remove the key from the Keychain (error \(status)).")
+        }
     }
 }
 

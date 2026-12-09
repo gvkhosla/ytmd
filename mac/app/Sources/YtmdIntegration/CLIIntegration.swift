@@ -58,32 +58,48 @@ public enum CommandRunner {
         let out = try FileHandle(forWritingTo: outURL)
         let err = try FileHandle(forWritingTo: errURL)
         defer { try? out.close(); try? err.close() }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        process.environment = environment
+        let stdin: FileHandle
         if let input {
             // A file, not a pipe: large prompts cannot deadlock a child that
             // has not started reading yet.
             let inURL = root.appendingPathComponent("stdin")
             try input.write(to: inURL, options: .atomic)
-            process.standardInput = try FileHandle(forReadingFrom: inURL)
+            stdin = try FileHandle(forReadingFrom: inURL)
         } else {
-            process.standardInput = FileHandle.nullDevice
+            stdin = try FileHandle(forReadingFrom: URL(fileURLWithPath: "/dev/null"))
         }
-        process.currentDirectoryURL = directory ?? root
-        process.standardOutput = out
-        process.standardError = err
-        try process.run()
+        defer { try? stdin.close() }
+        // A task cancelled before we got here must not start anything.
+        if flag.isCancelled { throw IntegrationError.cancelled }
+        let pid = try spawn(executable: executable, arguments: arguments, environment: environment,
+                            directory: directory ?? root, stdin: stdin.fileDescriptor,
+                            stdout: out.fileDescriptor, stderr: err.fileDescriptor)
+        // The child leads its own process group, so everything it starts can
+        // be ended together, including workers that outlive the launcher.
+        var reaped = false
+        var waitStatus: Int32 = 0
+        defer {
+            ProcessTree.stopGroup(pid)
+            if !reaped { _ = waitpid(pid, &waitStatus, 0) }
+        }
         let reader = onOutput == nil ? nil : try? FileHandle(forReadingFrom: outURL)
         defer { try? reader?.close() }
+        var delivered = 0
         func deliver() {
-            guard let onOutput, let reader, let data = try? reader.readToEnd(), !data.isEmpty else { return }
-            onOutput(data)
+            guard let onOutput, let reader else { return }
+            // Bounded reads: a burst of output can't be handed on past the limit.
+            while delivered < outputLimit,
+                  let data = try? reader.read(upToCount: min(65_536, outputLimit - delivered)), !data.isEmpty {
+                delivered += data.count
+                onOutput(data)
+            }
         }
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var failure: IntegrationError?
-        while process.isRunning {
+        while true {
+            let result = waitpid(pid, &waitStatus, WNOHANG)
+            if result == pid { reaped = true; break }
+            if result == -1 && errno != EINTR { reaped = true; break }
             if flag.isCancelled { failure = .cancelled; break }
             if ProcessInfo.processInfo.systemUptime >= deadline { failure = .timedOut; break }
             if fileSize(outURL) + fileSize(errURL) > outputLimit { failure = .outputTooLarge; break }
@@ -91,17 +107,44 @@ public enum CommandRunner {
             Thread.sleep(forTimeInterval: 0.02)
         }
         if let failure {
-            // Launchers such as the npm `codex` wrapper start the real agent
-            // as a child; stop the whole tree, not just the direct child.
-            let tree = [process.processIdentifier] + ProcessTree.descendants(of: process.processIdentifier)
-            ProcessTree.stop(tree)
-            process.waitUntilExit()
+            // Some helpers move to their own group while still our children;
+            // stop those by tree as well as the group.
+            ProcessTree.stop([pid] + ProcessTree.descendants(of: pid))
             throw failure
         }
-        process.waitUntilExit()
         guard fileSize(outURL) + fileSize(errURL) <= outputLimit else { throw IntegrationError.outputTooLarge }
+        if flag.isCancelled { throw IntegrationError.cancelled }
         deliver()
-        return CommandResult(status: process.terminationStatus, stdout: try Data(contentsOf: outURL), stderr: try Data(contentsOf: errURL))
+        // Exit code, or the signal number for a killed child (as Process reports it).
+        let signal = waitStatus & 0x7f
+        let status = signal == 0 ? (waitStatus >> 8) & 0xff : signal
+        return CommandResult(status: status, stdout: try Data(contentsOf: outURL), stderr: try Data(contentsOf: errURL))
+    }
+
+    /// `posix_spawn` in a new process group with only stdin/out/err
+    /// inherited. `Process` can't create a process group.
+    private static func spawn(executable: String, arguments: [String], environment: [String: String], directory: URL, stdin: Int32, stdout: Int32, stderr: Int32) throws -> pid_t {
+        var attributes: posix_spawnattr_t?
+        posix_spawnattr_init(&attributes)
+        defer { posix_spawnattr_destroy(&attributes) }
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
+        posix_spawnattr_setpgroup(&attributes, 0)
+        var actions: posix_spawn_file_actions_t?
+        posix_spawn_file_actions_init(&actions)
+        defer { posix_spawn_file_actions_destroy(&actions) }
+        posix_spawn_file_actions_adddup2(&actions, stdin, 0)
+        posix_spawn_file_actions_adddup2(&actions, stdout, 1)
+        posix_spawn_file_actions_adddup2(&actions, stderr, 2)
+        posix_spawn_file_actions_addchdir_np(&actions, directory.path)
+        let argv: [UnsafeMutablePointer<CChar>?] = ([executable] + arguments).map { strdup($0) } + [nil]
+        let envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
+        defer { argv.forEach { free($0) }; envp.forEach { free($0) } }
+        var pid: pid_t = 0
+        let code = posix_spawn(&pid, executable, &actions, &attributes, argv, envp)
+        guard code == 0 else {
+            throw IntegrationError.commandFailed("Couldn’t start \(URL(fileURLWithPath: executable).lastPathComponent): \(String(cString: strerror(code))).")
+        }
+        return pid
     }
 
     private static func fileSize(_ url: URL) -> Int {
@@ -139,6 +182,18 @@ public enum ProcessTree {
             Thread.sleep(forTimeInterval: 0.02)
         }
         for pid in pids where kill(pid, 0) == 0 { kill(pid, SIGKILL) }
+    }
+
+    /// Ends a process group (SIGTERM, then SIGKILL after `grace`). Free when
+    /// the group is already empty.
+    public static func stopGroup(_ group: pid_t, grace: TimeInterval = 0.3) {
+        guard group > 1, kill(-group, 0) == 0 else { return }
+        kill(-group, SIGTERM)
+        let deadline = ProcessInfo.processInfo.systemUptime + grace
+        while kill(-group, 0) == 0 && ProcessInfo.processInfo.systemUptime < deadline {
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        if kill(-group, 0) == 0 { kill(-group, SIGKILL) }
     }
 
     /// Stops every process this app started, for quitting.

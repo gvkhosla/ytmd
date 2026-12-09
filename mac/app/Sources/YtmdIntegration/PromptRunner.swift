@@ -50,6 +50,7 @@ public enum PromptRunner {
                 environment: BriefAgent.environment(),
                 timeout: timeout,
                 input: Data(prompt.utf8),
+                directory: BriefAgent.workingDirectory(),
                 outputLimit: 4_000_000,
                 onOutput: reader.map { reader in
                     { @Sendable data in if let text = reader.feed(data) { onText?(text) } }
