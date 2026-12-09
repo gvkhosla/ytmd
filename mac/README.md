@@ -22,6 +22,10 @@ Works with your ChatGPT or Claude subscription (through Codex or Claude Code). y
 
 **Automatic** uses a CLI signed in with a ChatGPT or Claude subscription first (ChatGPT before Claude), then any other installed agent that isn't signed out (Pi, or a CLI signed in with an API key), then a saved API key (Anthropic before OpenAI). With none, the Inbox still works without briefs. If a CLI brief fails because it is signed out, the brief says “Sign in to ChatGPT in Settings → Briefs.” (or Claude).
 
+The prompt is compact: one transcript line per passage as `[m:ss] text`, and short instructions. Codex runs with `-c model_reasoning_effort=low` and Claude Code with `--effort low`; a brief is reading, not problem solving. On a 19-minute video (43 passages) that took a Codex brief from 30 s to 27 s and a Claude Code brief from 20 s to 13 s.
+
+While a video is being saved or briefed, its Inbox row and its page say which step it is on, with elapsed seconds: **Getting captions… 3s**, **Queued (2 ahead)**, **Writing brief with ChatGPT… 12s**, **Checking quotes…**. The sidebar footer sums it up (**Saving 2 · Briefing 3 · 4 queued**) with the app's one spinner. A failure is one sentence on the row with **Try Again**. Opening a video shows the player at once; the brief fills in when it arrives.
+
 Either way the reply is JSON; ytmd then checks each quote against the captions, snaps each timestamp to a real passage, and marks unmatched quotes as **Paraphrased**. Briefs are stored as JSON in `<library>/briefs/VIDEO_ID.json`, with the writer's name. A brief is the model's interpretation: quotes are verified, conclusions are not.
 
 `swift run --package-path app BriefProbe VIDEO_ID [pi|claude|codex] [--save ~/ytmd]` writes a brief from the command line through the same code path.
@@ -32,7 +36,7 @@ Either way the reply is JSON; ytmd then checks each quote against the captions, 
 - **Library:** every saved video in the same row list; per-channel pages; follow and unfollow.
 - **Add Video** (⌘N) by link, including bounded playlists and channels, through yt-dlp.
 - **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, and a transcript that follows the playhead. Outline and Details are one click away.
-- **Brief queue:** two briefs at a time, more queued; **Brief N more** for an existing library; rewrite with the chosen writer (⌥⌘B).
+- **Brief queue:** up to four saves and three briefs at a time, more queued; a save never waits for a brief; **Brief N more** for an existing library; rewrite with the chosen writer (⌥⌘B).
 - Search titles and captions from the toolbar, with matches highlighted.
 - **Copy Transcript**, **Open on YouTube**, and, once the CLI and skill are set up, **Copy for Your Agent** (⇧⌘A), which copies a request citing this video for your own agent.
 - Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘S save the open feed video, ⌘1/⌘2 Inbox/Library, ⌘[ back, ⌘R refresh (library and channel feeds), ⇧⌘B/⇧⌘T Brief/Transcript, ⌥⌘B write or rewrite the brief. Returning to the app re-checks channels if the last check was more than 30 minutes ago.
@@ -59,7 +63,7 @@ The build downloads Rust crates on first use, compiles Rust and Swift, generates
 - `required`: fail the build unless it is bundled (use for releases).
 - `off` (default for `--debug`): never download, e.g. `YTMD_BUNDLE_YTDLP=off make bundle` offline.
 
-The app looks for yt-dlp in this order: the path set in **Settings → Advanced**, then PATH and common locations such as `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` (a Homebrew yt-dlp starts fast and you keep it current), then the bundled copy. At launch the app runs `yt-dlp --version` once in the background, so a cold first run (macOS scans new binaries once) doesn't land on your first save. It always runs yt-dlp with `--ignore-config`, `--skip-download`, and the CLI's other safety flags. A bundled copy goes stale as YouTube changes; rebuild, or install yt-dlp with Homebrew.
+The app looks for yt-dlp in this order: the path set in **Settings → Advanced**, then PATH and common locations such as `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` (a Homebrew yt-dlp starts fast and you keep it current), then the bundled copy. At launch the app runs `yt-dlp --version` once in the background, so a cold first run (macOS scans new binaries once) doesn't land on your first save. A save is usually one yt-dlp run: the metadata is dumped while the likely caption tracks are written, and the track is then chosen exactly as the CLI chooses it. Only if that track wasn't among them (or the combined run failed on an extra track) is the CLI's single-track request made. It always runs yt-dlp with `--ignore-config`, `--skip-download`, and the CLI's other safety flags. A bundled copy goes stale as YouTube changes; rebuild, or install yt-dlp with Homebrew.
 
 ## Use the app and skill together
 
@@ -97,7 +101,7 @@ make parity CLI=/path/to/ytmd
 YTMD_TEST_CLI=/path/to/ytmd make integration
 ```
 
-`make test` runs 36 Rust unit tests (including yt-dlp discovery order), offline Inbox checks (ID parsing, suggested channels, feed parsing, safe links, and the seven-day window, without the network), and 36 Swift integration checks (brief parsing, ChatGPT/Claude sign-in status parsing, the automatic writer order, the Terminal sign-in command and its quoting, signed-out brief errors, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
+`make test` runs 37 Rust unit tests (including yt-dlp discovery order and single-run caption choice), offline Inbox checks (ID parsing, suggested channels, feed parsing, safe links, and the seven-day window, without the network), and 40 Swift integration checks (brief parsing, the compact `m:ss` prompt and low-effort agent flags, per-video stage labels and the activity summary, ChatGPT/Claude sign-in status parsing, the automatic writer order, the Terminal sign-in command and its quoting, signed-out brief errors, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
 
 The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 

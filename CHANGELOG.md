@@ -1,5 +1,13 @@
 # Changelog
 
+## ytmd for Mac 0.5.0 (unreleased)
+
+- **Faster saves.** Release builds bundle yt-dlp's official onedir build (`yt-dlp_macos.zip`, checksum-verified, every binary ad-hoc signed), which starts in 0.2 s instead of the ~7 s the single-file build spent unpacking itself on every run. A yt-dlp on PATH or from Homebrew is now preferred over the bundled one (fast, and you keep it current); a path set in Settings still comes first. The app warms yt-dlp once in the background at launch.
+- **One yt-dlp run per save.** Metadata and the likely caption tracks come back together; the track is still chosen exactly as the CLI chooses it, with the CLI's second request as the fallback. A save of a 19-minute video went from 3.6 s to 3.0 s with Homebrew yt-dlp, and from 5.0 s to 4.0 s with the bundled one.
+- **More at once.** Up to four saves and three briefs run in parallel, and a save never waits for another video's brief. Channel feeds are fetched concurrently, and engine calls, brief files and Keychain checks stay off the main thread.
+- **Quicker briefs.** A compact prompt (`[m:ss] text` per passage, short instructions), Codex with low reasoning effort and Claude Code with `--effort low`: on a 19-minute video, Codex 30 s → 27 s and Claude Code 20 s → 13 s, with all quotes still verified.
+- **Loading states that say what's happening.** Rows and the video page show the current step with elapsed seconds (“Getting captions… 3s”, “Queued (2 ahead)”, “Writing brief with ChatGPT… 12s”, “Checking quotes…”); the sidebar footer reads “Saving 2 · Briefing 3 · 4 queued”. Failures are one sentence with **Try Again**. One spinner in the app, not one per row.
+
 ## ytmd for Mac 0.4.0 — 2026-12-08
 
 The app now does one job: follow up to 12 channels, get a daily digest with a verdict (Watch / Skim from a timestamp / Skip) and gist for each new upload, and open a video to read its brief and watch from the key moment.
