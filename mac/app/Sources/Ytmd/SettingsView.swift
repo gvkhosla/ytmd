@@ -56,6 +56,18 @@ struct SettingsView: View {
             DisclosureGroup("Other ways to write briefs", isExpanded: $showingOtherWriters) {
                 OtherWriters()
             }
+            Button("Run Setup Again") {
+                // The setup sheet opens over the main window.
+                NSApp.keyWindow?.close()
+                state.showOnboarding = true
+            }
+                .help("Choose a style, a writer and channels again")
+        }
+        Section {
+            BriefStyleFields()
+            note("New briefs use this style. Briefs you already have keep theirs; rewrite one from its page.")
+        } header: {
+            Text("Style")
         }
         .task { await state.refreshSubscriptions() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -111,7 +123,7 @@ struct SettingsView: View {
         }
         if let problem = state.doctor?.ytDlpError {
             note(problem).foregroundStyle(Theme.ink)
-        } else if state.ytDlpPath.isEmpty, state.doctor?.ytDlpPath?.hasSuffix(".app/Contents/Resources/bin/yt-dlp") == true {
+        } else if state.ytDlpPath.isEmpty, state.doctor?.ytDlpPath?.hasSuffix(".app/Contents/Resources/yt-dlp/yt-dlp") == true {
             note("Bundled with the app (The Unlicense). Used only to read a video's details and one caption track. ytmd never downloads media.")
         } else {
             note("Used only to read a video's details and one caption track. ytmd never downloads media.")
@@ -155,7 +167,7 @@ struct SettingsView: View {
             if let service = SubscriptionService(agent: agent) {
                 return "\(service.agent.label) sends only the saved captions to \(service.name), with its tools turned off; ytmd never sees your sign-in."
             }
-            return "Your agent reads only the saved captions, with its tools turned off, and prints a brief. ytmd uploads nothing itself."
+            return "\(agent.label) reads only the saved captions, with its tools turned off, and prints a brief. ytmd uploads nothing itself."
         case nil:
             return "Sign in with ChatGPT or Claude above to get briefs. Until then the Inbox works without them."
         }
@@ -164,7 +176,7 @@ struct SettingsView: View {
 
 /// One subscription: its name, the CLI it goes through, and whether it is
 /// ready, with the one action that makes it ready.
-private struct SubscriptionRow: View {
+struct SubscriptionRow: View {
     @Environment(AppState.self) private var state
     @Environment(\.openURL) private var openURL
     let service: SubscriptionService
@@ -192,7 +204,7 @@ private struct SubscriptionRow: View {
         case .notInstalled?: return "Not installed"
         case .signedOut?: return "Not signed in"
         case .signedIn(true, _)?: return "Signed in with your \(service.name) subscription"
-        case .signedIn(false, _)?: return "Signed in with an API key"
+        case .signedIn(false, _)?: return "Using an API key, not your plan"
         case .unknown?: return "Couldn’t check sign-in"
         }
     }
@@ -213,7 +225,7 @@ private struct SubscriptionRow: View {
                 .buttonStyle(.link)
                 .help("Opens the \(service.agent.label) setup page")
         case .signedOut?, .signedIn(false, _)?:
-            Button("Sign In…") { state.signIn(service) }
+            Button(status == .signedOut ? "Sign In…" : "Use Your Subscription…") { state.signIn(service) }
                 .help("Opens Terminal to sign in with \(service.agent.label). ytmd never sees your password or tokens.")
         case .unknown?:
             Button("Check Again") { Task { await state.refreshSubscriptions() } }
@@ -252,7 +264,7 @@ private struct OtherWriters: View {
 
 /// Paste, save, or remove one provider's key. The saved key is never shown
 /// again; it lives only in the Keychain.
-private struct APIKeyField: View {
+struct APIKeyField: View {
     @Environment(AppState.self) private var state
     let provider: BriefAPIProvider
     @State private var draft = ""

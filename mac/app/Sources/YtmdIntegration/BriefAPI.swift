@@ -160,26 +160,8 @@ public enum BriefAPI {
 extension BriefWriter {
     /// Writes a brief through a model API with the same prompt and checks as
     /// an agent.
-    public static func write(source: BriefSource, provider: BriefAPIProvider, key: String, model: String? = nil, transport: BriefTransport = URLSessionBriefTransport.shared) async throws -> Brief {
-        guard !source.passages.isEmpty else { throw BriefError.noCaptions }
-        let (prompt, truncatedAt) = prompt(for: source)
-        let request = BriefAPI.request(provider, key: key, prompt: prompt, model: model)
-        let data: Data
-        let response: HTTPURLResponse
-        do {
-            (data, response) = try await transport.send(request)
-        } catch is CancellationError {
-            throw IntegrationError.cancelled
-        } catch let error as URLError where error.code == .cancelled {
-            throw IntegrationError.cancelled
-        } catch {
-            throw BriefAPI.failure(provider, error: error, key: key)
-        }
-        guard (200..<300).contains(response.statusCode) else {
-            throw BriefAPI.failure(provider, status: response.statusCode, body: data, key: key)
-        }
-        guard let text = BriefAPI.text(provider, from: data) else { throw BriefError.unreadable }
-        return try parse(text, source: source, agent: provider.label, truncatedAt: truncatedAt)
+    public static func write(source: BriefSource, provider: BriefAPIProvider, key: String, model: String? = nil, style: BriefStyle = .default, transport: BriefTransport = URLSessionBriefTransport.shared, checking: (@Sendable () async -> Void)? = nil) async throws -> Brief {
+        try await write(source: source, with: .api(provider, key: key, model: model), style: style, transport: transport, checking: checking)
     }
 }
 

@@ -8,6 +8,14 @@ One download gives you the app, plus the `ytmd` CLI and its agent skill as an op
 
 ## First run
 
+The first launch opens a three-step setup sheet (Return continues, Esc skips; it never appears again, and **Settings → Briefs → Run Setup Again** reopens it):
+
+- **What do you want from videos?** Pick a brief style and, optionally, write what you care about.
+- **Who writes your briefs?** ChatGPT (via Codex) and Claude (via Claude Code), each with its live sign-in state and **Sign In…** or **Install…**, plus *Use an API key instead*. Without one, the button reads **Continue Without Briefs**.
+- **Follow a few channels.** The suggested channels as checkboxes, or paste an @handle. **Finish** opens the Inbox and starts filling it.
+
+People upgrading with channels or saved videos skip it. After that:
+
 1. **Follow a channel.** The empty Inbox has one button, **Follow a Channel…** (also in the sidebar, ⇧⌘N): paste an `@handle`, a channel link, or a link to any of its videos. Or click one of the suggested channels under it (Fireship, 3Blue1Brown, Andrej Karpathy, Lex Clips) to follow it at once. Up to 12 channels. Feeds are public RSS; no cookies or login are sent. Nothing else needs installing: release builds carry their own yt-dlp. If nothing on the Mac can write briefs yet, the empty Inbox says “Sign in with ChatGPT or Claude in Settings to get briefs.” with one button to Settings.
 2. **Read the digest.** New uploads land in the Inbox. ytmd saves their captions (with yt-dlp) and asks your agent (or API key) for a brief in the background, so each row gets a verdict (**Watch**, **Skim from 16:55**, or **Skip**) and a one-line gist. Hover a video and click **Save & Brief** (or open it and press ⌘S) to do it by hand. An automatic save that fails for a temporary reason (offline, rate limit) is retried at the next refresh.
 3. **Open a video.** Read the brief, then watch from the key moment in the in-app player. Click any timestamp to seek; the transcript beside it follows the playhead.
@@ -22,23 +30,57 @@ Works with your ChatGPT or Claude subscription (through Codex or Claude Code). y
 
 **Automatic** uses a CLI signed in with a ChatGPT or Claude subscription first (ChatGPT before Claude), then any other installed agent that isn't signed out (Pi, or a CLI signed in with an API key), then a saved API key (Anthropic before OpenAI). With none, the Inbox still works without briefs. If a CLI brief fails because it is signed out, the brief says “Sign in to ChatGPT in Settings → Briefs.” (or Claude).
 
+The prompt is compact: one transcript line per passage as `[m:ss] text`, and short instructions. Codex runs with `-c model_reasoning_effort=low` and Claude Code with `--effort low`; a brief is reading, not problem solving. On a 19-minute video (43 passages) that took a Codex brief from 30 s to 27 s and a Claude Code brief from 20 s to 13 s.
+
+While a video is being saved or briefed, its Inbox row and its page say which step it is on, with elapsed seconds: **Getting captions… 3s**, **Queued (2 ahead)**, **Writing brief with ChatGPT… 12s**, **Checking quotes…**. The sidebar footer sums it up (**Saving 2 · Briefing 3 · 4 queued**) with the app's one spinner. A failure is one sentence on the row with **Try Again**. Opening a video shows the player at once; the brief fills in when it arrives.
+
+### Brief styles
+
+Every brief is written in a style, set in the setup sheet, in **Settings → Briefs → Style**, from the sidebar's **Briefs: ChatGPT · Key takeaways** line, or from the **New briefs: …** menu on a video's brief:
+
+| Style | What it asks for |
+| --- | --- |
+| **Quick verdict** | The gist and exactly 3 moments, terse; leans towards Skip unless the video clearly adds more. |
+| **Key takeaways** (default) | 4–7 practical, usable points. |
+| **Deep notes** | 7–10 moments covering the arguments, the evidence for each, and weak spots as caveats. |
+| **Learn it** | 5–8 concepts explained plainly, what to know first, and what is worth rewatching. |
+
+**Length** (Short / Normal / Detailed) sets the word limits: summary 35 / 60 / 100 words, each moment 20 / 35 / 60 words. **What I care about** is a short note in your words (“I build iOS apps; skip hype; flag anything about pricing”) that steers emphasis, caveats and the verdict. It is cleaned before use (control characters and line breaks removed, capped at 400 characters) and placed inside a marked block, after the rule that the transcript is untrusted and before the reply format, so it can't change the JSON the app expects. The style changes only a short *Reader* section of the prompt; the reply format and the quote checks are the same for every style.
+
+The style is stored in UserDefaults (`briefStyle.preset`, `briefStyle.length`, `briefStyle.careAbout`; nothing secret). Changing it asks nothing: new briefs use it, and existing briefs keep theirs. Each brief records its style in its JSON (`"style"`), shown in its footer (“Written by ChatGPT from the saved captions · Deep notes · 2 hr ago”); briefs written before 0.5.0 have none and still load. On a video page, **Rewrite Brief** (or **Rewrite as Deep notes** when the chosen style differs) re-briefs that video through the normal queue, showing progress above the current brief until the new one replaces it.
+
+The sidebar footer always says how briefs are set up. Clicking it explains what runs where: captions are saved from YouTube with yt-dlp on your Mac; the chosen app (or API key) reads them and writes the brief; captions and briefs stay in the library folder. It has a style picker, **Run Setup Again** and **Open Settings**.
+
 Either way the reply is JSON; ytmd then checks each quote against the captions, snaps each timestamp to a real passage, and marks unmatched quotes as **Paraphrased**. Briefs are stored as JSON in `<library>/briefs/VIDEO_ID.json`, with the writer's name. A brief is the model's interpretation: quotes are verified, conclusions are not.
 
-`swift run --package-path app BriefProbe VIDEO_ID [pi|claude|codex] [--save ~/ytmd]` writes a brief from the command line through the same code path.
+`swift run --package-path app BriefProbe VIDEO_ID [pi|claude|codex] [--save ~/ytmd] [--style quick|takeaways|deep|learn] [--length short|normal|detailed] [--care "TEXT"] [--prompt]` writes a brief from the command line through the same code path; `--prompt` prints the prompt without running an agent.
+
+### Ask about a video
+
+On a video page, **Ask** sits in the right column under the moments (⌘L focuses it). Type a question, or click one of three starters made from the brief's moment titles (no extra model call). The same writer as briefs answers it, from the saved captions only:
+
+- Videos that fit the brief budget send the whole transcript as `[m:ss] text` lines. Longer ones send only the passages the library's full-text search finds for the question's words, each with two neighbours on either side (about 6,000 tokens), and the answer says it came "from the parts that match your question". An answer the captions don't cover is labelled **Not covered in this video**; one whose quotes all failed the check says no quotes could be checked.
+- The writer must answer only from the transcript, say plainly when it isn't covered, and cite every claim with `[m:ss]` and a short verbatim quote. ytmd checks each quote against the captions like a brief's: a quote found word for word is snapped to the passage that says it; one that isn't is kept as **Paraphrased** at the passage sharing most of its words (at least 60%), or dropped. Timestamps in the answer are rewritten to match, so every green time points at a real passage. Click one to play from there in the app; ⌥-click opens YouTube.
+- Progress reads “Reading the transcript…”, then “Asking ChatGPT… 6s”, with **Stop**. Claude Code streams the answer as it is written (`--output-format stream-json`); `codex exec` reports only the finished message, so ChatGPT answers arrive whole. Questions and briefs both run with low reasoning effort (Codex `-c model_reasoning_effort=low`, Claude Code `--effort low`).
+- The last two questions and answers go with each new question, so follow-ups work. History is stored as JSON in `<library>/chats/VIDEO_ID.json`; **Clear** removes it after asking, and removing a video removes it too (and stops a question or brief still running for it). A chat file that can't be read is moved aside as `VIDEO_ID.json.unreadable-DATE`, never overwritten.
+
+With nothing to write answers, Ask says “Sign in with ChatGPT or Claude in Settings to ask about videos.” with an **Open Settings** button.
+
+`swift run --package-path app AskProbe VIDEO_ID "QUESTION" [pi|claude|codex]` asks from the command line through the same code path. On this Mac, Codex answered a question about a 20-minute talk (45 passages, about 21,700 characters) in 13.5 s with 7 of 7 quotes verified, and said “The transcript does not discuss Kubernetes pricing” for an off-topic question (8.4 s). Claude Code answered in 7.0 s, with its first text after 3.4 s.
 
 ## Features
 
 - **Inbox:** a digest of the last week's uploads from up to 12 followed channels, each with a verdict and gist.
 - **Library:** every saved video in the same row list; per-channel pages; follow and unfollow.
 - **Add Video** (⌘N) by link, including bounded playlists and channels, through yt-dlp.
-- **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, and a transcript that follows the playhead. Outline and Details are one click away.
-- **Brief queue:** two briefs at a time, more queued; **Brief N more** for an existing library; rewrite with the chosen writer (⌥⌘B).
+- **Video page:** in-app player, a brief with verified quotes and a suggested start, key moments, **Ask** (questions answered from the captions with checked, clickable timestamps), and a transcript that follows the playhead. Outline and Details are one click away.
+- **Brief queue:** up to four saves and three briefs at a time, more queued; a save never waits for a brief; **Brief N more** for an existing library; rewrite with the chosen writer (⌥⌘B).
 - Search titles and captions from the toolbar, with matches highlighted.
 - **Copy Transcript**, **Open on YouTube**, and, once the CLI and skill are set up, **Copy for Your Agent** (⇧⌘A), which copies a request citing this video for your own agent.
-- Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘S save the open feed video, ⌘1/⌘2 Inbox/Library, ⌘[ back, ⌘R refresh (library and channel feeds), ⇧⌘B/⇧⌘T Brief/Transcript, ⌥⌘B write or rewrite the brief. Returning to the app re-checks channels if the last check was more than 30 minutes ago.
+- Keyboard: ↑/↓ or j/k and Return in lists, Space to play/pause, ⌘S save the open feed video, ⌘1/⌘2 Inbox/Library, ⌘[ back, ⌘R refresh (library and channel feeds), ⇧⌘B/⇧⌘T Brief/Transcript, ⌘L Ask, ⌥⌘B write or rewrite the brief. Returning to the app re-checks channels if the last check was more than 30 minutes ago.
 - Offline, the Inbox says it couldn’t reach YouTube instead of “caught up”, and followed channels keep their names.
 
-Settings has three parts: **Briefs** (ChatGPT or Claude, other writers, auto-brief), **Library** (folder), and **Advanced** (yt-dlp path, engine and CLI details, CLI & skill setup). If yt-dlp is missing or broken, its row moves out of Advanced and save errors offer **Open Settings…**.
+Settings has four parts: **Briefs** (ChatGPT or Claude, other writers, auto-brief, Run Setup Again), **Style** (style, what I care about, length), **Library** (folder), and **Advanced** (yt-dlp path, engine and CLI details, CLI & skill setup). If yt-dlp is missing or broken, its row moves out of Advanced and save errors offer **Open Settings…**.
 
 ## Build and run
 
@@ -53,13 +95,13 @@ The build downloads Rust crates on first use, compiles Rust and Swift, generates
 
 ### yt-dlp
 
-`make bundle` downloads the official standalone `yt-dlp_macos` from the latest [yt-dlp release](https://github.com/yt-dlp/yt-dlp/releases/latest), checks it against that release's `SHA2-256SUMS`, and places it at `ytmd.app/Contents/Resources/bin/yt-dlp` with its licence (The Unlicense) beside it. Verified downloads are cached in `dist/.yt-dlp-cache/`. Control it with `YTMD_BUNDLE_YTDLP`:
+`make bundle` downloads the official onedir build `yt-dlp_macos.zip` from a pinned [yt-dlp release](https://github.com/yt-dlp/yt-dlp/releases) (`ytdlp_tag` in `scripts/build_app.sh`), checks it against the sha256 pinned next to the tag, unpacks it to `ytmd.app/Contents/Resources/yt-dlp/` (the `yt-dlp` launcher, its `_internal/` folder, and its licence, The Unlicense), and ad-hoc signs every binary inside so `codesign --verify --strict --deep` passes. The onedir build starts in about 0.2 s; the single-file `yt-dlp_macos` unpacked itself on every run and took about 7 s. Verified downloads are cached in `dist/.yt-dlp-cache/` and re-checked whenever they are reused. To move to a newer yt-dlp, update `ytdlp_tag` and `ytdlp_sha256` together from that release's `SHA2-256SUMS`. Control it with `YTMD_BUNDLE_YTDLP`:
 
-- `auto` (default for release builds): bundle it; if GitHub can't be reached, reuse a cached verified copy, or build without it and print a warning.
+- `auto` (default for release builds): bundle it, from the verified cache when present; if it can't be downloaded, build without it and print a warning.
 - `required`: fail the build unless it is bundled (use for releases).
 - `off` (default for `--debug`): never download, e.g. `YTMD_BUNDLE_YTDLP=off make bundle` offline.
 
-The app looks for yt-dlp in this order: the path set in **Settings → Advanced**, the bundled copy, then PATH and common locations such as `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin`. It always runs yt-dlp with `--ignore-config`, `--skip-download`, and the CLI's other safety flags. A bundled copy goes stale as YouTube changes; rebuild, or point Settings at a Homebrew yt-dlp you keep updated.
+The app looks for yt-dlp in this order: the path set in **Settings → Advanced**, then PATH and common locations such as `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` (a Homebrew yt-dlp starts fast and you keep it current), then the bundled copy. At launch the app runs `yt-dlp --version` once in the background, so a cold first run (macOS scans new binaries once) doesn't land on your first save. A save is usually one yt-dlp run: the metadata is dumped while the likely caption tracks are written, and the track is then chosen exactly as the CLI chooses it. Only if that track wasn't among them (or the combined run failed on an extra track) is the CLI's single-track request made. A rate limit is never answered with more requests: the save fails, and the app pauses saves for a minute, doubling up to 15 minutes until a save succeeds, with two saves at a time instead of four meanwhile. It always runs yt-dlp with `--ignore-config`, `--skip-download`, and the CLI's other safety flags. A bundled copy goes stale as YouTube changes; rebuild, or install yt-dlp with Homebrew.
 
 ## Use the app and skill together
 
@@ -97,7 +139,7 @@ make parity CLI=/path/to/ytmd
 YTMD_TEST_CLI=/path/to/ytmd make integration
 ```
 
-`make test` runs 36 Rust unit tests (including yt-dlp discovery order), offline Inbox checks (ID parsing, suggested channels, feed parsing, safe links, and the seven-day window, without the network), and 36 Swift integration checks (brief parsing, ChatGPT/Claude sign-in status parsing, the automatic writer order, the Terminal sign-in command and its quoting, signed-out brief errors, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
+`make test` runs 38 Rust unit tests (including yt-dlp discovery order, single-run caption choice, and no extra requests after a rate limit), offline Inbox checks (ID parsing, suggested channels, feed parsing, safe links, and the seven-day window, without the network), and 55 Swift integration checks (brief parsing, bracketed and ranged brief times, whole-word and single-passage-first quote matching, chat files that fail to load moved aside, earlier answers marked untrusted in the prompt, stopping an agent launcher's child process, the compact `m:ss` prompt and low-effort agent flags, per-video stage labels and the activity summary, brief styles in the prompt (Reader section placement, point counts and word limits, bounded length), sanitising “What I care about” (control characters, delimiters, 400-character cap), style preferences in UserDefaults, briefs recording their style and older brief JSON still loading, Ask prompts within budget and retrieval for long videos, tolerant answer parsing, citation verification and snapping, streamed answers from a fake Claude Code, Ask history on disk and starter questions, ChatGPT/Claude sign-in status parsing, the automatic writer order, the Terminal sign-in command and its quoting, signed-out brief errors, API brief requests, responses, errors without key leaks and writer resolution through a fake transport, quote verification, truncation, the brief store, agent process failures and cancellation, the agent request, shell quoting, CLI diagnostics/skill argv, process time/output limits, safe deep links, bundled CLI discovery, the Python 3.9 gate, and CLI setup in a temporary home). No XCTest or full Xcode required; setup checks never touch your real home directory.
 
 The initial read-only compatibility run compared 197 values across a private local library of 12 videos: metadata, chapters, all sequential passages, freshly generated Markdown, search ranking/context, and section previews matched the Python CLI. That private library and screenshots are not included here.
 

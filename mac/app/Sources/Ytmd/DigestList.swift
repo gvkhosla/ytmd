@@ -47,6 +47,8 @@ struct DigestList: View {
             .onChange(of: ids) { _, current in
                 if let selection, !current.contains(selection) { self.selection = nil }
             }
+            .onChange(of: focused ? selection : nil, initial: true) { _, row in state.selectedDigestRow = row }
+            .onDisappear { state.selectedDigestRow = nil }
         }
     }
 
@@ -124,13 +126,8 @@ struct DigestRefreshButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            if refreshing {
-                ProgressView().controlSize(.small)
-            } else {
-                Image(systemName: "arrow.clockwise")
-            }
-        }
+        // No spinner here: the sidebar footer says "Checking channels…".
+        Button(action: action) { Image(systemName: "arrow.clockwise") }
         .buttonStyle(.borderless)
         .foregroundStyle(Theme.muted)
         .disabled(refreshing)

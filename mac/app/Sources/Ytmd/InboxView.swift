@@ -15,7 +15,7 @@ struct InboxView: View {
             onRefresh: { Task { await state.refreshFeeds() } }
         ) {
             if !state.channels.isEmpty, state.resolvedBriefWriter == nil {
-                SettingsLink { Text("Set up briefs") }
+                SettingsLink { Text("Set Up Briefs…") }
                     .buttonStyle(.plain)
                     .font(Theme.Fonts.callout.weight(.medium))
                     .foregroundStyle(Theme.muted)
@@ -42,8 +42,8 @@ struct InboxView: View {
         guard !state.channels.isEmpty else { return nil }
         let channels = "\(state.channels.count) channel\(state.channels.count == 1 ? "" : "s")"
         let line = items.isEmpty ? "From \(channels)" : "\(items.count) new from \(channels) this week"
-        // Say why no verdicts arrive, instead of leaving rows silently unbriefed.
-        return state.resolvedBriefWriter == nil ? line + " · Briefs aren’t set up" : line
+        // Without a writer, the header button and the sidebar footer say so.
+        return line
     }
 }
 
@@ -183,7 +183,7 @@ struct LibraryView: View {
                     .buttonStyle(.plain)
                     .font(Theme.Fonts.callout.weight(.medium))
                     .foregroundStyle(Theme.muted)
-                    .help("Write briefs for every saved video that doesn’t have one, two at a time")
+                    .help("Write briefs for every saved video that doesn’t have one, three at a time")
             }
         } empty: {
             EmptyPage(

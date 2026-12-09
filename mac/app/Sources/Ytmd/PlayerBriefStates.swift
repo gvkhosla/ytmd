@@ -17,30 +17,41 @@ struct BriefStatusLine: View {
     }
 }
 
-/// A brief being written: who is writing it, for how long, and a way to stop.
+/// A brief on its way: the current step with elapsed seconds, and a way to stop.
 struct BriefProgress: View {
-    let started: Date
-    let agent: String
+    let stage: VideoStage
+    var style: BriefStyle?
+    var rewriting = false
     let cancel: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TimelineView(.periodic(from: started, by: 1)) { context in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    VerdictLabel(verdict: nil, writing: true)
-                    Text(Format.timestamp(context.date.timeIntervalSince(started)))
-                        .font(Theme.Fonts.time)
-                        .foregroundStyle(Theme.faint)
-                        .accessibilityLabel("\(Format.spoken(context.date.timeIntervalSince(started))) elapsed")
-                    Button("Stop", action: cancel).buttonStyle(.link).font(Theme.Fonts.callout)
-                    Spacer(minLength: 0)
-                }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                StageLabel(stage: stage)
+                Button(isQueued ? "Cancel" : "Stop", action: cancel).buttonStyle(.link).font(Theme.Fonts.callout)
+                Spacer(minLength: 0)
             }
-            Text("\(agent) is reading the captions. It keeps going if you leave this page.")
+            Text(message)
                 .font(Theme.Fonts.callout)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var isQueued: Bool {
+        switch stage {
+        case .queuedForBrief, .waitingToSave: return true
+        default: return false
+        }
+    }
+
+    /// The step and the writer are in the stage line; this says what the
+    /// brief will be.
+    private var message: String {
+        let name = style.map { " as \($0.preset.name)" } ?? ""
+        let lead = rewriting ? "Rewriting this brief\(name); this one stays until the new one is ready." : "The brief reads the saved captions\(name.isEmpty ? "" : " and is written" + name)."
+        return lead + " It keeps going if you leave this page."
     }
 }
 
@@ -69,9 +80,12 @@ struct BriefPrompt: View {
                     .font(Theme.Fonts.callout)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(error == nil ? "Write Brief" : "Try Again") { state.writeBrief(for: video.id) }
-                    .buttonStyle(.borderedProminent)
-                    .help("Write a brief with \(writer.label) (⌥⌘B)")
+                HStack(spacing: Theme.Metrics.compact) {
+                    Button(error == nil ? "Write Brief" : "Try Again") { state.writeBrief(for: video.id) }
+                        .buttonStyle(.borderedProminent)
+                        .help("Write a \(state.briefStyle.preset.name) brief with \(writer.label) (⌥⌘B)")
+                    BriefStyleMenu()
+                }
             } else {
                 Text(BriefError.noAgent.localizedDescription)
                     .font(Theme.Fonts.callout)

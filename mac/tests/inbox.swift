@@ -61,7 +61,25 @@ struct InboxChecks {
         precondition(!suggested.isEmpty && suggested.count <= PublicChannelFeed.maximumChannels)
         precondition(Set(suggested).count == suggested.count)
         precondition(suggested.allSatisfy { PublicChannelFeed.channelID($0) == $0 })
-        print("Inbox checks passed: channel IDs, suggested channels, JSON limits, XML, titles, canonical links and recent results.")
+        // yt-dlp listing fallback, used when the RSS feed endpoint fails.
+        let listing = """
+        {"id": "\(apple)", "channel": "Public channel", "channel_id": "\(apple)", "entries": [
+          {"id": "B8vBySs1oqg", "title": "Newest", "timestamp": 1796688000},
+          {"id": "bad/id", "title": "Skipped", "timestamp": 1796688000},
+          {"id": "xyzABCDEFGH", "title": "No date"},
+          {"id": "ABCDEFGHIJK", "title": "Older", "timestamp": 1796428800}
+        ]}
+        """
+        let listed = try PublicChannelFeed.parseListing(Data(listing.utf8), channelID: apple)
+        precondition(listed.title == "Public channel")
+        precondition(listed.videos.map(\.id) == ["B8vBySs1oqg", "ABCDEFGHIJK"])
+        precondition(listed.videos[0].published == Date(timeIntervalSince1970: 1796688000))
+        let wrongChannel = listing.replacingOccurrences(of: "\"channel_id\": \"\(apple)\"", with: "\"channel_id\": \"UCxxxxxxxxxxxxxxxxxxxxxx\"")
+        precondition((try? PublicChannelFeed.parseListing(Data(wrongChannel.utf8), channelID: apple)) == nil)
+        precondition((try? PublicChannelFeed.parseListing(Data("{}".utf8), channelID: apple)) == nil)
+        precondition(PublicChannelFeed.listingArguments(apple).contains("--ignore-config"))
+        precondition(PublicChannelFeed.listingArguments(apple).last == "https://www.youtube.com/channel/\(apple)/videos")
+        print("Inbox checks passed: channel IDs, suggested channels, JSON limits, XML, titles, canonical links, recent results and the yt-dlp listing fallback.")
         if CommandLine.arguments.contains("--live") {
             let publicFeed = try await PublicChannelFeed.fetch(apple)
             precondition(publicFeed.title == "Apple" && !publicFeed.videos.isEmpty)

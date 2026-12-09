@@ -24,12 +24,13 @@ public enum IntegrationError: Error, LocalizedError {
 /// Direct argv execution, never a shell. File-backed output avoids pipe
 /// deadlocks; execution time and the amount of output read are bounded.
 public enum CommandRunner {
-    public static func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval = 12, input: Data? = nil, directory: URL? = nil, outputLimit: Int = 1_000_000) async throws -> CommandResult {
+    /// `onOutput` receives stdout as it is written, in order, for streaming replies.
+    public static func run(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval = 12, input: Data? = nil, directory: URL? = nil, outputLimit: Int = 1_000_000, onOutput: (@Sendable (Data) -> Void)? = nil) async throws -> CommandResult {
         let flag = CancelFlag()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .utility).async {
-                    do { continuation.resume(returning: try runSync(executable: executable, arguments: arguments, environment: environment, timeout: timeout, input: input, directory: directory, outputLimit: outputLimit, flag: flag)) }
+                    do { continuation.resume(returning: try runSync(executable: executable, arguments: arguments, environment: environment, timeout: timeout, input: input, directory: directory, outputLimit: outputLimit, flag: flag, onOutput: onOutput)) }
                     catch { continuation.resume(throwing: error) }
                 }
             }
@@ -46,7 +47,7 @@ public enum CommandRunner {
         func cancel() { lock.lock(); value = true; lock.unlock() }
     }
 
-    private static func runSync(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval, input: Data?, directory: URL?, outputLimit: Int, flag: CancelFlag) throws -> CommandResult {
+    private static func runSync(executable: String, arguments: [String], environment: [String: String], timeout: TimeInterval, input: Data?, directory: URL?, outputLimit: Int, flag: CancelFlag, onOutput: (@Sendable (Data) -> Void)?) throws -> CommandResult {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ytmd-agent-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }
@@ -74,24 +75,32 @@ public enum CommandRunner {
         process.standardOutput = out
         process.standardError = err
         try process.run()
+        let reader = onOutput == nil ? nil : try? FileHandle(forReadingFrom: outURL)
+        defer { try? reader?.close() }
+        func deliver() {
+            guard let onOutput, let reader, let data = try? reader.readToEnd(), !data.isEmpty else { return }
+            onOutput(data)
+        }
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var failure: IntegrationError?
         while process.isRunning {
             if flag.isCancelled { failure = .cancelled; break }
             if ProcessInfo.processInfo.systemUptime >= deadline { failure = .timedOut; break }
             if fileSize(outURL) + fileSize(errURL) > outputLimit { failure = .outputTooLarge; break }
+            deliver()
             Thread.sleep(forTimeInterval: 0.02)
         }
         if let failure {
-            if process.isRunning { process.terminate() }
-            let grace = ProcessInfo.processInfo.systemUptime + 0.3
-            while process.isRunning && ProcessInfo.processInfo.systemUptime < grace { Thread.sleep(forTimeInterval: 0.02) }
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            // Launchers such as the npm `codex` wrapper start the real agent
+            // as a child; stop the whole tree, not just the direct child.
+            let tree = [process.processIdentifier] + ProcessTree.descendants(of: process.processIdentifier)
+            ProcessTree.stop(tree)
             process.waitUntilExit()
             throw failure
         }
         process.waitUntilExit()
         guard fileSize(outURL) + fileSize(errURL) <= outputLimit else { throw IntegrationError.outputTooLarge }
+        deliver()
         return CommandResult(status: process.terminationStatus, stdout: try Data(contentsOf: outURL), stderr: try Data(contentsOf: errURL))
     }
 
@@ -100,6 +109,48 @@ public enum CommandRunner {
         // while the child is writing, or the output limit would never fire.
         let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         return (attributes?[.size] as? NSNumber)?.intValue ?? 0
+    }
+}
+
+/// Child processes of this app, for stopping an agent with its helpers, or
+/// everything the app started when it quits.
+public enum ProcessTree {
+    /// Every process below `pid`, children before grandchildren.
+    public static func descendants(of pid: pid_t) -> [pid_t] {
+        var found: [pid_t] = []
+        var frontier = [pid]
+        while let parent = frontier.popLast() {
+            var buffer = [pid_t](repeating: 0, count: 256)
+            let count = proc_listchildpids(parent, &buffer, Int32(buffer.count * MemoryLayout<pid_t>.size))
+            guard count > 0 else { continue }
+            let children = buffer.prefix(Int(count)).filter { $0 > 0 }
+            found.append(contentsOf: children)
+            frontier.append(contentsOf: children)
+        }
+        return found
+    }
+
+    /// SIGTERM, then SIGKILL whatever is still alive after `grace` seconds.
+    public static func stop(_ pids: [pid_t], grace: TimeInterval = 0.3) {
+        guard !pids.isEmpty else { return }
+        for pid in pids { kill(pid, SIGTERM) }
+        let deadline = ProcessInfo.processInfo.systemUptime + grace
+        while pids.contains(where: { kill($0, 0) == 0 && !isZombie($0) }) && ProcessInfo.processInfo.systemUptime < deadline {
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        for pid in pids where kill(pid, 0) == 0 { kill(pid, SIGKILL) }
+    }
+
+    /// Stops every process this app started, for quitting.
+    public static func stopAllChildren() {
+        stop(descendants(of: getpid()))
+    }
+
+    private static func isZombie(_ pid: pid_t) -> Bool {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return true }
+        return info.pbi_status == SZOMB
     }
 }
 
