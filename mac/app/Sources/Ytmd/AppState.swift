@@ -229,7 +229,12 @@ final class AppState {
     /// Saves waiting for a slot, oldest first.
     private(set) var savesWaiting: [String] = []
     private var saveSlotWaiters: [CheckedContinuation<Void, Never>] = []
-    private let maxConcurrentSaves = 4
+    /// Four saves at once, two after a rate limit until a save succeeds.
+    private var maxConcurrentSaves: Int { saveRateLimitStrikes > 0 ? 2 : 4 }
+    /// Rate limits since the last successful save; sets the cooldown length.
+    private var saveRateLimitStrikes = 0
+    /// After a rate limit, saves fail without contacting YouTube until then.
+    private var saveCooldownUntil: Date?
     /// Why the last save of a video failed, in one sentence.
     var saveErrors: [String: String] = [:]
     var savingIDs: Set<String> { Set(savesRunning.keys).union(savesWaiting) }
@@ -471,9 +476,14 @@ final class AppState {
         }
     }
 
+    /// Incremented by each `loadList`; an older call's result is dropped.
+    private var listGeneration = 0
+
     func loadList() async {
+        listGeneration += 1
+        let generation = listGeneration
         isLoadingList = true
-        defer { isLoadingList = false }
+        defer { if generation == listGeneration { isLoadingList = false } }
         do {
             let library = activeLibrary
             var all: [VideoSummary] = []
@@ -482,7 +492,7 @@ final class AppState {
                 let payload: ListPayload = try await Engine.shared.call(
                     request("list").with("limit", 100).with("offset", offset).document
                 )
-                guard library == activeLibrary else { return }
+                guard library == activeLibrary, generation == listGeneration else { return }
                 all.append(contentsOf: payload.videos)
                 if payload.videos.count < 100 { break }
                 offset += payload.videos.count
@@ -498,7 +508,7 @@ final class AppState {
                 for id in ids { loaded[id] = known[id] ?? store.load(id) }
                 return (ids, loaded)
             }.value
-            guard library == activeLibrary else { return }
+            guard library == activeLibrary, generation == listGeneration else { return }
             // Briefs finished while the files were read stay.
             briefIDs = ids.union(briefs.keys)
             briefs = loaded.merging(briefs) { _, current in current }
@@ -767,6 +777,12 @@ final class AppState {
             await withCheckedContinuation { saveSlotWaiters.append($0) }
         }
         savesWaiting.removeFirst()
+        if let cooldown = saveCooldownError() {
+            wakeSaveWaiters()
+            saveErrors[id] = cooldown.message
+            if !quietly { report(cooldown, title: "Couldn’t save “\(video.title)”") }
+            return cooldown
+        }
         savesRunning[id] = Date()
         wakeSaveWaiters()
         defer {
@@ -776,16 +792,34 @@ final class AppState {
         let library = activeLibrary
         do {
             let _: SavedVideo = try await Engine.shared.call(request("add").with("url", video.url.absoluteString).document)
+            saveRateLimitStrikes = 0
+            saveCooldownUntil = nil
             guard library == activeLibrary else { return nil }
             await loadList()
             if autoBrief { writeBrief(for: id) }
             if selection == id { await loadDetail(id: id) }
             return nil
         } catch {
+            if (error as? EngineErrorBody)?.code == "rate_limited" { startSaveCooldown() }
             saveErrors[id] = VideoStage.oneSentence(error.localizedDescription)
             if !quietly { report(error, title: "Couldn’t save “\(video.title)”") }
             return error
         }
+    }
+
+    /// 60 s after the first rate limit, doubling up to 15 minutes.
+    private func startSaveCooldown() {
+        let seconds = min(60 * pow(2, Double(saveRateLimitStrikes)), 15 * 60)
+        saveRateLimitStrikes += 1
+        let until = Date().addingTimeInterval(seconds)
+        if saveCooldownUntil.map({ $0 < until }) ?? true { saveCooldownUntil = until }
+    }
+
+    private func saveCooldownError() -> EngineErrorBody? {
+        guard let until = saveCooldownUntil, until > Date() else { return nil }
+        let minutes = max(1, Int((until.timeIntervalSinceNow / 60).rounded(.up)))
+        let wait = minutes == 1 ? "a minute" : "\(minutes) minutes"
+        return EngineErrorBody(code: "rate_limited", message: "YouTube asked ytmd to slow down. Try again in \(wait).", next: nil)
     }
 
     private func wakeSaveWaiters() {

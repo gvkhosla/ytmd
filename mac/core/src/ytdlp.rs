@@ -539,8 +539,9 @@ impl YtDlp {
     /// written to a temp folder. The track is still chosen from the metadata
     /// with `choose_track`, exactly as the CLI does, and a written file is used
     /// only when it is that track from that source; otherwise the CLI's
-    /// second, single-track request is made. If the combined run fails as a download error or a
-    /// rate limit, the CLI's two requests are made instead.
+    /// second, single-track request is made. If the combined run fails as a
+    /// download error, the CLI's two requests are made instead; a rate limit
+    /// fails the save without further requests.
     pub fn fetch(
         &self,
         key: &str,
@@ -579,9 +580,10 @@ impl YtDlp {
         }
         let (info, prefetched) = match self.json(&combined_args, false) {
             Ok(info) => (info, true),
-            // An extra track can fail (or be rate-limited) where the CLI's
-            // single-track request would not; redo it the CLI's way.
-            Err(error) if matches!(error.code.as_str(), "download_failed" | "rate_limited") => {
+            // An extra track can fail where the CLI's single-track request
+            // would not; redo it the CLI's way. A rate limit is returned as
+            // is: more requests right after a 429 only extend it.
+            Err(error) if error.code == "download_failed" => {
                 clear_dir(&workdir)?;
                 (self.json(&meta_args, false)?, false)
             }
@@ -1180,6 +1182,32 @@ mod tests {
         assert_eq!(prefetched_track(&info, &dir, "fr", "manual"), None);
         std::fs::remove_file(dir.join("captions.en.json3")).expect("remove");
         assert_eq!(prefetched_track(&info, &dir, "en", "manual"), None);
+        drop(guard);
+    }
+
+    #[test]
+    fn rate_limited_combined_run_makes_no_further_requests() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp_dir("RATELIMIT01");
+        let guard = TempGuard(root.clone());
+        std::fs::create_dir_all(&root).expect("dir");
+        let log = root.join("calls.log");
+        let script = root.join("yt-dlp");
+        std::fs::write(
+            &script,
+            format!(
+                "#!/bin/sh\necho call >> '{}'\necho 'ERROR: HTTP Error 429: Too Many Requests' >&2\nexit 1\n",
+                log.display()
+            ),
+        )
+        .expect("write");
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let error = YtDlp::new(script)
+            .fetch("dQw4w9WgXcQ", None, None)
+            .expect_err("rate limited");
+        assert_eq!(error.code, "rate_limited");
+        let calls = std::fs::read_to_string(&log).expect("log");
+        assert_eq!(calls.lines().count(), 1);
         drop(guard);
     }
 
