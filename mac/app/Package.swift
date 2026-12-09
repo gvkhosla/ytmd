@@ -19,6 +19,8 @@ let package = Package(
         // Writes a brief for a saved video from the command line, through the
         // same code path as the app. Used to try agents and prompts quickly.
         .executableTarget(name: "BriefProbe", dependencies: ["YtmdIntegration"], path: "Tools/BriefProbe"),
+        // Asks one question about a saved video, through the same code path as the app.
+        .executableTarget(name: "AskProbe", dependencies: ["YtmdIntegration"], path: "Tools/AskProbe"),
         .target(name: "CYtmd", path: "Sources/CYtmd"),
         .executableTarget(
             name: "YtmdApp",
