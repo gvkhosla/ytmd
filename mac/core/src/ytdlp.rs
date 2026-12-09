@@ -538,9 +538,9 @@ impl YtDlp {
     /// (preferred languages and original-language automatic tracks) are
     /// written to a temp folder. The track is still chosen from the metadata
     /// with `choose_track`, exactly as the CLI does, and a written file is used
-    /// only when it is that track from that source. Otherwise, or when the
-    /// combined run fails as a download error, the CLI's second, single-track
-    /// request is made.
+    /// only when it is that track from that source; otherwise the CLI's
+    /// second, single-track request is made. If the combined run fails as a download error or a
+    /// rate limit, the CLI's two requests are made instead.
     pub fn fetch(
         &self,
         key: &str,
@@ -579,7 +579,9 @@ impl YtDlp {
         }
         let (info, prefetched) = match self.json(&combined_args, false) {
             Ok(info) => (info, true),
-            Err(error) if error.code == "download_failed" => {
+            // An extra track can fail (or be rate-limited) where the CLI's
+            // single-track request would not; redo it the CLI's way.
+            Err(error) if matches!(error.code.as_str(), "download_failed" | "rate_limited") => {
                 clear_dir(&workdir)?;
                 (self.json(&meta_args, false)?, false)
             }
