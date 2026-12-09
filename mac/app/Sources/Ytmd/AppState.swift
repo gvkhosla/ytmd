@@ -828,9 +828,12 @@ final class AppState {
         for waiter in waiters { waiter.resume() }
     }
 
-    /// ⌘S: save the open feed video.
+    /// The row selected in a focused digest list, so ⌘S works from the Inbox.
+    var selectedDigestRow: String?
+
+    /// ⌘S: save the open feed video, or else the selected Inbox row.
     var saveableVideo: InboxVideo? {
-        guard let id = path.last, !isSaved(id), !savingIDs.contains(id) else { return nil }
+        guard let id = path.last ?? selectedDigestRow, !isSaved(id), !savingIDs.contains(id) else { return nil }
         return inboxVideo(id)
     }
 

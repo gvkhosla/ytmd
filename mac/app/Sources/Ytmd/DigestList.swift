@@ -47,6 +47,8 @@ struct DigestList: View {
             .onChange(of: ids) { _, current in
                 if let selection, !current.contains(selection) { self.selection = nil }
             }
+            .onChange(of: focused ? selection : nil, initial: true) { _, row in state.selectedDigestRow = row }
+            .onDisappear { state.selectedDigestRow = nil }
         }
     }
 
