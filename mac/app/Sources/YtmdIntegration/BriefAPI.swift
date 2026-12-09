@@ -140,18 +140,23 @@ public enum BriefAPI {
     }
 
     /// Plain words for a request that never got a response.
-    public static func failure(_ provider: BriefAPIProvider, error: Error, key: String) -> BriefError {
+    public static func failure(_ provider: BriefAPIProvider, error: Error, key: String, timeout: TimeInterval = BriefAPI.timeout) -> BriefError {
         let host = provider.endpoint.host ?? provider.vendor
         let message: String
         switch (error as? URLError)?.code {
         case .timedOut?:
-            message = "\(provider.vendor) took longer than \(Int(timeout / 60)) minutes. Try again."
+            message = "\(provider.vendor) took longer than \(Self.duration(timeout)). Try again."
         case .notConnectedToInternet?, .networkConnectionLost?, .cannotFindHost?, .cannotConnectToHost?, .dnsLookupFailed?:
             message = "Couldn’t reach \(host). Check your internet connection and try again."
         default:
             message = "Couldn’t reach \(host): \(error.localizedDescription)"
         }
         return .agentFailed(redact(message, key: key))
+    }
+
+    /// "3 minutes", "45 seconds".
+    static func duration(_ seconds: TimeInterval) -> String {
+        seconds >= 120 ? "\(Int(seconds / 60)) minutes" : "\(Int(seconds.rounded())) seconds"
     }
 
     static func redact(_ text: String, key: String) -> String {

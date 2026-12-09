@@ -906,6 +906,44 @@ var checks: [(String, () async throws -> Void)] = [
         let message = BriefAPI.failure(.openai, status: 400, body: body, key: key).localizedDescription
         try expect(!message.contains("sk-AAAA"), "partial key leaked: \(message)")
     }),
+    ("Ask only verifies against what it sent, and never across a gap", {
+        let source = BriefSource(videoID: videoID, title: "T", channel: "", duration: 120, chapters: [], passages: [
+            .init(start: 0, text: "alpha beta gamma delta"),
+            .init(start: 30, text: "epsilon zeta eta theta"),
+            .init(start: 60, text: "iota kappa lambda mu"),
+            .init(start: 90, text: "nu xi omicron pi"),
+        ])
+        let sent = [source.passages[0], source.passages[2]]
+        let notSent = #"{"answer":"It says [0:30].","citations":[{"t":"0:30","quote":"epsilon zeta eta theta"}]}"#
+        let a = try AskWriter.parse(notSent, source: source, sent: sent, retrieved: true)
+        try expect(!a.citations.contains { $0.verified }, "a quote from an unsent passage must not verify")
+        let bridge = #"{"answer":"It says [0:00].","citations":[{"t":"0:00","quote":"gamma delta iota kappa"}]}"#
+        let b = try AskWriter.parse(bridge, source: source, sent: sent, retrieved: true)
+        try expect(!b.citations.contains { $0.verified }, "a quote joining passages 0 and 2 must not verify")
+        let real = #"{"answer":"It says [1:00].","citations":[{"t":"1:00","quote":"iota kappa lambda"}]}"#
+        try expect(try AskWriter.parse(real, source: source, sent: sent, retrieved: true).citations.first?.verified == true)
+    }),
+    ("Ask timestamp links go to their own citation's exact time", {
+        let source = BriefSource(videoID: videoID, title: "T", channel: "", duration: 120, chapters: [], passages: [
+            .init(start: 0, text: "opening words here today"),
+            .init(start: 60.8, text: "the first real point is attention"),
+            .init(start: 61.5, text: "and the second point is speed"),
+        ])
+        let reply = #"{"answer":"First [1:00], second [1:01].","citations":[{"t":"1:00","quote":"the first real point is attention"},{"t":"1:01","quote":"nothing like this was said anywhere at all"}]}"#
+        let answer = try AskWriter.parse(reply, source: source, retrieved: false)
+        let times = answer.segments.compactMap { if case let .time(t, _) = $0 { return t } else { return nil } }
+        try expect(times == [60.8], "the 1:01 marker lost its citation and must not borrow 1:00's: \(times), text: \(answer.text)")
+    }),
+    ("API writers honour the caller's deadline", {
+        let fake = FakeTransport(error: URLError(.timedOut))
+        do {
+            _ = try await PromptRunner.run("hi", with: .api(.anthropic, key: "sk-test"), timeout: 45, transport: fake)
+            throw CheckFailure(description: "timed out request accepted")
+        } catch BriefError.agentFailed(let message) {
+            try expect(message.contains("45 seconds"), message)
+        }
+        try expect(fake.sent.first?.timeoutInterval == 45, "request timeout \(String(describing: fake.sent.first?.timeoutInterval))")
+    }),
     ("writers run with no tools and no user configuration", {
         let codex = BriefAgent.codex.arguments
         for flag in ["--ignore-user-config", "--ignore-rules", "features.shell_tool=false", "features.unified_exec=false", "features.hooks=false", "features.apps=false"] {

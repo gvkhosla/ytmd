@@ -17,6 +17,14 @@ enum SetupCLI {
         guard let script = CLIIntegration.bundledCLI else {
             return Report(lines: ["This copy of the app does not include the ytmd CLI. Rebuild it with make bundle."], failed: true)
         }
+        // Check the prerequisite first: never put a `ytmd` on the user's
+        // PATH that can't run (discovery would then prefer it).
+        let pythonSupported = await Task.detached(priority: .userInitiated) { BundledCLI.systemPythonSupported }.value
+        guard pythonSupported else {
+            report.lines.append("The ytmd command and the skill need Python \(BundledCLI.minimumPython.major).\(BundledCLI.minimumPython.minor) or newer at \(BundledCLI.python). Install the Xcode command-line tools, then set up again. Nothing was installed.")
+            report.failed = true
+            return report
+        }
         let source = URL(fileURLWithPath: script).deletingLastPathComponent()
         do {
             switch try BundledCLI.install(from: source, home: home) {
@@ -31,13 +39,6 @@ enum SetupCLI {
         } catch {
             report.lines.append("Could not install the CLI: \(error.localizedDescription)")
             report.failed = true
-        }
-        // Computed once per launch by running processes; never on the main thread.
-        let pythonSupported = await Task.detached(priority: .userInitiated) { BundledCLI.systemPythonSupported }.value
-        guard pythonSupported else {
-            report.lines.append("The ytmd command and the skill need Python \(BundledCLI.minimumPython.major).\(BundledCLI.minimumPython.minor) or newer at \(BundledCLI.python). Install the Xcode command-line tools, then set up again.")
-            report.failed = true
-            return report
         }
         for agent in agents {
             do {

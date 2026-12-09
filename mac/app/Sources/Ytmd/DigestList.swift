@@ -44,8 +44,13 @@ struct DigestList: View {
                 handle(press.key, proxy: proxy)
             }
             .onAppear { if takesFocus { focused = true } }
+            // Keyboard focus is always visible: with focus and no selection,
+            // the first row is selected, so Return and ↑/↓ work at once.
+            .onChange(of: focused, initial: true) { _, isFocused in
+                if isFocused, selection == nil { selection = ids.first }
+            }
             .onChange(of: ids) { _, current in
-                if let selection, !current.contains(selection) { self.selection = nil }
+                if let selection, !current.contains(selection) { self.selection = focused ? current.first : nil }
             }
             .onChange(of: focused ? selection : nil, initial: true) { _, row in state.selectedDigestRow = row }
             .onDisappear { state.selectedDigestRow = nil }

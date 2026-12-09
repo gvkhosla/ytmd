@@ -33,7 +33,7 @@ public enum PromptRunner {
         case .agent(let agent, let executable):
             text = try await runAgent(prompt, agent: agent, executable: executable, timeout: timeout, onText: onText)
         case .api(let provider, let key, let model):
-            text = try await runAPI(prompt, provider: provider, key: key, model: model, transport: transport)
+            text = try await runAPI(prompt, provider: provider, key: key, model: model, timeout: timeout, transport: transport)
         }
         onText?(text)
         return text
@@ -75,8 +75,10 @@ public enum PromptRunner {
         return streamed?.text ?? raw
     }
 
-    private static func runAPI(_ prompt: String, provider: BriefAPIProvider, key: String, model: String?, transport: BriefTransport) async throws -> String {
-        let request = BriefAPI.request(provider, key: key, prompt: prompt, model: model)
+    /// The caller's deadline applies to API writers too (the session's own
+    /// limit is only a ceiling).
+    private static func runAPI(_ prompt: String, provider: BriefAPIProvider, key: String, model: String?, timeout: TimeInterval, transport: BriefTransport) async throws -> String {
+        let request = BriefAPI.request(provider, key: key, prompt: prompt, model: model, timeout: timeout)
         let data: Data
         let response: HTTPURLResponse
         do {
@@ -86,7 +88,7 @@ public enum PromptRunner {
         } catch let error as URLError where error.code == .cancelled {
             throw IntegrationError.cancelled
         } catch {
-            throw BriefAPI.failure(provider, error: error, key: key)
+            throw BriefAPI.failure(provider, error: error, key: key, timeout: timeout)
         }
         guard (200..<300).contains(response.statusCode) else {
             throw BriefAPI.failure(provider, status: response.statusCode, body: data, key: key)

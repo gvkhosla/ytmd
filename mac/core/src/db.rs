@@ -210,25 +210,41 @@ impl Library {
         if version == SCHEMA {
             return Ok(conn);
         }
-        let has_videos = conn
-            .query_row(
-                "SELECT 1 FROM sqlite_master WHERE name='videos'",
-                [],
-                |row| row.get::<_, i64>(0),
-            )
-            .optional()
-            .ok()
-            .flatten()
-            .is_some();
-        if !has_videos {
-            create_schema(&conn)?;
-            return Ok(conn);
+        // Creation and migration happen under one write lock, re-reading the
+        // state inside it: parallel first saves must not race to create or
+        // migrate, and a half-created schema is never visible.
+        conn.execute_batch("BEGIN IMMEDIATE")?;
+        let outcome = (|| -> Result<()> {
+            let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+            if version == SCHEMA {
+                return Ok(());
+            }
+            let has_videos = conn
+                .query_row(
+                    "SELECT 1 FROM sqlite_master WHERE name='videos'",
+                    [],
+                    |row| row.get::<_, i64>(0),
+                )
+                .optional()?
+                .is_some();
+            if !has_videos {
+                return create_schema(&conn);
+            }
+            if version == 0 {
+                return Err(legacy_error());
+            }
+            migrate_v2(&conn)
+        })();
+        match outcome {
+            Ok(()) => {
+                conn.execute_batch("COMMIT")?;
+                Ok(conn)
+            }
+            Err(error) => {
+                let _ = conn.execute_batch("ROLLBACK");
+                Err(error)
+            }
         }
-        if version == 0 {
-            return Err(legacy_error());
-        }
-        migrate_v2(&conn)?;
-        Ok(conn)
     }
 
     pub fn stats(&self) -> Result<LibraryStats> {
@@ -1183,5 +1199,41 @@ mod tests {
         assert!(!save_if_absent(&mut conn, &second).expect("second"));
         let kept = resolve(&conn, "DDDDDDDDDDD").expect("row");
         assert!(kept.cues_json.contains("first track"));
+    }
+
+    #[test]
+    fn many_first_opens_at_once_all_succeed() {
+        let library = library_in_temp("race");
+        let handles: Vec<_> = (0..12)
+            .map(|_| {
+                let library = Library::new(library.dir.clone());
+                std::thread::spawn(move || library.open_write().map(|_| ()))
+            })
+            .collect();
+        for handle in handles {
+            handle.join().expect("thread").expect("every parallel first open succeeds");
+        }
+        let conn = library.open_write().expect("open");
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
+        assert_eq!(version, SCHEMA);
+    }
+
+    #[test]
+    fn many_schema_one_migrations_at_once_all_succeed() {
+        let library = library_in_temp("race-migrate");
+        std::fs::create_dir_all(&library.dir).unwrap();
+        let conn = Connection::open(library.db_path()).unwrap();
+        create_schema(&conn).unwrap();
+        conn.execute_batch("ALTER TABLE videos DROP COLUMN chapters_json; PRAGMA user_version=1;").unwrap();
+        drop(conn);
+        let handles: Vec<_> = (0..12)
+            .map(|_| {
+                let library = Library::new(library.dir.clone());
+                std::thread::spawn(move || library.open_write().map(|_| ()))
+            })
+            .collect();
+        for handle in handles {
+            handle.join().expect("thread").expect("every parallel migration succeeds");
+        }
     }
 }

@@ -436,12 +436,16 @@ public struct QuoteIndex: Sendable {
     /// Passage `i` followed by passage `i + 1`, padded the same way.
     private let windows: [String]
 
-    public init(_ passages: [BriefSource.Passage]) {
+    /// `continues[i]` says passage `i + 1` really follows passage `i` in the
+    /// video. A quote may span two passages only where it does, so a subset
+    /// of the transcript (Ask retrieval) never joins across a gap.
+    public init(_ passages: [BriefSource.Passage], continues: [Bool]? = nil) {
         starts = passages.map(\.start)
         let normalized = passages.map { Self.normalize($0.text) }
         singles = normalized.map { " " + $0 + " " }
         windows = normalized.indices.map { i in
-            " " + (i + 1 < normalized.count ? normalized[i] + " " + normalized[i + 1] : normalized[i]) + " "
+            let joins = i + 1 < normalized.count && (continues?[i] ?? true)
+            return " " + (joins ? normalized[i] + " " + normalized[i + 1] : normalized[i]) + " "
         }
     }
 

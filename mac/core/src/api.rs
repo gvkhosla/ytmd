@@ -288,7 +288,7 @@ fn map(request: &Request) -> Result<Value> {
         let limit = bounded(request.limit, 50, 1, 200);
         let offset = request.offset.unwrap_or(0);
         let max_chars = bounded(request.max_chars, 8000, 256, 100_000);
-        let (kind, mut sections): (String, Vec<Value>) = if chapters.is_empty() {
+        let (kind, total, page): (String, usize, Vec<Value>) = if chapters.is_empty() {
             let duration = row.duration_s.or_else(|| {
                 cues.iter()
                     .map(|cue| cue.end)
@@ -298,24 +298,25 @@ fn map(request: &Request) -> Result<Value> {
             });
             (
                 "generated_time_sections".to_string(),
-                chapters::generated_time_sections(duration),
+                chapters::generated_section_count(duration),
+                chapters::generated_time_sections_page(duration, offset, limit),
             )
         } else {
+            let total = chapters.len();
             (
                 "publisher_chapters".to_string(),
+                total,
                 chapters
                     .iter()
                     .enumerate()
+                    .skip(offset.min(total))
+                    .take(limit)
                     .map(|(index, chapter)| {
                         json!({ "number": index + 1, "title": chapter.title, "start": chapter.start, "end": chapter.end })
                     })
                     .collect(),
             )
         };
-        let total = sections.len();
-        let page: Vec<Value> = sections
-            .drain(offset.min(total)..(offset + limit).min(total))
-            .collect();
         let streams: Vec<String> = page
             .iter()
             .map(|section| {
