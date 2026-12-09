@@ -1,7 +1,8 @@
 # Changelog
 
-## ytmd for Mac 0.5.0 (unreleased)
+## ytmd for Mac 0.5.0 — 2026-12-09
 
+- **Feeds keep working when YouTube's RSS doesn't.** YouTube's channel feed endpoint returns 404/503 for hours at a time; the Inbox now falls back to yt-dlp's listing of the channel's uploads (one request, no cookies) instead of showing every channel as offline.
 - **Faster saves.** Release builds bundle yt-dlp's official onedir build (`yt-dlp_macos.zip`, checksum-verified, every binary ad-hoc signed), which starts in 0.2 s instead of the ~7 s the single-file build spent unpacking itself on every run. A yt-dlp on PATH or from Homebrew is now preferred over the bundled one (fast, and you keep it current); a path set in Settings still comes first. The app warms yt-dlp once in the background at launch.
 - **One yt-dlp run per save.** Metadata and the likely caption tracks come back together; the track is still chosen exactly as the CLI chooses it, with the CLI's second request as the fallback. A save of a 19-minute video went from 3.6 s to 3.0 s with Homebrew yt-dlp, and from 5.0 s to 4.0 s with the bundled one.
 - **More at once.** Up to four saves and three briefs run in parallel, and a save never waits for another video's brief. Channel feeds are fetched concurrently, and engine calls, brief files and Keychain checks stay off the main thread.

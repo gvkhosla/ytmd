@@ -726,7 +726,8 @@ final class AppState {
         isLoadingFeeds = true
         defer { isLoadingFeeds = false }
         await withTaskGroup(of: (String, PublicChannelFeed?).self) { group in
-            for id in ids { group.addTask { (id, try? await PublicChannelFeed.fetch(id)) } }
+            let ytDlp = resolvedYtDlpForFeeds()
+            for id in ids { group.addTask { (id, await Self.fetchFeed(id, ytDlp: ytDlp)) } }
             for await (id, feed) in group {
                 guard channels.contains(id) else { continue }
                 if let feed {
@@ -742,12 +743,34 @@ final class AppState {
         autoBriefNewUploads()
     }
 
+    /// yt-dlp for the feed fallback: the configured path, else the one the
+    /// engine found (Homebrew/PATH or the bundled copy).
+    private func resolvedYtDlpForFeeds() -> String? {
+        let configured = ytDlpPath.trimmingCharacters(in: .whitespaces)
+        if !configured.isEmpty { return configured }
+        if let found = doctor?.ytDlpPath, !found.isEmpty { return found }
+        let bundled = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/yt-dlp/yt-dlp").path
+        return FileManager.default.isExecutableFile(atPath: bundled) ? bundled : nil
+    }
+
+    /// The channel's RSS feed, or, when YouTube's feed endpoint fails (it
+    /// returns 404/503 for hours at a time), yt-dlp's listing of its uploads.
+    nonisolated private static func fetchFeed(_ id: String, ytDlp: String?) async -> PublicChannelFeed? {
+        if let feed = try? await PublicChannelFeed.fetch(id) { return feed }
+        guard let ytDlp, !Task.isCancelled,
+              let result = try? await CommandRunner.run(
+                executable: ytDlp, arguments: PublicChannelFeed.listingArguments(id),
+                environment: BriefAgent.environment(), timeout: 25, outputLimit: 4_000_000),
+              result.status == 0 else { return nil }
+        return try? PublicChannelFeed.parseListing(result.stdout, channelID: id)
+    }
+
     /// Accepts a channel ID, a /channel/ link, an @handle, or any video link.
     func follow(_ input: String) async throws {
         let id = try await PublicChannelFeed.resolveChannel(input)
         guard !channels.contains(id) else { throw InboxFeedError.alreadyFollowing }
         guard channels.count < PublicChannelFeed.maximumChannels else { throw InboxFeedError.tooMany }
-        let feed = try await PublicChannelFeed.fetch(id)
+        guard let feed = await Self.fetchFeed(id, ytDlp: resolvedYtDlpForFeeds()) else { throw InboxFeedError.unavailable }
         channels.append(id)
         feeds[id] = feed
         failedFeeds.remove(id)

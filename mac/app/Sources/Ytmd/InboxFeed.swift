@@ -168,6 +168,38 @@ struct PublicChannelFeed: Equatable, Sendable {
         return try parse(data, channelID: id)
     }
 
+    /// Arguments for yt-dlp's flat listing of a channel's /videos tab, used
+    /// when YouTube's RSS feed fails (it returns 404/503 for hours at a time).
+    /// One request, no cookies, no config; dates are approximate (day).
+    static func listingArguments(_ id: String) -> [String] {
+        ["--ignore-config", "--no-warnings", "--flat-playlist", "--playlist-items", "1:15",
+         "--extractor-args", "youtubetab:approximate_date", "--socket-timeout", "10",
+         "--dump-single-json", "--", "https://www.youtube.com/channel/\(id)/videos"]
+    }
+
+    static func parseListing(_ data: Data, channelID: String) throws -> Self {
+        guard validChannelID(channelID) else { throw InboxFeedError.invalidChannel }
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let entries = root["entries"] as? [[String: Any]] else { throw InboxFeedError.invalidFeed }
+        if let listed = (root["channel_id"] as? String) ?? (root["id"] as? String), listed != channelID {
+            throw InboxFeedError.invalidFeed
+        }
+        let title = ((root["channel"] as? String) ?? (root["uploader"] as? String) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw InboxFeedError.invalidFeed }
+        var videos: [InboxVideo] = []
+        for entry in entries.prefix(30) {
+            guard let id = entry["id"] as? String, validIdentifier(id, length: 11),
+                  let name = (entry["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+                  let stamp = (entry["timestamp"] as? NSNumber)?.doubleValue ?? (entry["release_timestamp"] as? NSNumber)?.doubleValue
+            else { continue }
+            videos.append(InboxVideo(id: id, title: String(name.prefix(600)), channelID: channelID,
+                                     channel: title, published: Date(timeIntervalSince1970: stamp)))
+        }
+        guard !videos.isEmpty else { throw InboxFeedError.invalidFeed }
+        return Self(id: channelID, title: title, videos: videos)
+    }
+
     static func parse(_ data: Data, channelID: String) throws -> Self {
         guard validChannelID(channelID) else { throw InboxFeedError.invalidChannel }
         guard data.count <= 1_000_000,
