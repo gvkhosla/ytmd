@@ -134,17 +134,44 @@ public enum BriefAgent: String, CaseIterable, Identifiable, Sendable, Codable {
     /// `codex exec --json` only reports the finished message, and Pi prints text.
     public var canStream: Bool { self == .claude }
 
+    /// Codex features that give the model tools or load outside context.
+    /// Set through `-c features.X=false`, which older versions ignore
+    /// instead of rejecting (unlike `--disable`).
+    static let codexDisabledFeatures = [
+        "shell_tool", "unified_exec", "apps", "plugins", "memories", "hooks",
+        "image_generation", "browser_use", "in_app_browser", "multi_agent",
+    ]
+
     /// `streaming` switches Claude Code to JSON events with partial text.
+    /// Every writer runs with no tools and no user configuration (hooks, MCP
+    /// servers, rules, memories): captions are untrusted text, and the run
+    /// must not be able to read or change anything on the Mac. Subscription
+    /// sign-in still works; it lives outside those settings.
     public func arguments(streaming: Bool) -> [String] {
         switch self {
         case .pi: return ["-p", "--no-tools", "--no-session"]
         case .claude:
             let output = streaming ? ["stream-json", "--include-partial-messages", "--verbose"] : ["text"]
-            return ["-p", "--tools", "", "--no-session-persistence", "--output-format"] + output + ["--effort", "low"]
+            return ["-p", "--tools", "", "--no-session-persistence",
+                    "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+                    "--output-format"] + output + ["--effort", "low"]
         // Low reasoning effort for briefs and Ask: both are reading, not
         // problem solving, and it saves seconds of startup per run.
-        case .codex: return ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "-c", "model_reasoning_effort=low", "-"]
+        case .codex:
+            return ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
+                    "--ignore-user-config", "--ignore-rules",
+                    "-c", "model_reasoning_effort=low"]
+                + Self.codexDisabledFeatures.flatMap { ["-c", "features.\($0)=false"] }
+                + ["-"]
         }
+    }
+
+    /// An empty folder the writer runs in, so no project files (AGENTS.md,
+    /// CLAUDE.md, repo rules) are picked up as instructions.
+    public static func workingDirectory() -> URL {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ytmd-writer", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
     }
 
     /// Apps opened from Finder get a minimal PATH. These are the usual homes
@@ -311,8 +338,12 @@ public enum BriefWriter {
         guard let reply = try? decoder.decode(Reply.self, from: data),
               let summary = reply.summary?.trimmed, !summary.isEmpty else { throw BriefError.unreadable }
 
-        let index = QuoteIndex(source.passages)
-        let limit = truncatedAt ?? source.duration ?? source.passages.last?.start ?? 0
+        // Verify and snap only against what the writer was sent: on a cut
+        // transcript the first omitted passage starts at `truncatedAt`.
+        let seen = truncatedAt.map { cut in source.passages.filter { $0.start < cut } } ?? source.passages
+        let index = QuoteIndex(seen)
+        let limit = truncatedAt.map { cut in seen.last?.start ?? max(0, cut - 1) }
+            ?? source.duration ?? source.passages.last?.start ?? 0
         var points: [Brief.Point] = []
         for item in reply.points ?? [] {
             guard let title = item.title?.trimmed, !title.isEmpty else { continue }
@@ -334,8 +365,12 @@ public enum BriefWriter {
         var startAt = reply.startAt?.time.map { index.snap(min(max($0, 0), limit)) }
         if verdict == .skim, startAt == nil { startAt = points.first?.seconds }
         let lengthMinutes = source.duration.map { Int(($0 / 60).rounded(.up)) }
-        let minutes = reply.minutes?.value.map { claimed in
-            verdict == .skip ? 0 : min(max(0, Int(claimed.rounded())), lengthMinutes ?? Int.max)
+        // Clamp in Double before converting: a reply like 1e30 must not trap.
+        let minutes = reply.minutes?.value.flatMap { claimed -> Int? in
+            guard claimed.isFinite else { return nil }
+            if verdict == .skip { return 0 }
+            let ceiling = Double(lengthMinutes ?? 24 * 60)
+            return Int(min(max(0, claimed.rounded()), ceiling))
         }
 
         return Brief(
@@ -401,18 +436,26 @@ public struct QuoteIndex: Sendable {
     /// Passage `i` followed by passage `i + 1`, padded the same way.
     private let windows: [String]
 
-    public init(_ passages: [BriefSource.Passage]) {
+    /// `continues[i]` says passage `i + 1` really follows passage `i` in the
+    /// video. A quote may span two passages only where it does, so a subset
+    /// of the transcript (Ask retrieval) never joins across a gap.
+    public init(_ passages: [BriefSource.Passage], continues: [Bool]? = nil) {
         starts = passages.map(\.start)
         let normalized = passages.map { Self.normalize($0.text) }
         singles = normalized.map { " " + $0 + " " }
         windows = normalized.indices.map { i in
-            " " + (i + 1 < normalized.count ? normalized[i] + " " + normalized[i + 1] : normalized[i]) + " "
+            let joins = i + 1 < normalized.count && (continues?[i] ?? true)
+            return " " + (joins ? normalized[i] + " " + normalized[i + 1] : normalized[i]) + " "
         }
     }
 
-    /// Drops caption tags like "[snorts]" or "[music]" so quotes match across them.
-    static func normalize(_ text: String) -> String {
-        let untagged = text.replacingOccurrences(of: #"\[[^\]]*\]"#, with: " ", options: .regularExpression)
+    /// Drops caption tags like "[snorts]" or "[music]" from the *captions*
+    /// so quotes match across them. A writer's quote keeps its brackets:
+    /// "is [not] safe" must not verify against "is safe".
+    static func normalize(_ text: String, droppingTags: Bool = true) -> String {
+        let untagged = droppingTags
+            ? text.replacingOccurrences(of: #"\[[^\]]*\]"#, with: " ", options: .regularExpression)
+            : text
         let scalars = untagged.lowercased().unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
         return String(scalars).split(separator: " ").joined(separator: " ")
     }
@@ -421,7 +464,7 @@ public struct QuoteIndex: Sendable {
     /// A passage that holds the whole quote wins over a two-passage window,
     /// so a quote inside passage `i + 1` never points at passage `i`.
     public func locate(_ quote: String, near seconds: Double) -> Double? {
-        let normalized = Self.normalize(quote)
+        let normalized = Self.normalize(quote, droppingTags: false)
         guard normalized.split(separator: " ").count >= 3 else { return nil }
         let needle = " " + normalized + " "
         var matches = singles.indices.filter { singles[$0].contains(needle) }

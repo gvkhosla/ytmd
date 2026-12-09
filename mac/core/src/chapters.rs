@@ -215,29 +215,45 @@ pub fn public_chapters(
         .collect()
 }
 
-/// Deterministic 5-minute sections for videos without publisher chapters.
-pub fn generated_time_sections(duration: Option<f64>) -> Vec<serde_json::Value> {
+/// How many 5-minute sections a video of `duration` seconds has.
+pub fn generated_section_count(duration: Option<f64>) -> usize {
+    match duration {
+        Some(duration) if duration.is_finite() && duration > 0.0 => {
+            // Saturating: a nonsense duration (1e20 s) can't allocate anything.
+            (duration / MAP_SECTION_SECONDS).ceil().min(usize::MAX as f64) as usize
+        }
+        _ => 0,
+    }
+}
+
+/// One page of the deterministic 5-minute sections for videos without
+/// publisher chapters. Only the requested page is built, whatever the length.
+pub fn generated_time_sections_page(
+    duration: Option<f64>,
+    offset: usize,
+    limit: usize,
+) -> Vec<serde_json::Value> {
+    let total = generated_section_count(duration);
     let Some(duration) = duration else {
         return Vec::new();
     };
-    if !duration.is_finite() || duration <= 0.0 {
-        return Vec::new();
-    }
-    let mut sections = Vec::new();
-    let mut start = 0.0;
-    let mut number = 1;
-    while start < duration {
-        let end = (start + MAP_SECTION_SECONDS).min(duration);
-        sections.push(serde_json::json!({
-            "number": number,
-            "title": format!("{}–{}", timestamp(start), timestamp(end)),
-            "start": start,
-            "end": end,
-        }));
-        start = end;
-        number += 1;
-    }
-    sections
+    (offset.min(total)..offset.saturating_add(limit).min(total))
+        .map(|index| {
+            let start = index as f64 * MAP_SECTION_SECONDS;
+            let end = (start + MAP_SECTION_SECONDS).min(duration);
+            serde_json::json!({
+                "number": index + 1,
+                "title": format!("{}–{}", timestamp(start), timestamp(end)),
+                "start": start,
+                "end": end,
+            })
+        })
+        .collect()
+}
+
+/// Every 5-minute section; for tests and short videos.
+pub fn generated_time_sections(duration: Option<f64>) -> Vec<serde_json::Value> {
+    generated_time_sections_page(duration, 0, generated_section_count(duration).min(10_000))
 }
 
 /// Divide a preview budget across sections, largest remainder last.
@@ -327,5 +343,16 @@ mod tests {
         let shares = fair_string_shares(&[10, 500, 40], 100);
         assert_eq!(shares.iter().sum::<usize>(), 100);
         assert!(shares[1] <= 500);
+    }
+
+    #[test]
+    fn huge_durations_only_build_the_requested_page() {
+        assert_eq!(generated_section_count(Some(1e20)) > 1_000_000, true);
+        let page = generated_time_sections_page(Some(1e20), 3, 5);
+        assert_eq!(page.len(), 5);
+        assert_eq!(page[0]["number"], 4);
+        assert_eq!(generated_time_sections_page(Some(700.0), 0, 50).len(), 3);
+        assert!(generated_time_sections_page(Some(700.0), 10, 50).is_empty());
+        assert!(generated_time_sections_page(Some(f64::NAN), 0, 50).is_empty());
     }
 }

@@ -36,17 +36,33 @@ extension TranscriptPayload {
 extension AppState {
     func askThread(for id: String) -> AskThread { askThreads[id] ?? AskThread(videoID: id) }
 
-    /// Reads the saved questions for a video once per launch.
+    /// Reads the saved questions for a video once per launch, off the main
+    /// thread. If the file can't be read or set aside, asking is blocked for
+    /// this video so a new answer never replaces history it couldn't load.
     func loadAskThread(_ id: String) {
-        guard askThreads[id] == nil else { return }
-        askThreads[id] = AskStore(library: activeLibrary).load(id)
+        guard askThreads[id] == nil, !askLoading.contains(id) else { return }
+        askLoading.insert(id)
+        let library = activeLibrary
+        Task { [weak self] in
+            let loaded = await Task.detached { Result { try AskStore(library: library).load(id) } }.value
+            guard let self, self.activeLibrary == library else { return }
+            self.askLoading.remove(id)
+            switch loaded {
+            case .success(let thread):
+                self.askThreads[id] = thread
+            case .failure(let error):
+                self.askUnsafe.insert(id)
+                self.askErrors[id] = "Your earlier questions couldn’t be read, so new ones won’t be saved over them: \(error.localizedDescription)"
+            }
+        }
     }
 
     /// Answers a question about the open video from its transcript, with the
     /// same writer as briefs. One question at a time per video.
     func ask(_ question: String, about id: String) {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, askRuns[id] == nil, let payload = transcript, payload.video.id == id else { return }
+        guard !question.isEmpty, askRuns[id] == nil, !askUnsafe.contains(id), !askLoading.contains(id),
+              !removingIDs.contains(id), let payload = transcript, payload.video.id == id else { return }
         askErrors[id] = nil
         guard let backend = resolvedBriefWriter else {
             askErrors[id] = AppState.noAskWriter
@@ -75,7 +91,8 @@ extension AppState {
             } catch {
                 result = .failure(error)
             }
-            guard let self, !Task.isCancelled, self.activeLibrary == library, self.askRuns[id]?.token == token else { return }
+            guard let self, !Task.isCancelled, self.activeLibrary == library, self.askRuns[id]?.token == token,
+                  !self.removingIDs.contains(id) else { return }
             let started = self.askRuns[id]?.started ?? Date()
             self.askRuns[id] = nil
             switch result {
@@ -84,8 +101,11 @@ extension AppState {
                 var thread = self.askThread(for: id)
                 thread.exchanges.append(exchange)
                 self.askThreads[id] = thread
-                do { try AskStore(library: library).save(thread) } catch {
-                    self.askErrors[id] = "The answer couldn’t be saved: \(error.localizedDescription)"
+                Task { [weak self] in
+                    let saved = await Task.detached { Result { try AskStore(library: library).save(thread) } }.value
+                    if case .failure(let error) = saved, let self, self.activeLibrary == library {
+                        self.askErrors[id] = "The answer couldn’t be saved: \(error.localizedDescription)"
+                    }
                 }
             case .failure(IntegrationError.cancelled):
                 break
@@ -109,8 +129,18 @@ extension AppState {
     func clearAsk(for id: String) {
         cancelAsk(for: id)
         askErrors[id] = nil
-        askThreads[id] = AskThread(videoID: id)
-        AskStore(library: activeLibrary).remove(id)
+        let library = activeLibrary
+        Task { [weak self] in
+            let removed = await Task.detached { Result { try AskStore(library: library).remove(id) } }.value
+            guard let self, self.activeLibrary == library else { return }
+            switch removed {
+            case .success:
+                self.askThreads[id] = AskThread(videoID: id)
+                self.askUnsafe.remove(id)
+            case .failure(let error):
+                self.askErrors[id] = "The questions couldn’t be cleared: \(error.localizedDescription)"
+            }
+        }
     }
 
     static let noAskWriter = "Sign in with ChatGPT or Claude in Settings to ask about videos."

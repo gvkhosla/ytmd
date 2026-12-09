@@ -32,6 +32,15 @@ struct AskPanel: View {
                         }
                 }
             }
+            // Saved answers, a running question and its errors stay visible
+            // even if the writer goes away; only new questions need one.
+            if !thread.exchanges.isEmpty || state.askRuns[id] != nil { history(thread) }
+            if let error = state.askErrors[id] {
+                Text(error)
+                    .font(Theme.Fonts.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Question failed: \(error)")
+            }
             if state.resolvedBriefWriter == nil {
                 Text(AppState.noAskWriter)
                     .font(Theme.Fonts.callout)
@@ -39,13 +48,6 @@ struct AskPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
                 SettingsLink { Text("Open Settings") }
             } else {
-                if !thread.exchanges.isEmpty || state.askRuns[id] != nil { history(thread) }
-                if let error = state.askErrors[id] {
-                    Text(error)
-                        .font(Theme.Fonts.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel("Question failed: \(error)")
-                }
                 field
                 if thread.exchanges.isEmpty, state.askRuns[id] == nil { suggestions }
             }

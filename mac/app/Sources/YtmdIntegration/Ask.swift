@@ -58,8 +58,10 @@ public struct AskAnswer: Codable, Sendable, Equatable {
             if match.lowerBound > rest.startIndex { result.append(.text(String(rest[rest.startIndex..<match.lowerBound]))) }
             let label = rest[match].dropFirst().dropLast()
             if let seconds = AskWriter.seconds(fromTimestamp: String(label)) {
-                let verified = citations.contains { $0.verified && abs($0.seconds - seconds) < 1 }
-                result.append(.time(seconds, verified: verified))
+                // The label is whole seconds; seek to the citation's exact
+                // passage start (60.8 s, not 60 s) when there is one.
+                let citation = citations.first { Int($0.seconds) == Int(seconds) }
+                result.append(.time(citation?.seconds ?? seconds, verified: citation?.verified ?? false))
             } else {
                 result.append(.text(String(rest[match])))
             }
@@ -254,13 +256,21 @@ public enum AskWriter {
     /// that says it; a close paraphrase is kept, marked unverified, at the
     /// best-matching passage; anything else is dropped. Times in the text are
     /// rewritten to match, and times with no surviving citation are removed.
-    public static func parse(_ output: String, source: BriefSource, retrieved: Bool) throws -> AskAnswer {
+    /// `sent` is what the writer was given (the retrieved passages); quotes
+    /// are only checked against those, never against parts it didn't see.
+    public static func parse(_ output: String, source: BriefSource, sent: [BriefSource.Passage]? = nil, retrieved: Bool) throws -> AskAnswer {
         guard let start = output.firstIndex(of: "{"), let end = output.lastIndex(of: "}"), start < end else { throw AskError.unreadable }
         let decoder = JSONDecoder()
         guard let reply = try? decoder.decode(Reply.self, from: Data(output[start...end].utf8)),
               let raw = reply.answer?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { throw AskError.unreadable }
 
-        let index = QuoteIndex(source.passages)
+        let shown = sent ?? source.passages
+        let position = Dictionary(source.passages.enumerated().map { ($1.start, $0) }, uniquingKeysWith: { first, _ in first })
+        let continues = shown.indices.dropLast().map { i in
+            guard let a = position[shown[i].start], let b = position[shown[i + 1].start] else { return false }
+            return b == a + 1
+        }
+        let index = QuoteIndex(shown, continues: continues)
         let limit = source.duration ?? source.passages.last?.start ?? 0
         // Claimed time → where it really is, for rewriting the text.
         var moved: [(claimed: Double, actual: Double)] = []
@@ -280,12 +290,29 @@ public enum AskWriter {
             if !citations.contains(citation) { citations.append(citation) }
         }
 
+        // Each marker resolves to its own citation: the one claimed at the
+        // same second, else one claimed within a second and a half that no
+        // other marker in the text names. A marker never borrows a neighbour's.
+        let labels = Set(markerSeconds(in: raw).map { Int($0) })
         let text = rewriteMarkers(in: raw) { claimed in
-            moved.filter { abs($0.claimed - claimed) < 1.5 }.min { abs($0.claimed - claimed) < abs($1.claimed - claimed) }?.actual
-                ?? (citations.contains { abs($0.seconds - index.snap(claimed)) < 0.001 } ? index.snap(claimed) : nil)
+            if let exact = moved.first(where: { Int($0.claimed) == Int(claimed) }) { return exact.actual }
+            return moved
+                .filter { abs($0.claimed - claimed) < 1.5 && !labels.contains(Int($0.claimed)) }
+                .min { abs($0.claimed - claimed) < abs($1.claimed - claimed) }?.actual
         }
         citations.sort { $0.seconds < $1.seconds }
         return AskAnswer(text: text, citations: citations, covered: reply.covered ?? true, retrieved: retrieved)
+    }
+
+    /// The seconds of every `[m:ss]` marker in `text`.
+    static func markerSeconds(in text: String) -> [Double] {
+        var found: [Double] = []
+        var rest = Substring(text)
+        while let match = rest.range(of: markerPattern, options: .regularExpression) {
+            if let seconds = seconds(fromTimestamp: String(rest[match].dropFirst().dropLast())) { found.append(seconds) }
+            rest = rest[match.upperBound...]
+        }
+        return found
     }
 
     /// Replaces every `[m:ss]` marker with the time `resolve` gives, or drops
@@ -370,8 +397,10 @@ public enum AskWriter {
     /// "1:15" → 75, "1:02:03" → 3723.
     public static func seconds(fromTimestamp text: String) -> Double? {
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
-        guard (2...3).contains(parts.count), parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return nil }
-        return parts.reduce(0) { $0 * 60 + Double($1)! }
+        // ASCII digits only: `isNumber` also accepts digits Double() can't read.
+        guard (2...3).contains(parts.count),
+              parts.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } }) else { return nil }
+        return parts.reduce(0) { $0 * 60 + (Double($1) ?? 0) }
     }
 
     /// Asks with any writer and returns a checked answer. `onPartial` gets
@@ -393,7 +422,7 @@ public enum AskWriter {
         let output = try await PromptRunner.run(prompt, with: writer, timeout: timeout, transport: transport, onText: onPartial.map { partial in
             { @Sendable text in if let answer = partialAnswer(text) { partial(answer) } }
         })
-        return try parse(output, source: source, retrieved: context.retrieved)
+        return try parse(output, source: source, sent: context.passages, retrieved: context.retrieved)
     }
 }
 
@@ -410,17 +439,29 @@ public struct AskStore: Sendable {
         return directory.appendingPathComponent(videoID + ".json")
     }
 
-    /// The saved thread, or an empty one. A file that exists but can't be
-    /// read is moved aside to `VIDEO_ID.json.unreadable-DATE` first, so the
-    /// next answer never overwrites it.
-    public func load(_ videoID: String, now: Date = Date()) -> AskThread {
+    /// The saved thread, or an empty one if there is none. A file that
+    /// exists but can't be decoded (or belongs to another video) is moved
+    /// aside to a unique `VIDEO_ID.json.unreadable-DATE-N` first; if that
+    /// move fails, loading throws, so the next answer can never overwrite it.
+    public func load(_ videoID: String, now: Date = Date()) throws -> AskThread {
+        guard let url = file(videoID) else { return AskThread(videoID: videoID) }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return AskThread(videoID: videoID)
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let url = file(videoID), let data = try? Data(contentsOf: url) else { return AskThread(videoID: videoID) }
-        if let thread = try? decoder.decode(AskThread.self, from: data) { return thread }
+        if let thread = try? decoder.decode(AskThread.self, from: data), thread.videoID == videoID { return thread }
         let stamp = ISO8601DateFormatter().string(from: now).replacingOccurrences(of: ":", with: "-")
-        let aside = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".unreadable-" + stamp)
-        try? FileManager.default.moveItem(at: url, to: aside)
+        var aside = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".unreadable-" + stamp)
+        var attempt = 1
+        while FileManager.default.fileExists(atPath: aside.path) {
+            attempt += 1
+            aside = url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".unreadable-\(stamp)-\(attempt)")
+        }
+        try FileManager.default.moveItem(at: url, to: aside)
         return AskThread(videoID: videoID)
     }
 
@@ -437,8 +478,13 @@ public struct AskStore: Sendable {
         try encoder.encode(thread).write(to: url, options: .atomic)
     }
 
-    public func remove(_ videoID: String) {
+    /// Deletes the saved thread. A missing file counts as removed.
+    public func remove(_ videoID: String) throws {
         guard let url = file(videoID) else { return }
-        try? FileManager.default.removeItem(at: url)
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            return
+        }
     }
 }

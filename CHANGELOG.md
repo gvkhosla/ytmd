@@ -1,5 +1,36 @@
 # Changelog
 
+## ytmd for Mac 0.5.1 — 2026-12-09
+
+A bug-fix and hardening release from a full code audit. No new features.
+
+- **Security.** Briefs and answers now run Codex and Claude Code with no tools, no hooks, no plugins and none of your own settings, in an empty folder. Before, Codex's "read-only" mode could still run shell commands while reading untrusted captions. Subscription sign-in is unchanged.
+- **Crashes.** A model reply with an absurd number (`"minutes": 1e30`) or a timestamp in non-ASCII digits no longer crashes the app.
+- **Data safety.**
+  - Removing a video uses its exact ID only; before, a title containing that ID could remove a different video.
+  - Removing a video during a library switch only touches the library it came from.
+  - Two saves of the same video at once no longer overwrite each other's captions.
+  - Opening a new library from several saves at the same moment no longer fails.
+  - Chat history that can't be read is backed up under a unique name and never overwritten.
+  - Saving a new API key no longer loses the old one if the save fails, and Remove only says "removed" once the Keychain agrees.
+- **Honest quotes and timestamps.**
+  - A quote with an inserted word like "[not]" no longer counts as matching the captions.
+  - Briefs of long, cut-off videos and Ask answers only check quotes against what the writer was actually sent, and a quote can't join two passages that weren't next to each other.
+  - Timestamp links in answers go to their own citation's exact moment and never borrow a neighbour's.
+- **No stuck or leftover processes.** Every yt-dlp, Codex and Claude run gets its own process group and is ended completely on finish, cancel or timeout. A hung yt-dlp can no longer freeze library refresh. A cancelled task never starts its command.
+- **App behaviour.**
+  - Saves, searches and pages stay in the library they belong to after a switch.
+  - YouTube's rate-limit pause can't be bypassed, and Add Video respects it.
+  - Startup never rewrites a brief that already exists; every video a playlist import saves gets a brief.
+  - Search never shows results from the previous query.
+  - Cancelling Follow stops it, and the 12-channel limit holds.
+  - Saved answers stay visible if the brief writer goes away.
+  - The player falls back to Watch on YouTube on HTML5 errors, and a seek that fails is retried.
+  - Reopening the app returns to the video you were reading.
+  - The Inbox list selects its first row when it has keyboard focus.
+- **Engine.** Older (schema 1) libraries browse again, BOM-prefixed VTT files import, malformed JSON3 timing is rejected instead of becoming 0:00, phrase search keeps repeated words, and section maps build only the requested page.
+- CLI setup checks for Python before installing anything; API-key writers honour the caller's time limit.
+
 ## ytmd for Mac 0.5.0 — 2026-12-09
 
 - **Feeds keep working when YouTube's RSS doesn't.** YouTube's channel feed endpoint returns 404/503 for hours at a time; the Inbox now falls back to yt-dlp's listing of the channel's uploads (one request, no cookies) instead of showing every channel as offline.

@@ -76,10 +76,18 @@ struct PlayerWebView: NSViewRepresentable {
             case .toggle:
                 script = "ytmdToggle()"
             }
-            webView?.evaluateJavaScript(script)
-            // Reported after the current SwiftUI update, never during it.
+            // Acknowledged only once the page ran it; a failed seek (during a
+            // reload, say) is kept and retried when the player is ready again.
             let onEvent = self.onEvent
-            DispatchQueue.main.async { onEvent(.applied(command.id)) }
+            webView?.evaluateJavaScript(script) { [weak self] _, error in
+                if error == nil {
+                    // Reported after the current SwiftUI update, never during it.
+                    DispatchQueue.main.async { onEvent(.applied(command.id)) }
+                } else {
+                    self?.pending = command
+                    self?.isReady = false
+                }
+            }
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -159,7 +167,7 @@ struct PlayerWebView: NSViewRepresentable {
             playerVars:{enablejsapi:1, origin:'\(origin)', playsinline:1, rel:0, start:\(Int(start))},
             events:{
               onReady:function(){ready=true;post({event:'ready'})},
-              onError:function(e){if(e.data!==5)post({event:'error',code:e.data})}
+              onError:function(e){post({event:'error',code:e.data})}
             }
           });
           setInterval(function(){
