@@ -224,34 +224,50 @@ enum Format {
 struct VerdictLabel: View {
     let verdict: Brief.Verdict?
     var startAt: Double?
-    var writing = false
 
     var body: some View {
         Group {
-            if writing {
-                HStack(spacing: 5) {
-                    ProgressView().controlSize(.mini)
-                    Text("Briefing…").foregroundStyle(Theme.muted)
+            switch verdict {
+            case .watch?:
+                Text("Watch").foregroundStyle(Theme.ink).fontWeight(.semibold)
+            case .skim?:
+                HStack(spacing: 4) {
+                    Text("Skim").foregroundStyle(Theme.ink).fontWeight(.semibold)
+                    if let startAt { Text(Format.timestamp(startAt)).foregroundStyle(Theme.green).monospacedDigit() }
                 }
-            } else {
-                switch verdict {
-                case .watch?:
-                    Text("Watch").foregroundStyle(Theme.ink).fontWeight(.semibold)
-                case .skim?:
-                    HStack(spacing: 4) {
-                        Text("Skim").foregroundStyle(Theme.ink).fontWeight(.semibold)
-                        if let startAt { Text(Format.timestamp(startAt)).foregroundStyle(Theme.green).monospacedDigit() }
-                    }
-                case .skip?:
-                    Text("Skip").foregroundStyle(Theme.faint).fontWeight(.medium)
-                case nil:
-                    EmptyView()
-                }
+            case .skip?:
+                Text("Skip").foregroundStyle(Theme.faint).fontWeight(.medium)
+            case nil:
+                EmptyView()
             }
         }
         .font(Theme.Fonts.caption)
         .textCase(.uppercase)
         .tracking(0.6)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// What is happening to a video, in caption weight: "Getting captions… 4s",
+/// "Writing brief with ChatGPT… 12s", "Queued (2 ahead)". Ticks once a
+/// second only while a timed step runs. No spinner: the sidebar footer
+/// carries the app's one.
+struct StageLabel: View {
+    let stage: VideoStage
+
+    var body: some View {
+        Group {
+            if let since = stage.startedAt {
+                TimelineView(.periodic(from: since, by: 1)) { context in
+                    Text(stage.label(now: context.date))
+                }
+            } else {
+                Text(stage.label())
+            }
+        }
+        .font(Theme.Fonts.caption)
+        .foregroundStyle(stage.isFailure ? Theme.ink : Theme.muted)
+        .monospacedDigit()
+        .lineLimit(1)
     }
 }

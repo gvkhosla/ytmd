@@ -13,9 +13,9 @@ struct DigestRow: View {
     private var brief: Brief? { state.brief(for: item.id) }
     private var saved: Bool { state.isSaved(item.id) }
     private var gist: String? { Digest.gist(brief) }
-    private var working: Bool {
-        state.savingIDs.contains(item.id) || state.isWritingBrief(item.id) || state.isQueued(item.id)
-    }
+    private var stage: VideoStage? { state.stage(for: item.id) }
+    /// Saving, queued, or briefing; a failure is not work.
+    private var working: Bool { stage.map { !$0.isFailure } ?? false }
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Digest.columnSpacing) {
@@ -23,8 +23,26 @@ struct DigestRow: View {
                 .frame(width: Theme.Digest.thumbnailWidth, height: Theme.Digest.thumbnailHeight)
                 .opacity(hovering || selected ? 1 : Theme.Digest.thumbnailRestingOpacity)
             VStack(alignment: .leading, spacing: Theme.Digest.lineSpacing) {
-                if working || brief?.verdict != nil {
-                    VerdictLabel(verdict: brief?.verdict, startAt: brief?.startAt, writing: working)
+                if let stage {
+                    HStack(spacing: Theme.Digest.verdictSpacing) {
+                        StageLabel(stage: stage)
+                        if stage.isFailure, let video = item.feedVideo {
+                            Button("Try Again") { Task { await state.save(video) } }
+                                .buttonStyle(.link)
+                                .font(Theme.Fonts.caption)
+                        }
+                    }
+                } else if brief?.verdict != nil {
+                    VerdictLabel(verdict: brief?.verdict, startAt: brief?.startAt)
+                } else if let error = state.briefErrors[item.id], state.isSaved(item.id) {
+                    HStack(spacing: Theme.Digest.verdictSpacing) {
+                        StageLabel(stage: .failed(VideoStage.oneSentence(error)))
+                        if state.resolvedBriefWriter != nil {
+                            Button("Try Again") { state.writeBrief(for: item.id) }
+                                .buttonStyle(.link)
+                                .font(Theme.Fonts.caption)
+                        }
+                    }
                 }
                 Text(gist ?? item.title)
                     .font(Theme.Fonts.headline)
@@ -87,7 +105,7 @@ struct DigestRow: View {
     /// Unsaved feed videos offer one quiet action on hover.
     @ViewBuilder
     private var trailing: some View {
-        if let video = item.feedVideo, !saved, !working, hovering || selected {
+        if let video = item.feedVideo, !saved, stage == nil, hovering || selected {
             Button(saveLabel) { Task { await state.save(video) } }
                 .buttonStyle(.plain)
                 .font(Theme.Fonts.callout.weight(.medium))
@@ -103,7 +121,7 @@ struct DigestRow: View {
 
     private var spokenSummary: String {
         var parts: [String] = []
-        if working { parts.append("Briefing") }
+        if let stage { parts.append(stage.label()) }
         else if let verdict = brief?.verdict { parts.append(verdict.rawValue.capitalized) }
         parts.append(gist ?? item.title)
         if gist != nil { parts.append(item.title) }

@@ -8,10 +8,10 @@
 #
 # YTMD_BUNDLE_YTDLP controls the yt-dlp copy shipped inside the app, so
 # people without a terminal never install it themselves:
-#   auto      (default for release builds) download the official standalone
-#             yt-dlp_macos from the latest yt-dlp release, verify it against
-#             SHA2-256SUMS, and bundle it; if offline, reuse a verified cached
-#             copy or build without it and say so.
+#   auto      (default for release builds) download the official onedir
+#             yt-dlp_macos.zip from the latest yt-dlp release, verify it
+#             against SHA2-256SUMS, and unpack it to Resources/yt-dlp/; if
+#             offline, reuse a verified cached copy or build without it.
 #   required  the same, but fail the build if it can't be bundled.
 #   off       (default for --debug) never download; the app finds yt-dlp on
 #             PATH or Homebrew instead.
@@ -33,15 +33,19 @@ case "$bundle_ytdlp" in
   *) echo "YTMD_BUNDLE_YTDLP must be auto, required, or off (got: $bundle_ytdlp)" >&2; exit 2 ;;
 esac
 
-# True when DIR holds a yt-dlp_macos matching DIR/SHA2-256SUMS.
+# The onedir build (yt-dlp_macos.zip: a launcher plus _internal/) starts in
+# about 0.2 s; the onefile yt-dlp_macos unpacks itself on every run (~7 s).
+ytdlp_asset="yt-dlp_macos.zip"
+
+# True when DIR holds a yt-dlp_macos.zip matching DIR/SHA2-256SUMS.
 verify_ytdlp() {
-  [ -x "$1/yt-dlp_macos" ] && [ -f "$1/SHA2-256SUMS" ] || return 1
-  expected="$(awk '$2 == "yt-dlp_macos" || $2 == "*yt-dlp_macos" {print $1}' "$1/SHA2-256SUMS")"
-  actual="$(shasum -a 256 "$1/yt-dlp_macos" | awk '{print $1}')"
+  [ -f "$1/$ytdlp_asset" ] && [ -f "$1/SHA2-256SUMS" ] || return 1
+  expected="$(awk -v name="$ytdlp_asset" '$2 == name || $2 == "*" name {print $1}' "$1/SHA2-256SUMS")"
+  actual="$(shasum -a 256 "$1/$ytdlp_asset" | awk '{print $1}')"
   [ -n "$expected" ] && [ "$expected" = "$actual" ]
 }
 
-# Prints the path of a verified yt-dlp_macos, downloading it if needed.
+# Prints the path of a verified yt-dlp_macos.zip, downloading it if needed.
 # Verified downloads are cached per release in dist/.yt-dlp-cache/TAG with
 # their SHA2-256SUMS, and re-checked every time the cache is used.
 fetch_ytdlp() {
@@ -49,12 +53,13 @@ fetch_ytdlp() {
   repo="https://github.com/yt-dlp/yt-dlp/releases"
   tag="$(curl -fsSLI --max-time 20 -o /dev/null -w '%{url_effective}' "$repo/latest" 2>/dev/null | sed -n 's#.*/releases/tag/##p')"
   if [ -z "$tag" ]; then
-    cached="$(ls -1 "$cache" 2>/dev/null | sort | tail -n 1)"
-    if [ -n "$cached" ] && verify_ytdlp "$cache/$cached"; then
-      echo "   offline: reusing verified yt-dlp $cached from the cache" >&2
-      echo "$cache/$cached/yt-dlp_macos"
-      return 0
-    fi
+    for cached in $(ls -1 "$cache" 2>/dev/null | sort -r); do
+      if verify_ytdlp "$cache/$cached"; then
+        echo "   offline: reusing verified yt-dlp $cached from the cache" >&2
+        echo "$cache/$cached/$ytdlp_asset"
+        return 0
+      fi
+    done
     echo "   could not reach GitHub to find the latest yt-dlp release" >&2
     return 1
   fi
@@ -63,7 +68,7 @@ fetch_ytdlp() {
   esac
   target="$cache/$tag"
   if verify_ytdlp "$target"; then
-    echo "$target/yt-dlp_macos"
+    echo "$target/$ytdlp_asset"
     return 0
   fi
   # Staged inside the cache, so the final rename never crosses disks and an
@@ -71,22 +76,57 @@ fetch_ytdlp() {
   mkdir -p "$cache"
   work="$(mktemp -d "$cache/.tmp.XXXXXX")"
   if ! curl -fsSL --max-time 300 -o "$work/SHA2-256SUMS" "$repo/download/$tag/SHA2-256SUMS" ||
-     ! curl -fsSL --max-time 600 -o "$work/yt-dlp_macos" "$repo/download/$tag/yt-dlp_macos"; then
+     ! curl -fsSL --max-time 600 -o "$work/$ytdlp_asset" "$repo/download/$tag/$ytdlp_asset"; then
     rm -rf "$work"
     echo "   download of yt-dlp $tag failed" >&2
     return 1
   fi
-  chmod 755 "$work/yt-dlp_macos"
   if ! verify_ytdlp "$work"; then
     rm -rf "$work"
-    echo "   yt-dlp_macos $tag does not match SHA2-256SUMS; not bundling it" >&2
+    echo "   $ytdlp_asset $tag does not match SHA2-256SUMS; not bundling it" >&2
     return 1
   fi
-  actual="$(shasum -a 256 "$work/yt-dlp_macos" | awk '{print $1}')"
+  actual="$(shasum -a 256 "$work/$ytdlp_asset" | awk '{print $1}')"
   rm -rf "$target"
   mv "$work" "$target"
   echo "   verified yt-dlp $tag (sha256 $actual)" >&2
-  echo "$target/yt-dlp_macos"
+  echo "$target/$ytdlp_asset"
+}
+
+# Unpacks a verified yt-dlp_macos.zip into DIR as DIR/yt-dlp + DIR/_internal
+# and ad-hoc signs every Mach-O inside, so the app's deep signature verifies.
+install_ytdlp() {
+  zip="$1"
+  dest="$2"
+  staging="$(mktemp -d)"
+  ditto -x -k "$zip" "$staging"
+  if [ ! -f "$staging/yt-dlp_macos" ] || [ ! -d "$staging/_internal" ]; then
+    rm -rf "$staging"
+    echo "   $ytdlp_asset has an unexpected layout" >&2
+    return 1
+  fi
+  mkdir -p "$dest"
+  ditto "$staging/_internal" "$dest/_internal"
+  cp "$staging/yt-dlp_macos" "$dest/yt-dlp"
+  chmod 755 "$dest/yt-dlp"
+  rm -rf "$staging"
+  # PyInstaller's Python.framework is not a real bundle, so codesign calls
+  # its binaries "ambiguous" in place. Each Mach-O is signed as a standalone
+  # copy outside the tree and moved back, which embeds the signature.
+  unsigned="$(find "$dest" -type f -exec file --no-pad {} + | awk -F': ' '$2 ~ /^Mach-O/ && $1 !~ /\(for architecture/ && !seen[$1]++ {print $1}' |
+    while IFS= read -r binary; do
+      copy="$(mktemp)"
+      if cp "$binary" "$copy" && codesign --force --sign - --timestamp=none "$copy" >/dev/null 2>&1; then
+        cat "$copy" > "$binary"
+      else
+        echo "$binary"
+      fi
+      rm -f "$copy"
+    done)"
+  if [ -n "$unsigned" ]; then
+    echo "   could not sign: $unsigned" >&2
+    return 1
+  fi
 }
 
 # Package.swift always links the release Rust library, even for Swift debugging.
@@ -127,20 +167,18 @@ for file in ytmd SKILL.md LICENSE; do
 done
 chmod 755 "$app/Contents/Resources/cli/ytmd"
 
-# yt-dlp (The Unlicense) is found here before PATH; see ytdlp.rs find_binary.
+# yt-dlp (The Unlicense) is used when none is on PATH; see ytdlp.rs find_binary.
 if [ "$bundle_ytdlp" = "off" ]; then
   echo "==> yt-dlp: not bundled (YTMD_BUNDLE_YTDLP=off)"
 else
   echo "==> yt-dlp"
-  if ytdlp_source="$(fetch_ytdlp)"; then
-    mkdir -p "$app/Contents/Resources/bin"
-    cp "$ytdlp_source" "$app/Contents/Resources/bin/yt-dlp"
-    chmod 755 "$app/Contents/Resources/bin/yt-dlp"
-    cp "$root/scripts/yt-dlp-LICENSE" "$app/Contents/Resources/bin/yt-dlp-LICENSE"
+  if ytdlp_source="$(fetch_ytdlp)" && install_ytdlp "$ytdlp_source" "$app/Contents/Resources/yt-dlp"; then
+    cp "$root/scripts/yt-dlp-LICENSE" "$app/Contents/Resources/yt-dlp/LICENSE"
   elif [ "$bundle_ytdlp" = "required" ]; then
     echo "build failed: yt-dlp could not be bundled (YTMD_BUNDLE_YTDLP=required)" >&2
     exit 1
   else
+    rm -rf "$app/Contents/Resources/yt-dlp"
     echo "   warning: building without yt-dlp; the app will look for it on PATH or Homebrew" >&2
   fi
 fi
@@ -154,7 +192,7 @@ fi
 echo "==> Done"
 du -sh "$app" | awk '{print "   bundle: " $1}'
 ls -l "$app/Contents/MacOS/ytmd" | awk '{print "   binary: " int($5/1048576) " MB"}'
-if [ -x "$app/Contents/Resources/bin/yt-dlp" ]; then
+if [ -x "$app/Contents/Resources/yt-dlp/yt-dlp" ]; then
   echo "   yt-dlp: bundled"
 else
   echo "   yt-dlp: not bundled"

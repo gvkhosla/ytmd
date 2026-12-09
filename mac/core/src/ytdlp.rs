@@ -235,9 +235,10 @@ fn captions_next(key: Option<&str>) -> Vec<NextStep> {
     ]
 }
 
-/// Find yt-dlp: a configured path first, then the copy bundled inside
-/// ytmd.app, then PATH and common install locations (a GUI app launched from
-/// Finder inherits a minimal PATH).
+/// Find yt-dlp: a configured path first, then PATH and common install
+/// locations (a GUI app launched from Finder inherits a minimal PATH), then
+/// the copy bundled inside ytmd.app. A Homebrew or pip yt-dlp starts fast and
+/// is kept current by its owner; the bundled one is the fallback.
 pub fn find_binary(override_path: Option<&str>) -> Result<PathBuf> {
     let mut directories: Vec<PathBuf> = Vec::new();
     if let Ok(path) = std::env::var("PATH") {
@@ -255,14 +256,15 @@ pub fn find_binary(override_path: Option<&str>) -> Result<PathBuf> {
     find_binary_in(override_path, bundled.as_deref(), &directories)
 }
 
-/// `ytmd.app/Contents/Resources/bin/yt-dlp` when `exe` is the app's own
-/// `Contents/MacOS` binary; see scripts/build_app.sh.
+/// `ytmd.app/Contents/Resources/yt-dlp/yt-dlp` (the onedir build, beside its
+/// `_internal/`) when `exe` is the app's own `Contents/MacOS` binary; see
+/// scripts/build_app.sh.
 pub fn bundled_binary(exe: &Path) -> Option<PathBuf> {
     let macos = exe.parent()?;
     if macos.file_name()? != "MacOS" {
         return None;
     }
-    Some(macos.parent()?.join("Resources/bin/yt-dlp"))
+    Some(macos.parent()?.join("Resources/yt-dlp/yt-dlp"))
 }
 
 fn find_binary_in(
@@ -283,15 +285,15 @@ fn find_binary_in(
             ));
         }
     }
-    if let Some(candidate) = bundled {
-        if is_executable(candidate) {
-            return Ok(candidate.to_path_buf());
-        }
-    }
     for directory in directories {
         let candidate = directory.join("yt-dlp");
         if is_executable(&candidate) {
             return Ok(candidate);
+        }
+    }
+    if let Some(candidate) = bundled {
+        if is_executable(candidate) {
+            return Ok(candidate.to_path_buf());
         }
     }
     Err(EngineError::new(
@@ -531,20 +533,60 @@ impl YtDlp {
     }
 
     /// Fetch metadata and exactly one caption track for a single video.
+    ///
+    /// Usually one yt-dlp run: metadata is dumped while the likely tracks
+    /// (preferred languages and original-language automatic tracks) are
+    /// written to a temp folder. The track is still chosen from the metadata
+    /// with `choose_track`, exactly as the CLI does, and a written file is used
+    /// only when it is that track from that source; otherwise the CLI's
+    /// second, single-track request is made. If the combined run fails as a download error or a
+    /// rate limit, the CLI's two requests are made instead.
     pub fn fetch(
         &self,
         key: &str,
         language: Option<&str>,
         browser: Option<&str>,
     ) -> Result<VideoRow> {
+        let workdir = temp_dir(key);
+        std::fs::create_dir_all(&workdir)?;
+        let guard = TempGuard(workdir.clone());
+        let output = workdir
+            .join("captions.%(ext)s")
+            .to_string_lossy()
+            .to_string();
+        let mut combined_args: Vec<String> = vec![
+            "--dump-single-json".into(),
+            "--no-simulate".into(),
+            "--write-subs".into(),
+            "--write-auto-subs".into(),
+            "--sub-langs".into(),
+            likely_sub_langs(language),
+            "--sub-format".into(),
+            "json3/vtt".into(),
+            "-o".into(),
+            output.clone(),
+        ];
         let mut meta_args: Vec<String> = vec!["--dump-single-json".into()];
         if let Some(browser) = browser {
-            meta_args.push("--cookies-from-browser".into());
-            meta_args.push(browser.to_string());
+            for args in [&mut combined_args, &mut meta_args] {
+                args.push("--cookies-from-browser".into());
+                args.push(browser.to_string());
+            }
         }
-        meta_args.push("--".into());
-        meta_args.push(url_for(key, None));
-        let info = self.json(&meta_args, false)?;
+        for args in [&mut combined_args, &mut meta_args] {
+            args.push("--".into());
+            args.push(url_for(key, None));
+        }
+        let (info, prefetched) = match self.json(&combined_args, false) {
+            Ok(info) => (info, true),
+            // An extra track can fail (or be rate-limited) where the CLI's
+            // single-track request would not; redo it the CLI's way.
+            Err(error) if matches!(error.code.as_str(), "download_failed" | "rate_limited") => {
+                clear_dir(&workdir)?;
+                (self.json(&meta_args, false)?, false)
+            }
+            Err(error) => return Err(error),
+        };
         if info.get("id").and_then(|value| value.as_str()) != Some(key)
             || info.get("_type").and_then(|value| value.as_str()) == Some("playlist")
         {
@@ -555,52 +597,49 @@ impl YtDlp {
         }
         require_available(&info, key)?;
         let (lang, source) = choose_track(&info, language)?;
-        let workdir = temp_dir(key);
-        std::fs::create_dir_all(&workdir)?;
-        let guard = TempGuard(workdir.clone());
-        let mut caption_args: Vec<String> = vec![
-            if source == "manual" {
-                "--write-subs".into()
-            } else {
-                "--write-auto-subs".into()
-            },
-            "--sub-langs".into(),
-            lang.clone(),
-            "--sub-format".into(),
-            "json3/vtt".into(),
-            "--no-simulate".into(),
-            "-o".into(),
-            workdir
-                .join("captions.%(ext)s")
-                .to_string_lossy()
-                .to_string(),
-        ];
-        if let Some(browser) = browser {
-            caption_args.push("--cookies-from-browser".into());
-            caption_args.push(browser.to_string());
-        }
-        caption_args.push("--".into());
-        caption_args.push(url_for(key, None));
-        self.run(&caption_args, false, 180)?;
-        let mut files: Vec<PathBuf> = std::fs::read_dir(&workdir)?
-            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-            .filter(|path| {
-                matches!(
-                    path.extension().and_then(|ext| ext.to_str()),
-                    Some("json3") | Some("vtt")
-                )
-            })
-            .collect();
-        files.sort();
-        if files.len() != 1 {
-            return Err(EngineError::new(
-                "captions_unavailable",
-                "Expected one caption file; none or multiple were returned. Update yt-dlp and retry.",
-            )
-            .with_next(captions_next(Some(key))));
-        }
-        let raw = std::fs::read_to_string(&files[0])?;
-        let format = files[0]
+        let chosen = if prefetched {
+            prefetched_track(&info, &workdir, &lang, &source)
+        } else {
+            None
+        };
+        let file = match chosen {
+            Some(file) => file,
+            None => {
+                clear_dir(&workdir)?;
+                let mut caption_args: Vec<String> = vec![
+                    if source == "manual" {
+                        "--write-subs".into()
+                    } else {
+                        "--write-auto-subs".into()
+                    },
+                    "--sub-langs".into(),
+                    lang.clone(),
+                    "--sub-format".into(),
+                    "json3/vtt".into(),
+                    "--no-simulate".into(),
+                    "-o".into(),
+                    output,
+                ];
+                if let Some(browser) = browser {
+                    caption_args.push("--cookies-from-browser".into());
+                    caption_args.push(browser.to_string());
+                }
+                caption_args.push("--".into());
+                caption_args.push(url_for(key, None));
+                self.run(&caption_args, false, 180)?;
+                let mut files = caption_files(&workdir)?;
+                if files.len() != 1 {
+                    return Err(EngineError::new(
+                        "captions_unavailable",
+                        "Expected one caption file; none or multiple were returned. Update yt-dlp and retry.",
+                    )
+                    .with_next(captions_next(Some(key))));
+                }
+                files.remove(0)
+            }
+        };
+        let raw = std::fs::read_to_string(&file)?;
+        let format = file
             .extension()
             .and_then(|ext| ext.to_str())
             .unwrap_or("vtt")
@@ -683,6 +722,71 @@ fn temp_dir(key: &str) -> PathBuf {
         .map(|value| value.as_nanos())
         .unwrap_or(0);
     std::env::temp_dir().join(format!("ytmd-{}-{}-{}", key, std::process::id(), stamp))
+}
+
+/// The `--sub-langs` asked for in the combined run: the languages
+/// `choose_track` prefers, plus original-language automatic tracks.
+fn likely_sub_langs(language: Option<&str>) -> String {
+    match language {
+        Some(language) => format!("{0},{0}-orig", language),
+        None => "en,en-US,en-GB,en-orig,.*-orig".to_string(),
+    }
+}
+
+fn caption_files(dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| {
+            matches!(
+                path.extension().and_then(|ext| ext.to_str()),
+                Some("json3") | Some("vtt")
+            )
+        })
+        .collect();
+    files.sort();
+    Ok(files)
+}
+
+fn clear_dir(dir: &Path) -> Result<()> {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir)?;
+    Ok(())
+}
+
+/// The file the combined run wrote for the chosen track, only when yt-dlp
+/// reports it came from the same source (publisher or automatic) that
+/// `choose_track` picked; a language can have both.
+fn prefetched_track(
+    info: &serde_json::Value,
+    dir: &Path,
+    lang: &str,
+    source: &str,
+) -> Option<PathBuf> {
+    let requested = info.get("requested_subtitles")?.get(lang)?;
+    let url = requested.get("url")?.as_str()?;
+    let ext = requested.get("ext")?.as_str()?;
+    if !matches!(ext, "json3" | "vtt") {
+        return None;
+    }
+    let field = if source == "manual" {
+        "subtitles"
+    } else {
+        "automatic_captions"
+    };
+    let same_source = info
+        .get(field)
+        .and_then(|tracks| tracks.get(lang))
+        .and_then(|formats| formats.as_array())
+        .map_or(false, |formats| {
+            formats
+                .iter()
+                .any(|format| format.get("url").and_then(|value| value.as_str()) == Some(url))
+        });
+    if !same_source {
+        return None;
+    }
+    let path = dir.join(format!("captions.{}.{}", lang, ext));
+    path.is_file().then_some(path)
 }
 
 pub fn ytdlp_error(detail: &str) -> EngineError {
@@ -1000,7 +1104,7 @@ mod tests {
     }
 
     #[test]
-    fn binary_discovery_prefers_configured_then_bundled_then_path() {
+    fn binary_discovery_prefers_configured_then_path_then_bundled() {
         use std::os::unix::fs::PermissionsExt;
         let root = temp_dir("FINDBINARY1");
         let guard = TempGuard(root.clone());
@@ -1014,8 +1118,11 @@ mod tests {
         let configured = make("chosen/yt-dlp");
         let app_exe = root.join("ytmd.app/Contents/MacOS/ytmd");
         let bundled = bundled_binary(&app_exe).expect("bundled path");
-        assert_eq!(bundled, root.join("ytmd.app/Contents/Resources/bin/yt-dlp"));
-        make("ytmd.app/Contents/Resources/bin/yt-dlp");
+        assert_eq!(
+            bundled,
+            root.join("ytmd.app/Contents/Resources/yt-dlp/yt-dlp")
+        );
+        make("ytmd.app/Contents/Resources/yt-dlp/yt-dlp");
         let on_path = make("brew/yt-dlp");
         let path_dirs = vec![root.join("empty"), root.join("brew")];
         let configured_text = configured.to_string_lossy().to_string();
@@ -1024,13 +1131,19 @@ mod tests {
             configured
         );
         assert_eq!(
-            find_binary_in(Some("  "), Some(&bundled), &path_dirs).expect("bundled"),
+            find_binary_in(Some("  "), Some(&bundled), &path_dirs).expect("path"),
+            on_path
+        );
+        assert_eq!(
+            find_binary_in(None, Some(&bundled), &[root.join("empty")]).expect("bundled"),
             bundled
         );
-        let missing_bundle = root.join("other.app/Contents/Resources/bin/yt-dlp");
+        let missing_bundle = root.join("other.app/Contents/Resources/yt-dlp/yt-dlp");
         assert_eq!(
-            find_binary_in(None, Some(&missing_bundle), &path_dirs).expect("path"),
-            on_path
+            find_binary_in(None, Some(&missing_bundle), &[root.join("empty")])
+                .expect_err("nothing")
+                .code,
+            "missing_dependency"
         );
         assert_eq!(
             find_binary_in(Some("/nonexistent/yt-dlp"), Some(&bundled), &path_dirs)
@@ -1039,6 +1152,34 @@ mod tests {
             "missing_dependency"
         );
         assert!(bundled_binary(&root.join("target/release/ytmd")).is_none());
+        drop(guard);
+    }
+
+    #[test]
+    fn combined_run_uses_only_the_chosen_track_from_the_chosen_source() {
+        assert_eq!(likely_sub_langs(None), "en,en-US,en-GB,en-orig,.*-orig");
+        assert_eq!(likely_sub_langs(Some("de")), "de,de-orig");
+        let dir = temp_dir("PREFETCHED1");
+        let guard = TempGuard(dir.clone());
+        std::fs::create_dir_all(&dir).expect("dir");
+        std::fs::write(dir.join("captions.en.json3"), b"{}").expect("write");
+        let info = serde_json::json!({
+            "subtitles": {"en": [{"ext": "json3", "url": "https://x/manual-en"}]},
+            "automatic_captions": {"en": [{"ext": "json3", "url": "https://x/auto-en"}]},
+            "requested_subtitles": {"en": {"ext": "json3", "url": "https://x/manual-en"}}
+        });
+        let (lang, source) = choose_track(&info, None).expect("track");
+        assert_eq!((lang.as_str(), source.as_str()), ("en", "manual"));
+        assert_eq!(
+            prefetched_track(&info, &dir, &lang, &source),
+            Some(dir.join("captions.en.json3"))
+        );
+        // The written file is the publisher track; an automatic choice refetches.
+        assert_eq!(prefetched_track(&info, &dir, "en", "auto"), None);
+        // Not requested or not written: the second request is made.
+        assert_eq!(prefetched_track(&info, &dir, "fr", "manual"), None);
+        std::fs::remove_file(dir.join("captions.en.json3")).expect("remove");
+        assert_eq!(prefetched_track(&info, &dir, "en", "manual"), None);
         drop(guard);
     }
 

@@ -183,7 +183,7 @@ struct LibraryView: View {
                     .buttonStyle(.plain)
                     .font(Theme.Fonts.callout.weight(.medium))
                     .foregroundStyle(Theme.muted)
-                    .help("Write briefs for every saved video that doesn’t have one, two at a time")
+                    .help("Write briefs for every saved video that doesn’t have one, three at a time")
             }
         } empty: {
             EmptyPage(

@@ -4,12 +4,13 @@ import CYtmd
 /// One blocking JSON request per call into the Rust engine.
 ///
 /// The engine is a static library: no helper process, no network, no state of
-/// its own. Work runs on a dedicated queue so a slow import never blocks the
-/// main thread, and every call is independent of the last.
+/// its own. Work runs on a concurrent queue so a slow import never blocks the
+/// main thread or another request: four saves, a list and a search can run at
+/// once. Each call opens its own SQLite connection (busy timeout 30 s).
 final class Engine: @unchecked Sendable {
     static let shared = Engine()
 
-    private let queue = DispatchQueue(label: "com.geetkhosla.ytmd.engine", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.geetkhosla.ytmd.engine", qos: .userInitiated, attributes: .concurrent)
 
     func call<Payload: Decodable>(_ request: [String: Any]) async throws -> Payload {
         try await withCheckedThrowingContinuation { continuation in
