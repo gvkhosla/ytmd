@@ -3,7 +3,7 @@
 ## The library on the website
 
 The [website](https://gvkhosla.github.io/ytmd/) has one-pagers for 30 popular talks on AI,
-building with agents, work, and companies, plus one featured episode. ytmd for Mac wrote each
+building with agents, work, and companies. ytmd for Mac wrote each
 brief (Deep notes, through Claude Code) from the video's full captions. Every quote shown was
 checked word for word against the captions, by the app and again by `tools/collect_briefs.py`.
 

@@ -110,12 +110,11 @@ class LandingPage(unittest.TestCase):
         self.assertIn('noindex', text)
         self.assertTrue((SITE / "mac/shots/brief-light.webp").exists())
 
-    def test_library_is_thirty_popular_videos_plus_the_featured_episode(self):
+    def test_library_is_thirty_popular_videos(self):
         ids = [v["id"] for v in self.videos]
         self.assertEqual(len(ids), len(set(ids)))
-        featured = [v for v in self.videos if v.get("featured")]
-        self.assertEqual([v["id"] for v in featured], ["p8Ojkk2AL6s"])
-        self.assertEqual(len(self.videos) - len(featured), 30)
+        self.assertEqual(len(ids), 30)
+        self.assertFalse(any(v.get("featured") for v in self.videos))
         groups = {g["id"] for g in self.library["groups"]}
         for video in self.videos:
             self.assertRegex(video["id"], r"^[A-Za-z0-9_-]{11}$")

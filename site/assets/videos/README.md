@@ -6,7 +6,6 @@ links to its original video.
 
 | File | Original thumbnail |
 | --- | --- |
-| `p8Ojkk2AL6s.jpg` | https://i.ytimg.com/vi/p8Ojkk2AL6s/maxresdefault.jpg |
 | `aircAruvnKk.jpg` | https://i.ytimg.com/vi/aircAruvnKk/maxresdefault.jpg |
 | `wjZofJX0v4M.jpg` | https://i.ytimg.com/vi/wjZofJX0v4M/maxresdefault.jpg |
 | `eMlx5fFNoYc.jpg` | https://i.ytimg.com/vi/eMlx5fFNoYc/maxresdefault.jpg |

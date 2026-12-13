@@ -39,7 +39,7 @@ Name: ytmd. Open source, MIT licensed. Voice should be direct and factual. The u
 
 ## Evidence on Hand
 
-- `examples/library.json` + `examples/library-briefs.json`: 30 popular talks plus one featured episode, each briefed by ytmd for Mac (Deep notes, Claude Code) from the full captions. Quotes are verified twice (by the app, then by `tools/collect_briefs.py`). Tasks and three-step plans are our adaptations and labelled as such. Publisher thumbnails identify linked sources, not endorsements.
+- `examples/library.json` + `examples/library-briefs.json`: 30 popular talks, each briefed by ytmd for Mac (Deep notes, Claude Code) from the full captions. Quotes are verified twice (by the app, then by `tools/collect_briefs.py`). Tasks and three-step plans are our adaptations and labelled as such. Publisher thumbnails identify linked sources, not endorsements.
 - `examples/README.md`: real-video entry points plus explicitly labelled synthetic workflow references; neither is a measured model-quality result.
 - `evals/cases.json`: synthetic teaching transcript for offline retrieval tests, not landing-page proof.
 - `evals/README.md`: retrieval checks and a separate unscored answer-quality rubric.

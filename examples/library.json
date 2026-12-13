@@ -7,12 +7,6 @@
     {"id": "company", "title": "Start and sell", "blurb": "Ideas, customers, moats, and leadership."}
   ],
   "videos": [
-    {"id": "p8Ojkk2AL6s", "group": "build", "featured": true, "speaker": "Mikkel Malmberg · GitHub Next",
-     "task": "Handle AI-written PRs without reading the slop",
-     "steps": ["With your agent, write down what a good PR or bug report looks like and where the boundaries are.",
-               "Point your agent at each incoming report to check it reproduces. When it lands the fix, keep the reporter’s attribution.",
-               "On agent-written comments, put your short human note first, then a divider, then the agent’s output."]},
-
     {"id": "aircAruvnKk", "group": "learn", "speaker": "Grant Sanderson · 3Blue1Brown",
      "task": "Explain a neural network without hand-waving",
      "steps": ["Draw the 784 → 16 → 16 → 10 network and say what one neuron holds.",

@@ -188,10 +188,6 @@ def render_index(lib, videos):
       <nav class="filters" aria-label="Brief topics">''')
     out += [f'        <a href="#{e(g["id"])}">{e(g["title"])}</a>' for g in lib['groups']]
     out.append('      </nav>')
-    if featured:
-        out.append('      <div class="grid">')
-        out += [card(v, root, featured=True) for v in featured]
-        out.append('      </div>')
     for group in lib['groups']:
         members = [v for v in videos if v['group'] == group['id'] and not v.get('featured')]
         out.append(f'''      <section class="group" id="{e(group["id"])}" aria-labelledby="{e(group["id"])}-title">
