@@ -2,12 +2,16 @@
 
 ytmd supplies source evidence. Your existing agent explains and adapts it.
 
-## Six real starting points
+## Seven real starting points
 
 The [website](https://gvkhosla.github.io/ytmd/) shows each video’s short result,
 expandable three-step plan, exact caption excerpts, timestamp links, and reading coverage.
 The curated source is [videos.json](videos.json). These are adaptations from selected
 passages, not measured agent outcomes, endorsements, or full-video reviews.
+
+| Latest episode | Task |
+| --- | --- |
+| [GM — Mikkel Malmberg, GitHub Next](https://www.youtube.com/watch?v=p8Ojkk2AL6s) | Handle AI-written PRs without reading the slop |
 
 | Technical | Task |
 | --- | --- |

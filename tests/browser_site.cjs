@@ -36,12 +36,12 @@ async function checkContrast(page) {
       await page.evaluate(()=>document.fonts.ready);
       assert.equal(await page.locator('h1').innerText(),'Put YouTube videos\nto work');
       const words=await page.evaluate(()=>document.body.innerText.trim().split(/\s+/).length);
-      assert.ok(words<=400, 'Default copy grew beyond the six-video brief: '+words);
+      assert.ok(words<=400, 'Default copy grew beyond the video brief: '+words);
       assert.equal(await page.locator('[role="tab"], iframe, input').count(),0);
       assert.equal(await page.locator('button:visible').count(),2);
       assert.equal(await page.locator('[data-copy]:visible').count(),1);
       await checkContrast(page);
-      assert.equal(await page.locator('.thumbnail').count(),6);
+      assert.equal(await page.locator('.thumbnail').count(),videos.length);
       assert.equal(await page.locator('details[open]').count(),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       // Load lazy images before capturing; all images must be real, local, and unbroken.
@@ -110,7 +110,7 @@ async function checkContrast(page) {
       assert.equal(await page.locator('#plan-MZ14rrkHVbg').evaluate(el=>el.open),true);
       assert.equal(await page.locator('#evidence-MZ14rrkHVbg').evaluate(el=>document.activeElement===el),true);
       assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
-      console.log(name+': '+words+' default words; six images/plans, light/dark AA contrast and persistence, timestamps, keyboard, copy, deep links, local requests, layout passed');
+      console.log(name+': '+words+' default words; seven images/plans, light/dark AA contrast and persistence, timestamps, keyboard, copy, deep links, local requests, layout passed');
       await context.close();
     }
     const system=await browser.newContext({colorScheme:'dark'});
@@ -140,7 +140,7 @@ async function checkContrast(page) {
       assert.equal(await plain.locator('#evidence-'+video.id).isVisible(),true);
     }
     assert.equal(await plain.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-    console.log('No JavaScript: all six plans/sources and setup accessible');
+    console.log('No JavaScript: all seven plans/sources and setup accessible');
     await nojs.close();
     const fallback=await browser.newContext({colorScheme:'dark'});
     await fallback.addInitScript(()=>{

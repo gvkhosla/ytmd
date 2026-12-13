@@ -5,6 +5,7 @@ requests run when a visitor opens the page. Images link to their original videos
 
 | File | Original thumbnail |
 | --- | --- |
+| `p8Ojkk2AL6s.jpg` | https://i.ytimg.com/vi/p8Ojkk2AL6s/maxresdefault.jpg |
 | `D7_ipDqhtwk.jpg` | https://i.ytimg.com/vi/D7_ipDqhtwk/maxresdefault.jpg |
 | `wsFd22SL1s8.jpg` | https://i.ytimg.com/vi/wsFd22SL1s8/maxresdefault.jpg |
 | `6_BcCthVvb8.jpg` | https://i.ytimg.com/vi/6_BcCthVvb8/mqdefault.jpg |

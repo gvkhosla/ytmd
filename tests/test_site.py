@@ -228,9 +228,11 @@ class LandingPage(unittest.TestCase):
         self.assertTrue((ROOT / "evals/README.md").exists())
         self.assertIn("https://gvkhosla.github.io/ytmd/", (SITE / "sitemap.xml").read_text())
 
-    def test_six_real_videos_have_balanced_categories_and_quotes(self):
-        self.assertEqual(len(self.videos), 6)
-        self.assertEqual(len({v['id'] for v in self.videos}), 6)
+    def test_real_videos_have_balanced_categories_and_quotes(self):
+        self.assertEqual(len(self.videos), 7)
+        self.assertEqual(len({v['id'] for v in self.videos}), 7)
+        self.assertEqual([v['id'] for v in self.videos if v['category'] == 'featured'], ['p8Ojkk2AL6s'])
+        self.assertEqual(self.videos[0]['category'], 'featured')
         self.assertEqual(sum(v['category'] == 'technical' for v in self.videos), 3)
         self.assertEqual(sum(v['category'] == 'business' for v in self.videos), 3)
         self.assertIn('MZ14rrkHVbg', {v['id'] for v in self.videos})
@@ -253,6 +255,7 @@ class LandingPage(unittest.TestCase):
         self.assertNotIn('synthetic', self.doc.text['use'])
         self.assertIn('Plans are our adaptations', self.doc.text['use'])
         self.assertIn('not speaker instructions or full-video reviews', self.doc.text['use'])
+        self.assertIn('Latest episode', self.doc.text['use'])
         self.assertIn('Builders', self.doc.text['use'])
         self.assertIn('Business', self.doc.text['use'])
 
@@ -277,7 +280,7 @@ class LandingPage(unittest.TestCase):
         self.assertLess(text.index('id="use"'), text.index('id="install"'))
         self.assertEqual(self.doc.ids['install'][0], 'details')
         self.assertNotIn('<input', text, 'Do not imply this static site accepts videos')
-        self.assertLess(len(self.doc.text['main'].split()), 1300, 'Six expanded plans must still stay concise')
+        self.assertLess(len(self.doc.text['main'].split()), 1300, 'Seven expanded plans must still stay concise')
         script = (SITE / 'app.js').read_text()
         self.assertNotIn('fetch(', script)
         self.assertNotIn('.innerHTML', script)
@@ -319,7 +322,7 @@ class LandingPage(unittest.TestCase):
         self.assertNotIn("hidden", attrs)
         self.assertTrue(any(a.get("href") == "#first-use" for _, a in self.doc.elements))
         prompt = self.doc.text["first-prompt"]
-        first_video = self.videos[0]
+        first_video = next(v for v in self.videos if v['category'] == 'technical')
         self.assertIn("https://www.youtube.com/watch?v=" + first_video["id"], prompt)
         for phrase in ("simplify my agent architecture", "Use ytmd", "one change to test",
                        "Cite timestamps", "separate speaker claims", "what you actually read"):

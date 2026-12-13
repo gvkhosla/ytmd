@@ -20,15 +20,17 @@ def clock(seconds):
 def render():
     data = json.loads((ROOT / 'examples/videos.json').read_text())
     lines = [BEGIN, '    <section id="use" aria-label="Real video examples">']
-    for category, heading in [('technical', 'Builders'), ('business', 'Business')]:
+    for category, heading in [('featured', 'Latest episode'), ('technical', 'Builders'), ('business', 'Business')]:
+        grid = 'video-grid featured-grid' if category == 'featured' else 'video-grid'
         lines += [f'      <section class="video-group" aria-labelledby="{category}-title">',
-                  f'        <h2 id="{category}-title">{heading}</h2>', '        <div class="video-grid">']
+                  f'        <h2 id="{category}-title">{heading}</h2>', f'        <div class="{grid}">']
         for video in data['videos']:
             if video['category'] != category:
                 continue
             key = escape(video['id'])
             url = 'https://www.youtube.com/watch?v=' + key
-            lines += [f'          <article class="video" aria-labelledby="task-{key}">',
+            card = 'video featured' if category == 'featured' else 'video'
+            lines += [f'          <article class="{card}" aria-labelledby="task-{key}">',
                       f'            <a class="thumbnail" href="{url}" aria-label="Watch {escape(video["title"])} on YouTube">',
                       f'              <img src="./assets/videos/{key}.jpg" width="320" height="180" loading="lazy" decoding="async" alt="">',
                       '              <svg class="play" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 8l13 8-13 8z"/></svg>',

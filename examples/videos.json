@@ -2,6 +2,28 @@
   "note": "Selected captions. Plans are our adaptations, not speaker instructions or full-video reviews.",
   "videos": [
     {
+      "id": "p8Ojkk2AL6s",
+      "category": "featured",
+      "title": "GM | Mikkel Malmberg, GitHub Next",
+      "byline": "Mikkel Malmberg · GitHub Next · GM",
+      "channel": "Geet Khosla",
+      "duration_s": 3383,
+      "captions": "auto",
+      "task": "Handle AI-written PRs without reading the slop",
+      "result": "Let your agent read the slop. Spend your effort deciding what good means.",
+      "plan": [
+        "With your agent, write down what a good PR or bug report looks like and where the boundaries are.",
+        "Point your agent at each incoming report to check it reproduces. When it lands the fix, keep the reporter’s attribution.",
+        "On agent-written comments, put your short human note first, then a divider, then the agent’s output."
+      ],
+      "evidence": [
+        {"start": 771.979, "quote": "instead my effort has gone into planning with my own agent."},
+        {"start": 832.619, "quote": "my agent then takes it over and brings it in with like attribution."},
+        {"start": 1010.122, "quote": "make it like a a page divider line uh and then put the agent output."}
+      ],
+      "coverage": "The 9:33–21:23 chapters on slop bombs, AI-written PRs and labelling agent output, read completely. One maintainer’s workflow, not a full-episode review."
+    },
+    {
       "id": "D7_ipDqhtwk",
       "category": "technical",
       "title": "How We Build Effective Agents: Barry Zhang, Anthropic",
