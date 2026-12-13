@@ -1,5 +1,5 @@
-@font-face { font-family: 'Instrument Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('./assets/InstrumentSerif-Regular.ttf') format('truetype'); }
-@font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url('./assets/InstrumentSerif-Italic.ttf') format('truetype'); }
+@font-face { font-family: 'Instrument Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('./assets/InstrumentSerif-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url('./assets/InstrumentSerif-Italic.woff2') format('woff2'); }
 @font-face { font-family: InterVariable; font-style: normal; font-weight: 100 900; font-display: swap; src: url('./assets/InterVariable.woff2') format('woff2'); }
 
 /* Warm paper, ink, and the logo's forest green. One accent, used for actions and timestamps. */
@@ -63,7 +63,8 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 24px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+html { scroll-padding-top: 24px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.65 var(--sans); font-feature-settings: "cv02", "cv03", "cv04", "cv11"; isolation: isolate; }
 ::selection { background: var(--tint); color: var(--ink); }
 [hidden] { display: none !important; }
@@ -279,4 +280,3 @@ code { font: .9em var(--mono); }
   .next a:last-child { text-align: left; }
   .start { flex-direction: column; gap: 4px; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

@@ -271,7 +271,7 @@ class LandingPage(unittest.TestCase):
         self.assertIn("localStorage.setItem('ytmd-theme'", script)
 
     def test_fonts_are_self_hosted_and_licensed(self):
-        self.assertTrue((SITE / 'assets/InstrumentSerif-Regular.ttf').exists())
+        self.assertTrue((SITE / 'assets/InstrumentSerif-Regular.woff2').exists())
         self.assertIn('SIL Open Font License', (SITE / 'assets/InstrumentSerif-OFL.txt').read_text())
         self.assertTrue((SITE / 'assets/wordmark-dark.svg').exists())
 

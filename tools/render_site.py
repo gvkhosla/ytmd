@@ -91,7 +91,7 @@ def head(title, description, url, root, image=None, extra=''):
   <meta name="twitter:description" content="{e(description)}">
   <meta name="twitter:image" content="{e(image)}">
   <link rel="icon" type="image/svg+xml" href="{root}assets/favicon.svg">
-  <link rel="preload" href="{root}assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="{root}assets/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{root}assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{root}style.css?v={ASSET_V}">
   <script src="{root}app.js?v={ASSET_V}" defer></script>{extra}
@@ -135,7 +135,7 @@ def card(v, root, featured=False):
     kind = v['brief']['verdict']
     label = 'New episode' if featured else e(v['speaker'])
     return f'''          <article class="{cls}">
-            <div class="thumb"><img src="{root}assets/videos/{vid}.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">{clock(v['duration_s'])}</span></div>
+            <div class="thumb"><img src="{root}assets/videos/{vid}.jpg" width="768" height="432" loading="lazy" decoding="async" alt="{e(v['title'])}, {e(v['speaker'])}"><span class="duration">{clock(v['duration_s'])}</span></div>
             <div class="card-body">
               <p class="card-meta"><span>{label}</span><span class="verdict {kind}">{e(verdict_label(v['brief'], short=True))}</span></p>
               <h4><a href="{root}v/{vid}/">{e(v['task'])}</a></h4>
@@ -287,8 +287,8 @@ def render_brief(v, prev, nxt, lib):
     </section>
 
     <nav class="next" aria-label="More briefs">
-      <a href="../{e(prev["id"])}/"><span>Previous</span><strong>{e(prev["task"])}</strong></a>
-      <a href="../{e(nxt["id"])}/"><span>Next</span><strong>{e(nxt["task"])}</strong></a>
+      <a href="../{e(prev["id"])}/" aria-label="Previous brief: {e(prev["task"])}"><span>Previous</span><strong>{e(prev["task"])}</strong></a>
+      <a href="../{e(nxt["id"])}/" aria-label="Next brief: {e(nxt["task"])}"><span>Next</span><strong>{e(nxt["task"])}</strong></a>
     </nav>
   </main>
 ''')
