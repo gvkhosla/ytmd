@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../../theme.js?v=1.0"></script>
+  <title>Understand attention, step by step — Attention in transformers, step-by-step | Deep Learning Chapter 6 · ytmd brief</title>
+  <meta name="description" content="Attention adds context-weighted value vectors to embeddings; its real advantage is parallelizability.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/v/eMlx5fFNoYc/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Understand attention, step by step — Attention in transformers, step-by-step | Deep Learning Chapter 6 · ytmd brief">
+  <meta property="og:description" content="Attention adds context-weighted value vectors to embeddings; its real advantage is parallelizability.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/v/eMlx5fFNoYc/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/videos/eMlx5fFNoYc.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Understand attention, step by step — Attention in transformers, step-by-step | Deep Learning Chapter 6 · ytmd brief">
+  <meta name="twitter:description" content="Attention adds context-weighted value vectors to embeddings; its real advantage is parallelizability.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/videos/eMlx5fFNoYc.jpg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preload" href="../../assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=1.0">
+  <script src="../../app.js?v=1.0" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" class="narrow">
+    <p class="crumbs"><a href="../../#library">Briefs</a><span aria-hidden="true">/</span><a href="../../#learn">Understand AI</a></p>
+    <header class="brief-head">
+      <p class="eyebrow">Use it to</p>
+      <h1>Understand attention, step by step</h1>
+      <p class="source"><a href="https://www.youtube.com/watch?v=eMlx5fFNoYc">Attention in transformers, step-by-step | Deep Learning Chapter 6</a> · Grant Sanderson · 3Blue1Brown · 26 min</p>
+    </header>
+    <a class="player" href="https://www.youtube.com/watch?v=eMlx5fFNoYc" aria-label="Watch on YouTube">
+      <img src="../../assets/videos/eMlx5fFNoYc.jpg" width="768" height="432" alt="">
+      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>Watch on YouTube</span>
+    </a>
+    <p class="verdict-row"><span class="verdict watch">Watch · 26 min</span></p>
+    <p class="gist-line">Attention adds context-weighted value vectors to embeddings; its real advantage is parallelizability.</p>
+    <p class="summary">Attention lets context-free token embeddings absorb meaning from other tokens. Each head projects embeddings into small query and key spaces (128 dims), scores every pair by dot product, softmaxes per column (with causal masking) into an attention pattern, then adds weighted value vectors to each embedding. Many heads run in parallel and blocks repeat across layers; in GPT-3 attention holds ~58B of 175B parameters, and its real advantage is parallelizability.</p>
+    <p class="audience">For learners wanting a rigorous, visual intuition for Q/K/V attention. Practitioners who already know the formula can skip.</p>
+    <div class="start"><strong>Start at <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=344s">5:44</a></strong><p>Starts the core query/key/softmax walkthrough, the conceptual heart that the visuals explain best.</p></div>
+
+    <section class="brief-section" aria-labelledby="use-title">
+      <h2 id="use-title">Put it to work</h2>
+      <div class="use">
+        <h3>Understand attention, step by step</h3>
+        <ol>
+          <li>Follow one word through a single attention head: query, key, value.</li>
+          <li>Explain why masking stops later words from informing earlier ones.</li>
+          <li>Count the parameters in one head, then multiply out to a full model.</li>
+        </ol>
+        <p class="label">Our adaptation of the ideas, not the speaker’s instructions.</p>
+      </div>
+    </section>
+
+    <section class="brief-section" aria-labelledby="moments-title">
+      <h2 id="moments-title">Key moments</h2>
+      <ol class="moments" role="list">
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=126s" aria-label="Watch from 2:06">2:06</a>
+          <div><h3>Same embedding, different meanings of mole</h3><p class="detail">Initial embeddings are a context-free lookup, so &#x27;mole&#x27; is identical across senses. Attention computes what to add to shift it toward the context-specific direction. This frames the whole mechanism as contextual refinement of vectors.</p><blockquote><p>“this initial token embedding is effectively a lookup table with no reference to the context”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=227s" aria-label="Watch from 3:47">3:47</a>
+          <div><h3>Prediction depends only on last vector</h3><p class="detail">Next-token prediction uses only the final vector, so it must absorb all relevant context, e.g. the whole mystery novel before &#x27;the murderer was&#x27;. This explains why moving information across long distances matters.</p><blockquote><p>“the computation you perform to produce a prediction of the next token is entirely a function of the last vector in the sequence”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=344s" aria-label="Watch from 5:44">5:44</a>
+          <div><h3>Adjective-noun example is invented illustration</h3><p class="detail">He states plainly that adjectives updating nouns is a made-up example. Real heads&#x27; behavior comes from learned weights and is hard to interpret. This is an honest framing caveat for the intuitions that follow.</p><blockquote><p>“I&#x27;m making up this example of adjectives updating nouns just to illustrate the type of behavior”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=492s" aria-label="Watch from 8:12">8:12</a>
+          <div><h3>Keys answer queries via dot products</h3><p class="detail">W_q and W_k map embeddings into a shared small space. Query–key dot products form a relevance grid, softmaxed column-wise into the attention pattern and scaled by the square root of the dimension. This is the paper&#x27;s formula made visual.</p><blockquote><p>“To measure how well each key matches each query, you compute a dot product between each possible key-query pair.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=719s" aria-label="Watch from 11:59">11:59</a>
+          <div><h3>Masking with negative infinity before softmax</h3><p class="detail">Training predicts every next token at once, so later tokens must not influence earlier ones. Setting those entries to negative infinity before softmax zeroes them while keeping columns normalized.</p><blockquote><p>“before applying softmax, you set all of those entries to be negative infinity”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=765s" aria-label="Watch from 12:45">12:45</a>
+          <div><h3>Quadratic context cost</h3><p class="detail">The attention pattern grows with the square of context length, making context size a bottleneck. Scalable variants are mentioned but not covered.</p><blockquote><p>“its size is equal to the square of the context size”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=835s" aria-label="Watch from 13:55">13:55</a>
+          <div><h3>Value vectors carry the actual update</h3><p class="detail">Value vectors live in embedding space. Weighted by the attention pattern and summed, they form a delta-e that is added to each embedding. This is where information actually moves between tokens.</p><blockquote><p>“this is something that you add to the embedding of the second word”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=1071s" aria-label="Watch from 17:51">17:51</a>
+          <div><h3>Low-rank value map saves parameters</h3><p class="detail">A full 12,288² value matrix would cost about 150M parameters. Factoring it into &#x27;value down&#x27; and &#x27;value up&#x27; matrices matches the key/query budget, about 6.3M per head. Efficiency is asserted rather than demonstrated.</p><blockquote><p>“constraining the overall value map to be a low rank transformation”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=1235s" aria-label="Watch from 20:35">20:35</a>
+          <div><h3>Multi-headed attention: 96 parallel heads</h3><p class="detail">Each head learns a different contextual update, such as Harry Potter versus Prince Harry. The heads&#x27; proposed changes are summed per position. In papers, the per-head &#x27;value up&#x27; matrices are combined into one output matrix, a common source of confusion.</p><blockquote><p>“GPT-3 for example uses 96 attention heads inside each block”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=1484s" aria-label="Watch from 24:44">24:44</a>
+          <div><h3>Attention is only a third of parameters</h3><p class="detail">Across 96 layers, attention holds about 58B of GPT-3&#x27;s 175B parameters. He argues attention&#x27;s success comes mainly from parallelizability, since scale has driven deep learning&#x27;s gains.</p><blockquote><p>“the majority of parameters come from the blocks sitting in between these steps”</p></blockquote></div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="chapters-title">
+      <h2 id="chapters-title">Chapters</h2>
+      <ol class="chapters" role="list">
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=0s">0:00</a><span>Recap on embeddings</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=99s">1:39</a><span>Motivating examples</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=269s">4:29</a><span>The attention pattern</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=668s">11:08</a><span>Masking</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=762s">12:42</a><span>Context size</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=790s">13:10</a><span>Values</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=944s">15:44</a><span>Counting parameters</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=1101s">18:21</a><span>Cross-attention</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=1159s">19:19</a><span>Multiple heads</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=1336s">22:16</a><span>The output matrix</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=1399s">23:19</a><span>Going deeper</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=eMlx5fFNoYc&amp;t=1494s">24:54</a><span>Ending</span></li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="limits-title">
+      <h2 id="limits-title">Read with care</h2>
+      <ul class="limits">
+        <li>Much of the explanation relies on animations (dot grids, matrix diagrams) that the captions only partly convey.</li>
+        <li>Claims that deeper layers encode sentiment or &#x27;scientific truths&#x27; are stated as hopes, without evidence.</li>
+        <li>The ending is links and channel shout-outs, not sponsorship.</li>
+        <li>Creator captions; they may contain errors. Quotes were checked word for word against them. The summary and verdict are the model’s reading and are not verified.</li>
+      </ul>
+      <p class="brief-foot">Brief written by ytmd for Mac (Deep notes, through Claude Code) on 2026-12-13, from the full captions.</p>
+    </section>
+
+    <nav class="next" aria-label="More briefs">
+      <a href="../wjZofJX0v4M/"><span>Previous</span><strong>Know what happens inside a transformer</strong></a>
+      <a href="../zjkBMFhNj_g/"><span>Next</span><strong>Brief your team on what an LLM is</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>

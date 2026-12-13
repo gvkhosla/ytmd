@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../../theme.js?v=1.0"></script>
+  <title>Predict where a model will fail — Deep Dive into LLMs like ChatGPT · ytmd brief</title>
+  <meta name="description" content="LLM quirks follow from next-token prediction with fixed compute per token.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/v/7xTGNNLPyMI/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Predict where a model will fail — Deep Dive into LLMs like ChatGPT · ytmd brief">
+  <meta property="og:description" content="LLM quirks follow from next-token prediction with fixed compute per token.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/v/7xTGNNLPyMI/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/videos/7xTGNNLPyMI.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Predict where a model will fail — Deep Dive into LLMs like ChatGPT · ytmd brief">
+  <meta name="twitter:description" content="LLM quirks follow from next-token prediction with fixed compute per token.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/videos/7xTGNNLPyMI.jpg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preload" href="../../assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=1.0">
+  <script src="../../app.js?v=1.0" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" class="narrow">
+    <p class="crumbs"><a href="../../#library">Briefs</a><span aria-hidden="true">/</span><a href="../../#learn">Understand AI</a></p>
+    <header class="brief-head">
+      <p class="eyebrow">Use it to</p>
+      <h1>Predict where a model will fail</h1>
+      <p class="source"><a href="https://www.youtube.com/watch?v=7xTGNNLPyMI">Deep Dive into LLMs like ChatGPT</a> · Andrej Karpathy · 3 hr 31 min</p>
+    </header>
+    <a class="player" href="https://www.youtube.com/watch?v=7xTGNNLPyMI" aria-label="Watch on YouTube">
+      <img src="../../assets/videos/7xTGNNLPyMI.jpg" width="768" height="432" alt="">
+      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>Watch on YouTube</span>
+    </a>
+    <p class="verdict-row"><span class="verdict watch">Watch · 211 min</span></p>
+    <p class="gist-line">LLM quirks follow from next-token prediction with fixed compute per token.</p>
+    <p class="summary">LLM assistants are built in three stages: pretraining a next-token predictor on ~15T tokens of filtered web text (a lossy &#x27;compression of the internet&#x27;), supervised finetuning on human-written conversations so the model statistically imitates expert labelers, and reinforcement learning where the model discovers its own reasoning by trial and error against checkable answers. Many quirks, including hallucination, poor spelling and counting, and fake self-identity, follow from token-level, fixed-compute-per-token processing.</p>
+    <p class="audience">Curious non-experts and practitioners wanting solid mental models of LLMs. Researchers already fluent in pretraining, SFT and RL can skip.</p>
+    <div class="start"><strong>Start at <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=6414s">1:46:54</a></strong><p>The &#x27;models need tokens to think&#x27; section is the most distinctive, actionable insight and explains many practical failures.</p></div>
+
+    <section class="brief-section" aria-labelledby="use-title">
+      <h2 id="use-title">Put it to work</h2>
+      <div class="use">
+        <h3>Predict where a model will fail</h3>
+        <ol>
+          <li>List the tasks your product gives a model that need counting, spelling or long arithmetic.</li>
+          <li>For each, check whether the model has tokens to think, or a tool to call.</li>
+          <li>Add a test case for each failure the token view predicts.</li>
+        </ol>
+        <p class="label">Our adaptation of the ideas, not the speaker’s instructions.</p>
+      </div>
+    </section>
+
+    <section class="brief-section" aria-labelledby="moments-title">
+      <h2 id="moments-title">Key moments</h2>
+      <ol class="moments" role="list">
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=131s" aria-label="Watch from 2:11">2:11</a>
+          <div><h3>Pretraining data is only ~44TB</h3><p class="detail">FineWeb-style datasets start from Common Crawl and go through URL blocklists, HTML text extraction, language filtering (65% English), dedup and PII removal. The result is surprisingly small. Choices like language filtering directly shape what the model can later do, such as Spanish ability.</p><blockquote><p>“actually ends up being only about 44 terabyt of dis space”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=692s" aria-label="Watch from 11:32">11:32</a>
+          <div><h3>Byte-pair encoding trades vocabulary for length</h3><p class="detail">Sequence length is a precious resource, so frequent byte pairs are merged into new symbols repeatedly. GPT-4 ends up with 100,277 tokens. This sets up the later explanation of why spelling tasks fail.</p><blockquote><p>“in particular GPT 4 uses 100, 277 symbols”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=1700s" aria-label="Watch from 28:20">28:20</a>
+          <div><h3>Sampling makes outputs remixes, not copies</h3><p class="detail">Inference samples one token at a time from a probability distribution. Small random deviations compound, so outputs are statistically like the training data but not verbatim. This explains both how models generalize and why they are stochastic.</p><blockquote><p>“we&#x27;re going to get sort of like remixes of the data that we saw in the training”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=3015s" aria-label="Watch from 50:15">50:15</a>
+          <div><h3>Base model as lossy internet zip</h3><p class="detail">Llama 3.1 405B base demos show several things: verbatim Wikipedia regurgitation (high-quality sources seen ~10 times), parallel-universe guesses about the 2024 election, few-shot translation, and a prompt that turns a base model into an assistant. Knowledge is vague and frequency-weighted.</p><blockquote><p>“you can think of the 45 billion parameters is kind of like a zip file”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=4624s" aria-label="Watch from 1:17:04">1:17:04</a>
+          <div><h3>ChatGPT simulates a hired human labeler</h3><p class="detail">SFT swaps internet text for conversations written by labelers following long instruction documents, now largely LLM-assisted. Karpathy&#x27;s framing is that answers are statistical imitations of a skilled labeler, not an AI researching the question. The framing is useful, but it understates how pretraining knowledge drives answers to queries outside the SFT data.</p><blockquote><p>“it&#x27;s coming from something that is statistically imitating human labelers”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=5453s" aria-label="Watch from 1:30:53">1:30:53</a>
+          <div><h3>Fixing hallucination by probing knowledge boundaries</h3><p class="detail">Meta&#x27;s Llama 3 approach: generate factual questions from documents, ask the model several times, and judge the answers with an LLM. Where the model is consistently wrong, add &#x27;I don&#x27;t know&#x27; training examples. Web search is a second fix, putting facts into context, which acts as working memory, versus parameters, which act as vague recollection.</p><blockquote><p>“the answer is I&#x27;m sorry I don&#x27;t know or I don&#x27;t remember”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=6613s" aria-label="Watch from 1:50:13">1:50:13</a>
+          <div><h3>Models need tokens to think</h3><p class="detail">Each token gets a fixed, small amount of compute, roughly 100 layers. Answers that state the result first force all the computation into one token, and any reasoning after that is post-hoc justification. The live demo shows a single-token answer failing on larger numbers, and the practical advice is to use code tools for arithmetic and counting.</p><blockquote><p>“we actually have to distribute our reasoning and our computation across many tokens”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=7559s" aria-label="Watch from 2:05:59">2:05:59</a>
+          <div><h3>Jagged intelligence: 9.11 vs 9.9</h3><p class="detail">Spelling and strawberry-counting failures are explained by tokenization plus counting limits. The 9.11 &gt; 9.9 error is attributed to &#x27;Bible verse&#x27; neurons activating, but Karpathy admits he hasn&#x27;t read the paper. The conclusion is to treat the model as an untrustworthy stochastic tool.</p><blockquote><p>“I haven&#x27;t actually read the paper uh but what I was told by this team”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=8385s" aria-label="Watch from 2:19:45">2:19:45</a>
+          <div><h3>Humans can&#x27;t write the optimal reasoning trace</h3><p class="detail">This is the core argument for RL. Labeler and model cognition differ: steps trivial for us may be too big a leap for the model, and vice versa. So the model must discover its own token sequences by sampling many solutions and reinforcing the ones that reach the correct answer.</p><blockquote><p>“we really want the llm to discover the token sequences that work for it”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=9092s" aria-label="Watch from 2:31:32">2:31:32</a>
+          <div><h3>DeepSeek-R1: thinking emerges from RL</h3><p class="detail">Response length grows during RL as the model learns to backtrack and re-check (&#x27;wait, aha moment&#x27;) without anyone hardcoding it. AlphaGo&#x27;s move 37 is used to argue that RL can exceed human performance and might even invent non-English reasoning. That last part is speculation.</p><blockquote><p>“there is no human who can hardcode this stuff in the ideal assistant response”</p></blockquote></div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="chapters-title">
+      <h2 id="chapters-title">Chapters</h2>
+      <ol class="chapters" role="list">
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=0s">0:00</a><span>introduction</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=60s">1:00</a><span>pretraining data (internet)</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=467s">7:47</a><span>tokenization</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=867s">14:27</a><span>neural network I/O</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=1211s">20:11</a><span>neural network internals</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=1561s">26:01</a><span>inference</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=1869s">31:09</a><span>GPT-2: training and inference</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=2572s">42:52</a><span>Llama 3.1 base model inference</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=3563s">59:23</a><span>pretraining to post-training</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=3666s">1:01:06</a><span>post-training data (conversations)</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=4832s">1:20:32</a><span>hallucinations, tool use, knowledge/working memory</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=6106s">1:41:46</a><span>knowledge of self</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=6416s">1:46:56</a><span>models need tokens to think</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=7271s">2:01:11</a><span>tokenization revisited: models struggle with spelling</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=7493s">2:04:53</a><span>jagged intelligence</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=7648s">2:07:28</a><span>supervised finetuning to reinforcement learning</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=8082s">2:14:42</a><span>reinforcement learning</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=8867s">2:27:47</a><span>DeepSeek-R1</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=9727s">2:42:07</a><span>AlphaGo</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=10106s">2:48:26</a><span>reinforcement learning from human feedback (RLHF)</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=11379s">3:09:39</a><span>preview of things to come</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=11715s">3:15:15</a><span>keeping track of LLMs</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=11914s">3:18:34</a><span>where to find LLMs</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=7xTGNNLPyMI&amp;t=12106s">3:21:46</a><span>grand summary</span></li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="limits-title">
+      <h2 id="limits-title">Read with care</h2>
+      <ul class="limits">
+        <li>Several claims rest on hearsay or guesses: the Bible-verse neuron explanation (paper unread), OpenAI possibly hardcoding the strawberry answer, and the presumed &#x27;uncertainty neuron&#x27;.</li>
+        <li>Much of the content is screen demos (tiktokenizer, Hyperbolic, the Transformer visualizer, paper figures) that captions only partially convey; model and pricing specifics date to early 2025.</li>
+        <li>The brief stops at 2:53:20, partway into RLHF; the reward-model argument and the later sections are not covered here.</li>
+        <li>Automatic captions; they may contain errors. Quotes were checked word for word against them. The summary and verdict are the model’s reading and are not verified.</li>
+      </ul>
+      <p class="brief-foot">Brief written by ytmd for Mac (Deep notes, through Claude Code) on 2026-12-13, from the full captions.</p>
+    </section>
+
+    <nav class="next" aria-label="More briefs">
+      <a href="../zjkBMFhNj_g/"><span>Previous</span><strong>Brief your team on what an LLM is</strong></a>
+      <a href="../PqVbypvxDto/"><span>Next</span><strong>Separate AGI hype from open research problems</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>

@@ -1,62 +1,64 @@
 # Website development
 
-Static HTML/CSS/JS in `site/`; GitHub Pages deploys from `main`. No runtime build,
-model endpoint, analytics, or third-party asset requests. CLI is v0.7.0.
+One static site in `site/`; GitHub Pages deploys from `main`. No runtime build, model
+endpoint, analytics, or third-party asset requests. Everything is readable without JavaScript.
 
-## Current brief
+## Structure
 
-High-contrast near-white / black / emerald, Barlow display, Inter body. Six real
-videos with local thumbnails. One-line offer, then proof, then a short local
-Markdown + SQLite outline. Dark mode is a composed near-black theme with a dedicated
-wordmark, not inverted photographs.
+- `site/index.html`: the home page. It opens with ytmd for Mac (one download button and a
+  light/dark screenshot of a brief), then three facts about the app, then the briefs library,
+  then the CLI and skill with the setup prompt.
+- `site/v/VIDEO_ID/index.html`: one page per library video. Each has the task, the verdict,
+  the gist, the summary, who should watch, where to start, the three-step plan (labelled as our
+  adaptation), the key moments with checked quotes, the chapters, and the caveats.
+- `site/mac/`: holds the app screenshots. Its `index.html` only redirects to the home page.
+- `site/blog/`: one article.
 
-- Six locally served thumbnails, three technical / three business.
-- One task and short useful result per video. Native disclosures hold adapted
-  next steps, short exact quotes, YouTube timestamps, and coverage qualifications.
-- One setup-copy button in the hero, plus a separate header theme utility.
-  Instructions remain available without JS. Thumbnails appear before the mechanism
-  outline so the first mobile viewport includes a real video.
-- Three short mechanism steps: save once, search locally, read what matters.
-  Storage/retrieval are local; the existing agent’s model may run elsewhere.
-- No fake live responses, transcript sidebar, tabs, URL input, or inline command tour.
-
-`examples/videos.json` is the curated source for the static examples block. All six
-videos were fetched into an isolated ignored research library with ytmd v0.5.0.
-Titles and quoted substrings were checked against returned captions. The private
-user library was untouched. Do not commit full transcripts or the research DB.
-Automatic captions can contain errors; plans are adaptations, not endorsements,
-measured agent outcomes, or full-video reviews. No popularity counts are advertised.
-
-The synthetic retrieval-evaluation fixture remains in `evals/`; it is not website
-proof. Existing synthetic workflow documentation remains explicitly labelled.
-
-## Dark mode
-
-`theme.js` runs before CSS to apply a saved `ytmd-theme` choice or the system preference.
-The header button switches themes and saves only that explicit preference locally.
-System changes apply until a manual override. Blocked storage falls back to an
-in-session toggle. Without JS, CSS follows the system and hides the inert button.
-Semantic tokens cover text, actions, citations, feedback, and overlays; photographs
-are never inverted. The wordmark has a monochrome reversed dark treatment.
-
-## Updating examples
-
-Edit `examples/videos.json` only after retrieving and reading the relevant source.
-Keep quotes short and exact; preserve source timestamps, limitations, and provenance.
+The home page and one-pagers are generated. Do not edit them by hand:
 
 ```bash
-python3 tools/render_examples.py --write
-python3 tools/render_examples.py --check
+python3 tools/render_site.py          # writes index.html, v/*/index.html, sitemap.xml
+python3 tools/render_site.py --check  # fails if committed pages are stale
 ```
 
-This is an authoring helper, not a deployment build step. Commit the generated
-HTML alongside the manifest. Thumbnail provenance lives in `site/assets/videos/README.md`
-and each JPEG’s embedded metadata.
+## The library
+
+- `examples/library.json` is the hand-written part: groups, the task, speaker and three steps
+  for each video, and which video is featured.
+- `examples/library-briefs.json` is generated. It holds metadata, chapters and the app's
+  brief for each video.
+
+To add or refresh a video, use a separate research library, never `~/ytmd`:
+
+```bash
+export YTMD_DIR=~/ytmd-research
+ytmd add "https://www.youtube.com/watch?v=VIDEO_ID"
+swift build --package-path mac/app --product BriefProbe
+mac/app/.build/debug/BriefProbe VIDEO_ID claude --style deep --length detailed --save "$YTMD_DIR"
+python3 tools/collect_briefs.py      # keeps only quotes found again in the captions
+python3 tools/render_site.py
+```
+
+Add the thumbnail to `site/assets/videos/` at 768px wide, with its source URL in a JPEG
+comment, and list it in `site/assets/videos/README.md`. Library videos need chapters.
+
+Summaries and verdicts are the model's reading and are labelled as unverified. Quotes are
+verified. Steps are ours. No popularity counts are advertised.
+
+## Design
+
+Warm paper (`#f7f5f0`), ink, and the logo's forest green (`#2d5038`) as the only accent.
+Headlines use Instrument Serif and body text uses Inter; both are self-hosted, with their
+licenses in `site/assets/`. Mono is used for timestamps, verdicts and labels. There is one
+solid button per page. Cards are reserved for clickable items. Dark mode is a warm
+near-black with a light-green accent, follows the system until the user chooses, and swaps
+in the dark screenshot rather than filtering it.
 
 ## Checks
 
 ```bash
 python3 -m unittest discover -s tests -q
+python3 tools/render_site.py --check
 node --check site/app.js
 node --check site/theme.js
 python3 -m http.server 8000 --bind 127.0.0.1 --directory site
@@ -66,24 +68,17 @@ Optional browser suite, using already-installed tools (never installs dependenci
 
 ```bash
 YTMD_PLAYWRIGHT_MODULE=/path/to/existing/playwright-core \
-YTMD_CHROMIUM=/path/to/existing/chromium \
 node tests/browser_site.cjs http://127.0.0.1:8000/
 ```
 
-Checks 1440/390/320px and a 720px scale-2 layout; six thumbnails/plans, exact citation
-URLs, keyboard, copy success/denial, deep links, no-JS access, zero external resource
-requests, overflow, system/saved theme selection, storage denial, both themes’ AA
-text/action contrast, and a 400-word default-copy ceiling. The previous 230-word ceiling
-was for one demo; the new cap accommodates the user-requested six without a copy wall.
-Screenshots go under ignored `.impeccable/review/`. Scale-2 approximates 200% layout,
-not actual browser-chrome zoom.
+Checks 1440, 820, 390 and 320px in light and dark: AA contrast for every text/background
+token pair, no horizontal overflow, every card and image, the theme-matched screenshot, copy,
+the topic filter, theme persistence, local-only requests, every one-pager at 360px, and
+no-JS reading. Screenshots go under the ignored `.impeccable/review/`.
 
 ## Share image
 
 `tools/social-card.html` renders `site/assets/social.png` at 1200×630. Replace `{{BASE}}`
-with the local site origin. Navigate there before setting HTML; wait for images and
-verify Barlow/Inter fonts. Embed source provenance in the resulting PNG. Font licenses
-ship in `site/assets/`; thumbnail rights remain with their owners.
+with the local site origin and screenshot it at that size.
 
-Use new asset cache queries. Do not bump the CLI or rewrite release checksums for
-website-only work.
+Do not bump the CLI or rewrite release checksums for website-only work.

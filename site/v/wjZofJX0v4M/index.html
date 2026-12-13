@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../../theme.js?v=1.0"></script>
+  <title>Know what happens inside a transformer — Transformers, the tech behind LLMs | Deep Learning Chapter 5 · ytmd brief</title>
+  <meta name="description" content="Transformers are learned matrix multiplications that enrich token embeddings with context to predict tokens.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/v/wjZofJX0v4M/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Know what happens inside a transformer — Transformers, the tech behind LLMs | Deep Learning Chapter 5 · ytmd brief">
+  <meta property="og:description" content="Transformers are learned matrix multiplications that enrich token embeddings with context to predict tokens.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/v/wjZofJX0v4M/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/videos/wjZofJX0v4M.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Know what happens inside a transformer — Transformers, the tech behind LLMs | Deep Learning Chapter 5 · ytmd brief">
+  <meta name="twitter:description" content="Transformers are learned matrix multiplications that enrich token embeddings with context to predict tokens.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/videos/wjZofJX0v4M.jpg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preload" href="../../assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=1.0">
+  <script src="../../app.js?v=1.0" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" class="narrow">
+    <p class="crumbs"><a href="../../#library">Briefs</a><span aria-hidden="true">/</span><a href="../../#learn">Understand AI</a></p>
+    <header class="brief-head">
+      <p class="eyebrow">Use it to</p>
+      <h1>Know what happens inside a transformer</h1>
+      <p class="source"><a href="https://www.youtube.com/watch?v=wjZofJX0v4M">Transformers, the tech behind LLMs | Deep Learning Chapter 5</a> · Grant Sanderson · 3Blue1Brown · 27 min</p>
+    </header>
+    <a class="player" href="https://www.youtube.com/watch?v=wjZofJX0v4M" aria-label="Watch on YouTube">
+      <img src="../../assets/videos/wjZofJX0v4M.jpg" width="768" height="432" alt="">
+      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>Watch on YouTube</span>
+    </a>
+    <p class="verdict-row"><span class="verdict watch">Watch · 27 min</span></p>
+    <p class="gist-line">Transformers are learned matrix multiplications that enrich token embeddings with context to predict tokens.</p>
+    <p class="summary">A GPT generates text by repeatedly predicting a probability distribution over next tokens, sampling, and appending. Inside, tokens become learned embedding vectors, which attention and MLP blocks (mostly matrix multiplications) update with context; the last vector is unembedded into logits and passed through softmax. Embedding directions carry semantic meaning, and GPT-3&#x27;s 175 billion weights can be tallied matrix by matrix, starting with about 1.2 billion in embedding and unembedding.</p>
+    <p class="audience">Newcomers wanting a solid intuition for embeddings, softmax, and transformer structure. ML practitioners can skip to Chapter 6 on attention.</p>
+    <div class="start"><strong>Start at <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=721s">12:01</a></strong><p>The word-embeddings section is the visual, intuition-dense core, covering semantic directions, dot products, and context, which text notes convey poorly.</p></div>
+
+    <section class="brief-section" aria-labelledby="use-title">
+      <h2 id="use-title">Put it to work</h2>
+      <div class="use">
+        <h3>Know what happens inside a transformer</h3>
+        <ol>
+          <li>Trace one prompt: tokens, embeddings, attention and MLP blocks, unembedding, softmax.</li>
+          <li>Try temperature 0 and 1 on the same prompt and compare the outputs.</li>
+          <li>Watch Chapter 6 next if attention is still a black box.</li>
+        </ol>
+        <p class="label">Our adaptation of the ideas, not the speaker’s instructions.</p>
+      </div>
+    </section>
+
+    <section class="brief-section" aria-labelledby="moments-title">
+      <h2 id="moments-title">Key moments</h2>
+      <ol class="moments" role="list">
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=98s" aria-label="Watch from 1:38">1:38</a>
+          <div><h3>Prediction plus sampling yields generation</h3><p class="detail">Generation is next-token prediction run in a loop: sample from the distribution, append, repeat. GPT-2 produces incoherent stories while GPT-3, the same design just bigger, produces sensible ones. This suggests scale matters, though the evidence is a single anecdotal demo.</p><blockquote><p>“That prediction takes the form of a probability distribution over many different chunks of text that might follow.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=183s" aria-label="Watch from 3:03">3:03</a>
+          <div><h3>High-level data flow through a transformer</h3><p class="detail">Input is split into tokens and mapped to vectors. Attention blocks let the vectors exchange context, and MLP blocks process each vector in parallel. The blocks repeat, and the final vector yields a next-token distribution. This roadmap frames the rest of the series.</p><blockquote><p>“Let&#x27;s kick things off with a very high level preview of how data flows through a transformer.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=373s" aria-label="Watch from 6:13">6:13</a>
+          <div><h3>Chatbots are prompted autocomplete</h3><p class="detail">A system prompt sets up a user-assistant scene, and the model predicts the assistant&#x27;s reply. The extra fine-tuning needed to make this work well is acknowledged but deferred.</p><blockquote><p>“helpful AI assistant, what you would call the system prompt, and then you would use the user&#x27;s initial question”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=545s" aria-label="Watch from 9:05">9:05</a>
+          <div><h3>Backpropagation constrains model format</h3><p class="detail">Deep learning scales because it trains with backpropagation, which requires inputs and layers to be arrays of real numbers and parameters to interact with data only through weighted sums. The constraint explains design choices that would otherwise seem arbitrary. The scaling claim is asserted rather than demonstrated.</p><blockquote><p>“Deep learning describes a class of models that in the last couple decades have proven to scale remarkably well.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=646s" aria-label="Watch from 10:46">10:46</a>
+          <div><h3>Weights as matrices, separate from data</h3><p class="detail">Weighted sums are packaged as matrix-vector products. GPT-3&#x27;s weights sit in just under 28,000 matrices across eight categories. The video draws a sharp line between learned weights (the model&#x27;s brains) and the data being processed.</p><blockquote><p>“those 175 billion weights in GPT-3 are organized into just under 28,000 distinct matrices.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=898s" aria-label="Watch from 14:58">14:58</a>
+          <div><h3>Embedding directions encode meaning, roughly</h3><p class="detail">Vector arithmetic captures relations: woman minus man resembles queen minus king, and Italy minus Germany plus Hitler lands near Mussolini. Helpfully, the presenter admits the queen example works only approximately. The examples come from a word2vec-style model rather than a transformer and are cherry-picked.</p><blockquote><p>“A very classic example of this is how if you take the difference between the vectors for woman and man”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=1004s" aria-label="Watch from 16:44">16:44</a>
+          <div><h3>Dot product measures alignment</h3><p class="detail">A dot product is positive when vectors align, zero when perpendicular, and negative when opposed. A &#x27;plurality direction&#x27; (cats minus cat) scores plural nouns higher, and the numbers one, two, three score increasingly high. This intuition sets up attention in the next chapter.</p><blockquote><p>“Geometrically, the dot product is positive when vectors point in similar directions, it&#x27;s zero if they&#x27;re perpendicular”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=1108s" aria-label="Watch from 18:28">18:28</a>
+          <div><h3>Vectors soak up context; context window limits</h3><p class="detail">Embeddings start as isolated word meanings, and the network&#x27;s job is to enrich them with context, for example turning &#x27;king&#x27; into Macbeth specifically. GPT-3&#x27;s 2048-token context caps this, which explains why early chatbots lost the thread in long conversations.</p><blockquote><p>“you should think of them as having the capacity to soak in context.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=1272s" aria-label="Watch from 21:12">21:12</a>
+          <div><h3>Unembedding and the last-vector puzzle</h3><p class="detail">An unembedding matrix maps the final vector to 50,257 logits, adding another 617 million parameters for a running total just over a billion. The video explains that only the last vector predicts because training efficiently uses every position to predict its own next token.</p><blockquote><p>“it might seem a little bit weird to only use this last embedding to make a prediction”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=1439s" aria-label="Watch from 23:59">23:59</a>
+          <div><h3>Softmax and temperature trade predictability for novelty</h3><p class="detail">Softmax exponentiates and normalizes logits into a distribution. Temperature T flattens or sharpens it. At T=0 GPT-3 writes a trite Goldilocks story, while high T starts out original and then degenerates into nonsense. This explains the knob users see in practice.</p><blockquote><p>“We call it the temperature, since it vaguely resembles the role of temperature in certain thermodynamics equations”</p></blockquote></div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="chapters-title">
+      <h2 id="chapters-title">Chapters</h2>
+      <ol class="chapters" role="list">
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=0s">0:00</a><span>Predict, sample, repeat</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=183s">3:03</a><span>Inside a transformer</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=396s">6:36</a><span>Chapter layout</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=440s">7:20</a><span>The premise of Deep Learning</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=747s">12:27</a><span>Word embeddings</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=1105s">18:25</a><span>Embeddings beyond words</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=1222s">20:22</a><span>Unembedding</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=1342s">22:22</a><span>Softmax with temperature</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=wjZofJX0v4M&amp;t=1563s">26:03</a><span>Up next</span></li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="limits-title">
+      <h2 id="limits-title">Read with care</h2>
+      <ul class="limits">
+        <li>Much of the explanation depends on animations, such as embedding projections and matrix visuals, that the captions don&#x27;t convey.</li>
+        <li>Embedding-arithmetic examples come from a non-transformer word2vec-style model and are selectively chosen; the temperature demo is approximated using only the top 20 tokens.</li>
+        <li>The video ends with a Patreon early-access plug, and attention itself is deferred to the next chapter.</li>
+        <li>Creator captions; they may contain errors. Quotes were checked word for word against them. The summary and verdict are the model’s reading and are not verified.</li>
+      </ul>
+      <p class="brief-foot">Brief written by ytmd for Mac (Deep notes, through Claude Code) on 2026-12-13, from the full captions.</p>
+    </section>
+
+    <nav class="next" aria-label="More briefs">
+      <a href="../aircAruvnKk/"><span>Previous</span><strong>Explain a neural network without hand-waving</strong></a>
+      <a href="../eMlx5fFNoYc/"><span>Next</span><strong>Understand attention, step by step</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>

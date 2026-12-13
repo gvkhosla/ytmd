@@ -7,8 +7,11 @@ Follow up to 12 YouTube channels and get a quiet daily digest of their new uploa
 - **A digest, not a feed.** New uploads land in the Inbox marked **Watch**, **Skim from 16:55**, or **Skip**, with a gist and how many minutes are worth your time.
 - **Briefs you can check.** Each brief gives the argument, where to start and the key moments. Every quote is checked word for word against the captions; interpretations aren't.
 - **Watch the part that matters.** Open a video to read its brief and play it from the key moment in the app. The transcript follows along.
+- **Ask about a video.** Ask a question and get an answer from the captions, with a timestamp on every claim.
 
-**[Download ytmd for Mac](https://github.com/gvkhosla/ytmd/releases/latest)** (`ytmd-mac-arm64.zip`) · [Website](https://gvkhosla.github.io/ytmd/mac/) · [Source and build](mac/README.md)
+See what a brief looks like: the [website](https://gvkhosla.github.io/ytmd/) has one-pagers for 30 popular talks on AI, building and companies, written by the app.
+
+**[Download ytmd for Mac](https://github.com/gvkhosla/ytmd/releases/latest)** (`ytmd-mac-arm64.zip`) · [Website and 30 example briefs](https://gvkhosla.github.io/ytmd/) · [Source and build](mac/README.md)
 
 **Requirements:** macOS 14+ on Apple silicon. Briefs work with your ChatGPT or Claude subscription (through Codex or Claude Code, signed in with their own login); an Anthropic or OpenAI API key, kept in the macOS Keychain, or Pi also works. yt-dlp is bundled. Videos need captions; ytmd never downloads audio or transcribes.
 

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../../theme.js?v=1.0"></script>
+  <title>Shrink context without losing it — Context Engineering for AI Agents with LangChain and Manus · ytmd brief</title>
+  <meta name="description" content="Prefer reversible compaction and simpler architecture; remove scaffolding as models improve.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/v/6_BcCthVvb8/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Shrink context without losing it — Context Engineering for AI Agents with LangChain and Manus · ytmd brief">
+  <meta property="og:description" content="Prefer reversible compaction and simpler architecture; remove scaffolding as models improve.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/v/6_BcCthVvb8/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/videos/6_BcCthVvb8.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Shrink context without losing it — Context Engineering for AI Agents with LangChain and Manus · ytmd brief">
+  <meta name="twitter:description" content="Prefer reversible compaction and simpler architecture; remove scaffolding as models improve.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/videos/6_BcCthVvb8.jpg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preload" href="../../assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=1.0">
+  <script src="../../app.js?v=1.0" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" class="narrow">
+    <p class="crumbs"><a href="../../#library">Briefs</a><span aria-hidden="true">/</span><a href="../../#build">Build with agents</a></p>
+    <header class="brief-head">
+      <p class="eyebrow">Use it to</p>
+      <h1>Shrink context without losing it</h1>
+      <p class="source"><a href="https://www.youtube.com/watch?v=6_BcCthVvb8">Context Engineering for AI Agents with LangChain and Manus</a> · Peak Ji · Manus, with LangChain · 1 hr 1 min</p>
+    </header>
+    <a class="player" href="https://www.youtube.com/watch?v=6_BcCthVvb8" aria-label="Watch on YouTube">
+      <img src="../../assets/videos/6_BcCthVvb8.jpg" width="768" height="432" alt="">
+      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>Watch on YouTube</span>
+    </a>
+    <p class="verdict-row"><span class="verdict watch">Watch · 51 min</span></p>
+    <p class="gist-line">Prefer reversible compaction and simpler architecture; remove scaffolding as models improve.</p>
+    <p class="summary">Agents accumulate tool outputs until performance degrades, so context must be actively managed via offloading, reduction, retrieval, isolation and caching. Manus&#x27;s co-founder argues for context engineering over fine-tuning (MCP broke fixed action spaces), reversible compaction before structured-schema summarization at a ~128K–200K pre-rot threshold, a three-layer action space (few atomic functions, sandbox CLI utilities, code/APIs), and schemas as contracts between agents. The closing thesis: biggest gains came from removing scaffolding, not adding it.</p>
+    <p class="audience">Engineers building long-running tool-calling agents should watch Peak&#x27;s talk and Q&amp;A; those who read Manus&#x27;s July context-engineering post can skip Lance&#x27;s intro.</p>
+    <div class="start"><strong>Start at <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=878s">14:38</a></strong><p>Context reduction is the most concrete, novel section: compaction vs summarization, thresholds, and ordering rules not covered in the original blog.</p></div>
+
+    <section class="brief-section" aria-labelledby="use-title">
+      <h2 id="use-title">Put it to work</h2>
+      <div class="use">
+        <h3>Shrink context without losing it</h3>
+        <ol>
+          <li>Save bulky tool results to files; keep only paths in context.</li>
+          <li>Compact older calls first, and summarise only past the context-rot threshold.</li>
+          <li>Swap in a stronger model to see if your scaffolding still earns its keep.</li>
+        </ol>
+        <p class="label">Our adaptation of the ideas, not the speaker’s instructions.</p>
+      </div>
+    </section>
+
+    <section class="brief-section" aria-labelledby="moments-title">
+      <h2 id="moments-title">Key moments</h2>
+      <ol class="moments" role="list">
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=178s" aria-label="Watch from 2:58">2:58</a>
+          <div><h3>Paradox: agents need context that degrades them</h3><p class="detail">Lance frames the problem: ~50 tool calls per Manus task, hundreds of turns in production agents, while context-rot research shows performance falls as context grows. Sets up five themes: offload, reduce, retrieve, isolate, cache.</p><blockquote><p>“agents utilize lots of context because of tool calling but we know that performance drops as context grows”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=797s" aria-label="Watch from 13:17">13:17</a>
+          <div><h3>Fine-tuning is a trap for startups</h3><p class="detail">Peak argues model iteration capped his previous startup&#x27;s speed, and RL on a fixed action space broke when MCP made tools open-ended. Generalizing would mean becoming an LLM company. Anecdotal but well-reasoned.</p><blockquote><p>“fine-tune it with my data, and make it really good at my use case. You know, we&#x27;ve tried that too.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=936s" aria-label="Watch from 15:36">15:36</a>
+          <div><h3>Compaction is reversible; summarization isn&#x27;t</h3><p class="detail">Each tool call has full and compact forms; compact drops content recoverable from the file system (e.g., keep file path, drop contents). Reversibility matters because you can&#x27;t predict which past step becomes important later.</p><blockquote><p>“So no information is truly lost it&#x27;s just like externalized.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1050s" aria-label="Watch from 17:30">17:30</a>
+          <div><h3>Pre-rot threshold triggers reduction</h3><p class="detail">Compact oldest ~50% of tool calls first, keep recent ones full as few-shot examples, summarize only when compaction gains shrink, summarize from full data, keep last calls verbatim. The 128K–200K figure is from internal evals, not shown.</p><blockquote><p>“it&#x27;s typically 128K to to 200K and use it as the trigger for”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1220s" aria-label="Watch from 20:20">20:20</a>
+          <div><h3>Isolation: communicate vs share context</h3><p class="detail">Borrowing Go&#x27;s maxim: short, clear sub-tasks get a fresh sub-agent with only an instruction; tasks depending on full history (deep research) share context, at the cost of larger prefill and no KV-cache reuse.</p><blockquote><p>“by communicating is like the easier one to understand because it is the classic sub aent setup here”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1392s" aria-label="Watch from 23:12">23:12</a>
+          <div><h3>Layered action space offloads tools</h3><p class="detail">Dynamic tool RAG breaks KV cache and leaves stale calls in context. Manus uses ~10–20 atomic functions, CLI utilities in the sandbox (including MCP via CLI), and Python against packages/APIs—all routed through standard shell/file functions, keeping the interface cache-friendly.</p><blockquote><p>“number one function calling, number two sandbox utilities and number three packages and API”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1781s" aria-label="Watch from 29:41">29:41</a>
+          <div><h3>Avoid context over-engineering</h3><p class="detail">Biggest gains came from removing tricks and trusting the model; Manus was refactored five times since March. The talk&#x27;s core takeaway.</p><blockquote><p>“if you like take one thing from today, I think it should be build less and understand more”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2119s" aria-label="Watch from 35:19">35:19</a>
+          <div><h3>Test architecture by swapping model strength</h3><p class="detail">Fix the agent architecture and switch weak vs strong models; if gains are large, the architecture is future-proof. A useful, if untested-in-public, heuristic.</p><blockquote><p>“If if like your architecture can gain a lot from switching from a weaker model to a stronger model”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2283s" aria-label="Watch from 38:03">38:03</a>
+          <div><h3>Schemas beat free-form summaries</h3><p class="detail">Summaries use fixed fields (files modified, user goal, where left off); sub-agents return results via a constrained-decoded submit tool matching a main-agent-defined schema. Lance names the theme: schemas as contracts.</p><blockquote><p>“Instead, you could define a kind of a schema. It&#x27;s just a form.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2657s" aria-label="Watch from 44:17">44:17</a>
+          <div><h3>Closed models cheaper due to KV cache</h3><p class="detail">Input-heavy agents depend on distributed KV caching, which frontier providers do better, so flagship APIs can beat open models on cost. Manus routes tasks across Claude, Gemini, OpenAI. Cost claim asserted without numbers.</p><blockquote><p>“we often think that open source model can lower the cost but if you&#x27;re at the scale of manis”</p></blockquote></div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="chapters-title">
+      <h2 id="chapters-title">Chapters</h2>
+      <ol class="chapters" role="list">
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=0s">0:00</a><span>&lt;Untitled Chapter 1&gt;</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=60s">1:00</a><span>Introduction to context engineering</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=720s">12:00</a><span>Why context engineering in Manus</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=900s">15:00</a><span>Context reduction in Manus</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1160s">19:20</a><span>Context isolation in Manus</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1337s">22:17</a><span>Context offloading in Manus</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1740s">29:00</a><span>Avoid context over-engineering</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1860s">31:00</a><span>Q&amp;A: Explain sandbox utils in Manus</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1915s">31:55</a><span>Q&amp;A: Indexing (vectorstore) vs just using files</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1970s">32:50</a><span>Q&amp;A: Memory in Manus</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2070s">34:30</a><span>Q&amp;A: Manus and The Bitter Lesson</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2204s">36:44</a><span>Q&amp;A: Data format</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2265s">37:45</a><span>Q&amp;A: Summarization tips</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2400s">40:00</a><span>Q&amp;A: Sub-agents as tools</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2637s">43:57</a><span>Q&amp;A: Model choice</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2780s">46:20</a><span>Q&amp;A: Tool selection</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=2988s">49:48</a><span>Q&amp;A: Planning</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=3215s">53:35</a><span>Q&amp;A: Guardrails</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=3339s">55:39</a><span>Q&amp;A: Evals</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=3435s">57:15</a><span>Q&amp;A: Using RL</span></li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="limits-title">
+      <h2 id="limits-title">Read with care</h2>
+      <ul class="limits">
+        <li>Most claims (thresholds, cost math, eval findings) rest on internal Manus experience with no data shown; slides with graphs aren&#x27;t captured in captions.</li>
+        <li>The 30-tool limit is self-described as &#x27;a random number&#x27;.</li>
+        <li>Ends with a brief Manus free-tier plug; Lance&#x27;s intro partly promotes LangChain&#x27;s Open Deep Research.</li>
+        <li>Automatic captions; they may contain errors. Quotes were checked word for word against them. The summary and verdict are the model’s reading and are not verified.</li>
+      </ul>
+      <p class="brief-foot">Brief written by ytmd for Mac (Deep notes, through Claude Code) on 2026-12-13, from the full captions.</p>
+    </section>
+
+    <nav class="next" aria-label="More briefs">
+      <a href="../D7_ipDqhtwk/"><span>Previous</span><strong>Decide whether you need an agent at all</strong></a>
+      <a href="../4pYzYmSdSH4/"><span>Next</span><strong>Ship an agent workflow that works</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>

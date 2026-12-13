@@ -1,126 +1,77 @@
 ---
 name: ytmd
-description: One video, one task, a plan with timestamps.
+description: Know what's worth watching. Checked briefs, editorial calm.
 colors:
-  paper: "#fafafa"
-  ink: "#111111"
-  muted: "#3f3f46"
-  green: "#047857"
-  green-hover: "#065f46"
-  line: "rgb(17 17 17 / 10%)"
-  selected: "#d1fae5"
-  on-green: "#ffffff"
-  overlay: "#111111"
-  on-overlay: "#ffffff"
-  dark-paper: "#0a0a0a"
-  dark-ink: "#fafafa"
-  dark-muted: "#a1a1aa"
-  dark-green: "#34d399"
-  dark-green-hover: "#6ee7b7"
-  dark-line: "rgb(250 250 250 / 12%)"
-  dark-selected: "#064e3b"
-  dark-on-green: "#052e16"
+  paper: "#f7f5f0"
+  card: "#fffdf9"
+  ink: "#1c1b19"
+  muted: "#57534e"
+  faint: "#6b645e"
+  green: "#2d5038"
+  green-hover: "#213c2a"
+  tint: "#e6ede7"
+  line: "rgb(28 27 25 / 10%)"
+  skim: "#8a5a12"
+  dark-paper: "#141312"
+  dark-card: "#1c1b19"
+  dark-ink: "#f2efe9"
+  dark-muted: "#b5afa6"
+  dark-green: "#8fc29e"
+  dark-skim: "#e0b26a"
 typography:
-  display:
-    fontFamily: "'Barlow Semi Condensed', sans-serif"
-    fontSize: "clamp(3.25rem, 7vw, 5rem)"
-    fontWeight: 600
-    lineHeight: 1
-    letterSpacing: "-0.03em"
-  intro:
-    fontFamily: "InterVariable, system-ui, sans-serif"
-    fontSize: "20px"
-    lineHeight: 1.65
-  body:
-    fontFamily: "InterVariable, system-ui, sans-serif"
-    fontSize: "16px"
-    lineHeight: 1.65
-  group:
-    fontFamily: "InterVariable, system-ui, sans-serif"
-    fontSize: "24px"
-    fontWeight: 600
-  task:
-    fontFamily: "InterVariable, system-ui, sans-serif"
-    fontSize: "18px"
-    fontWeight: 600
-  task-mobile:
-    fontFamily: "InterVariable, system-ui, sans-serif"
-    fontSize: "20px"
-    fontWeight: 600
-  label:
-    fontFamily: "InterVariable, system-ui, sans-serif"
-    fontSize: "14px"
+  display: { fontFamily: "'Instrument Serif', serif", fontSize: "clamp(3rem, 7.4vw, 5.75rem)", fontWeight: 400, lineHeight: 1 }
+  section: { fontFamily: "'Instrument Serif', serif", fontSize: "clamp(2.25rem, 4.4vw, 3rem)", fontWeight: 400 }
+  body: { fontFamily: "InterVariable, system-ui, sans-serif", fontSize: "16px", lineHeight: 1.65 }
+  card-title: { fontFamily: "InterVariable, system-ui, sans-serif", fontSize: "17px", fontWeight: 600 }
+  label: { fontFamily: "ui-monospace, SFMono-Regular, monospace", fontSize: "12px", letterSpacing: "0.08em", textTransform: uppercase }
 rounded:
-  citation: "3px"
-  control: "4px"
-  media: "min(1vw, 12px)"
-spacing:
-  compact: "12px"
-  group: "20px"
-  wide: "28px"
-  section: "48px"
-components:
-  button-primary:
-    backgroundColor: "{colors.green}"
-    textColor: "{colors.on-green}"
-    rounded: "{rounded.control}"
-    padding: "12px 16px"
-    height: "48px"
-  citation:
-    backgroundColor: "{colors.selected}"
-    textColor: "{colors.green}"
-    rounded: "{rounded.citation}"
-    padding: "0 6px"
+  card: "12px"
+  pill: "999px"
+  screenshot: "min(1.2vw, 14px)"
 ---
 
 # Design System: ytmd
 
-## Overview
+## North star: "A well-edited reading list"
 
-**Creative North Star: "One line, then proof"**
-
-The page is high-contrast and short. A stacked hero states the offer; six real videos prove it; local Markdown and SQLite are explained after. Barlow Semi Condensed and Inter stay. The previous cool-gray navy identity is retired.
+The site should feel like a good newsletter, not a launch page. It opens with one promise,
+one download button and the real app. After that comes a library of briefs you can read on
+their own, each showing exactly what the app produces.
 
 ## Colors
 
-Near-white paper, true black ink, and emerald for the single primary action, timestamps, and focus. Headings stay ink in both themes so color is not doing hierarchy twice. No large colored marketing panels.
-
-Dark mode is near-black paper, pale ink, zinc muted text, and mint buttons with dark green type. Thumbnail overlays stay black/white. The wordmark has a dedicated dark SVG. Photographs are never inverted. Text/action pairs meet 4.5:1.
+Warm paper, ink, and the logo's forest green as the only accent, used for the primary
+action, timestamps, focus rings and Watch verdicts. Skim uses a muted amber and Skip a warm
+gray; verdicts are the only other colour on the page. Dark mode is a warm near-black with a
+light green accent. Shadows appear only on the light-mode screenshot. Every text/background
+pair meets 4.5:1, and the browser suite enforces it.
 
 ## Typography
 
-Barlow Semi Condensed is the display face, Inter the reading face, with OpenType features enabled. Monospace is only for timestamps and durations. Body is 16px. The intro is 20px. Group titles 24px; tasks 18px (20px on mobile). Result text is ink, not muted.
+Instrument Serif for display, section heads, gists and quotes (italic). Inter for everything
+else. Mono, set small, uppercase and tracked, for timestamps, verdicts and labels. Body text
+is 16px or larger on phones.
 
 ## Layout
 
-1080px maximum, 24px gutters (20px below 600px). The hero is a left-aligned stack: headline, one sentence, one button. Galleries are three / two / one columns. Mechanism steps are a three-column description list after the videos. No cards, tabs, or sidebars.
-
-## Elevation & Depth
-
-Flat. Opacity-based hairlines. Copy feedback floats in light mode only; dark mode uses no shadow.
-
-## Shapes
-
-4px controls. Thumbnails use `min(1vw, 12px)` radius and an inset outline. Native disclosure markers.
+The page is 1120px wide with 24px gutters (20px on phones). One-pagers are 720px. The library
+grid has three columns, two on tablet and one on phone, with a 20px gap; the featured
+episode spans the full row. Groups are anchored sections with a pill filter that works
+without JavaScript.
 
 ## Components
 
-### Setup action
+- **Primary button:** a solid green pill. One per page: Download for Mac.
+- **Card:** a clickable thumbnail plus text, with an inset hairline and a stronger hairline
+  on hover. The whole card is the link.
+- **Verdict:** mono, uppercase, coloured by verdict.
+- **Moment:** a timestamp in a left column, then the title, the detail, and the quote as a
+  serif-italic blockquote with a hairline rule.
+- **Put it to work:** a card with the task and three numbered steps, labelled as our adaptation.
 
-One emerald button copies the setup prompt. Failure opens and selects the instructions. Theme toggle is not a second primary.
+## Do and don't
 
-### Source citations
-
-YouTube timestamp links sit with short exact quotes. Coverage and caption provenance stay in the disclosure.
-
-### Theme utility
-
-Follows system until the user chooses. Dedicated light/dark wordmarks. No CSS filters on rasters.
-
-## Do's and Don'ts
-
-- **Do** pair each video with one task and one short result.
-- **Do** keep exact quotes and limitations available.
-- **Do** make the next action singular.
-- **Don't** restore mid-tone gray type, a two-column essay hero, or extra marketing sections.
-- **Don't** invert photographs or the logo with filters.
+- **Do** show the real app before explaining it.
+- **Do** keep quotes exact, and label what is the model's reading or ours.
+- **Don't** add a second solid button, marketing panels, or colour beyond the verdicts.
+- **Don't** filter or invert screenshots for dark mode. Use the dark capture.

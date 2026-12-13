@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../../theme.js?v=1.0"></script>
+  <title>Explain a neural network without hand-waving — But what is a neural network? | Deep learning chapter 1 · ytmd brief</title>
+  <meta name="description" content="A neural network is just a layered function of weighted sums, biases, and squishing.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/v/aircAruvnKk/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Explain a neural network without hand-waving — But what is a neural network? | Deep learning chapter 1 · ytmd brief">
+  <meta property="og:description" content="A neural network is just a layered function of weighted sums, biases, and squishing.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/v/aircAruvnKk/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/videos/aircAruvnKk.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Explain a neural network without hand-waving — But what is a neural network? | Deep learning chapter 1 · ytmd brief">
+  <meta name="twitter:description" content="A neural network is just a layered function of weighted sums, biases, and squishing.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/videos/aircAruvnKk.jpg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preload" href="../../assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=1.0">
+  <script src="../../app.js?v=1.0" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" class="narrow">
+    <p class="crumbs"><a href="../../#library">Briefs</a><span aria-hidden="true">/</span><a href="../../#learn">Understand AI</a></p>
+    <header class="brief-head">
+      <p class="eyebrow">Use it to</p>
+      <h1>Explain a neural network without hand-waving</h1>
+      <p class="source"><a href="https://www.youtube.com/watch?v=aircAruvnKk">But what is a neural network? | Deep learning chapter 1</a> · Grant Sanderson · 3Blue1Brown · 19 min</p>
+    </header>
+    <a class="player" href="https://www.youtube.com/watch?v=aircAruvnKk" aria-label="Watch on YouTube">
+      <img src="../../assets/videos/aircAruvnKk.jpg" width="768" height="432" alt="">
+      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>Watch on YouTube</span>
+    </a>
+    <p class="verdict-row"><span class="verdict watch">Watch · 18 min</span></p>
+    <p class="gist-line">A neural network is just a layered function of weighted sums, biases, and squishing.</p>
+    <p class="summary">A neural network for digit recognition is just a function: 784 pixel activations pass through two 16-neuron hidden layers to 10 outputs, each layer computing a sigmoid of a weighted sum plus bias. The layered structure is motivated by a hope that layers detect edges, then loops and lines, then digits. Learning means finding good values for roughly 13,000 weights and biases, which is deferred to the next video.</p>
+    <p class="audience">Newcomers wanting an intuitive, math-grounded picture of feedforward networks. Anyone already comfortable with weights, biases, and activations can skip.</p>
+    <div class="start"><strong>Start at <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=510s">8:30</a></strong><p>Edge-detection walkthrough explains concretely how weights, bias, and sigmoid make a neuron detect a pattern, which is the video&#x27;s core mechanism.</p></div>
+
+    <section class="brief-section" aria-labelledby="use-title">
+      <h2 id="use-title">Put it to work</h2>
+      <div class="use">
+        <h3>Explain a neural network without hand-waving</h3>
+        <ol>
+          <li>Draw the 784 → 16 → 16 → 10 network and say what one neuron holds.</li>
+          <li>Explain one neuron as a weighted sum, a bias, and a squish.</li>
+          <li>Count the weights and biases, then say what ‘learning’ has to find.</li>
+        </ol>
+        <p class="label">Our adaptation of the ideas, not the speaker’s instructions.</p>
+      </div>
+    </section>
+
+    <section class="brief-section" aria-labelledby="moments-title">
+      <h2 id="moments-title">Key moments</h2>
+      <ol class="moments" role="list">
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=59s" aria-label="Watch from 0:59">0:59</a>
+          <div><h3>Why digit recognition is hard to program</h3><p class="detail">Brains recognize sloppy 3s effortlessly, yet hand-writing a program to map 28x28 pixels to a digit is daunting. This frames neural networks as a piece of math, not a buzzword.</p><blockquote><p>“telling you what it thinks the digit is, well the task goes from comically trivial to dauntingly difficult”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=157s" aria-label="Watch from 2:37">2:37</a>
+          <div><h3>A neuron just holds a number</h3><p class="detail">A neuron is stripped down to a container for an activation between 0 and 1. The input layer has 784 neurons holding grayscale pixel values. This deliberately de-mystifies the brain analogy.</p><blockquote><p>“all I want you to think about is a thing that holds a number, specifically a number between 0 and 1”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=254s" aria-label="Watch from 4:14">4:14</a>
+          <div><h3>Arbitrary hidden layer choices</h3><p class="detail">Two hidden layers of 16 neurons were chosen for teaching convenience and screen fit, not for principled reasons. This is a candid admission that the architecture is experimental.</p><blockquote><p>“In this network I chose two hidden layers, each one with 16 neurons, and admittedly that&#x27;s kind of an arbitrary choice”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=357s" aria-label="Watch from 5:57">5:57</a>
+          <div><h3>Hoped-for hierarchy: edges, components, digits</h3><p class="detail">Ideally, second-to-last layer neurons detect subcomponents such as loops and lines, and earlier layers detect small edges. This is the core motivation for layers, explicitly framed as a hope rather than a fact.</p><blockquote><p>“in a perfect world, we might hope that each neuron in the second to last layer corresponds with one of these subcomponents”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=464s" aria-label="Watch from 7:44">7:44</a>
+          <div><h3>Hope versus reality deferred</h3><p class="detail">Whether the trained network actually learns edges and loops is left for later. Layered abstraction is extended by analogy to speech parsing. The argument is plausible but unverified here.</p><blockquote><p>“one that I&#x27;ll come back to once we see how to train the network, but this is a hope that we might have”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=590s" aria-label="Watch from 9:50">9:50</a>
+          <div><h3>Weights as an edge-detecting pattern</h3><p class="detail">Positive weights on a region and negative weights on its surroundings make the weighted sum peak for a bright edge on a dark background. This is a concrete, well-reasoned demonstration of how weights encode a pattern.</p><blockquote><p>“Then the sum is largest when those middle pixels are bright but the surrounding pixels are darker”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=671s" aria-label="Watch from 11:11">11:11</a>
+          <div><h3>Sigmoid and bias set activation threshold</h3><p class="detail">The sigmoid squishes the sum into the 0 to 1 range, and the bias shifts how large the sum must be before the neuron activates. Weights select the pattern, and the bias sets the threshold.</p><blockquote><p>“the bias tells you how high the weighted sum needs to be before the neuron starts getting meaningfully active”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=728s" aria-label="Watch from 12:08">12:08</a>
+          <div><h3>About 13,000 parameters define learning</h3><p class="detail">Counting connections gives roughly 13,000 weights and biases. Learning is defined as finding settings for all of these that solve the task. The video argues that understanding the weights beats black-box thinking when debugging.</p><blockquote><p>“13,000 knobs and dials that can be tweaked and turned to make this network behave in different ways”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=820s" aria-label="Watch from 13:40">13:40</a>
+          <div><h3>Layer transition as matrix-vector product</h3><p class="detail">Activations form a vector, weights a matrix, and biases a vector, all wrapped in an elementwise sigmoid. This compact notation matches the literature and makes code faster through optimized linear algebra.</p><blockquote><p>“Organize all of the activations from one layer into a column as a vector”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=1050s" aria-label="Watch from 17:30">17:30</a>
+          <div><h3>Sigmoid is outdated; ReLU trains easier</h3><p class="detail">A guest expert notes that modern networks mostly use ReLU, max(0, a), because sigmoid networks were hard to train when deep. The justification offered is empirical: people tried ReLU and it happened to work well.</p><blockquote><p>“But relatively few modern networks actually use sigmoid anymore”</p></blockquote></div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="chapters-title">
+      <h2 id="chapters-title">Chapters</h2>
+      <ol class="chapters" role="list">
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=0s">0:00</a><span>Introduction example</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=67s">1:07</a><span>Series preview</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=162s">2:42</a><span>What are neurons?</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=215s">3:35</a><span>Introducing layers</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=331s">5:31</a><span>Why layers?</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=518s">8:38</a><span>Edge detection example</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=694s">11:34</a><span>Counting weights and biases</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=750s">12:30</a><span>How learning relates</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=806s">13:26</a><span>Notation and linear algebra</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=917s">15:17</a><span>Recap</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=987s">16:27</a><span>Some final words</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=aircAruvnKk&amp;t=1023s">17:03</a><span>ReLU vs Sigmoid</span></li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="limits-title">
+      <h2 id="limits-title">Read with care</h2>
+      <ul class="limits">
+        <li>The edge/loop hierarchy is presented only as a hope; no evidence is given that the trained network does this.</li>
+        <li>Heavily visual (weight grids, animations) that captions miss. Funding by Amplify Partners and a Patreon plug appear near the end.</li>
+        <li>ReLU&#x27;s advantage is asserted empirically without any explanation of why sigmoid training struggles.</li>
+        <li>Creator captions; they may contain errors. Quotes were checked word for word against them. The summary and verdict are the model’s reading and are not verified.</li>
+      </ul>
+      <p class="brief-foot">Brief written by ytmd for Mac (Deep notes, through Claude Code) on 2026-12-13, from the full captions.</p>
+    </section>
+
+    <nav class="next" aria-label="More briefs">
+      <a href="../p8Ojkk2AL6s/"><span>Previous</span><strong>Handle AI-written PRs without reading the slop</strong></a>
+      <a href="../wjZofJX0v4M/"><span>Next</span><strong>Know what happens inside a transformer</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>

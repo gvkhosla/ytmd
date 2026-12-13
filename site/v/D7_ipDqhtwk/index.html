@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../../theme.js?v=1.0"></script>
+  <title>Decide whether you need an agent at all — How We Build Effective Agents: Barry Zhang, Anthropic · ytmd brief</title>
+  <meta name="description" content="Use agents only for ambiguous, valuable, verifiable tasks; debug from their context window.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/v/D7_ipDqhtwk/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Decide whether you need an agent at all — How We Build Effective Agents: Barry Zhang, Anthropic · ytmd brief">
+  <meta property="og:description" content="Use agents only for ambiguous, valuable, verifiable tasks; debug from their context window.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/v/D7_ipDqhtwk/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/videos/D7_ipDqhtwk.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Decide whether you need an agent at all — How We Build Effective Agents: Barry Zhang, Anthropic · ytmd brief">
+  <meta name="twitter:description" content="Use agents only for ambiguous, valuable, verifiable tasks; debug from their context window.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/videos/D7_ipDqhtwk.jpg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preload" href="../../assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=1.0">
+  <script src="../../app.js?v=1.0" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" class="narrow">
+    <p class="crumbs"><a href="../../#library">Briefs</a><span aria-hidden="true">/</span><a href="../../#build">Build with agents</a></p>
+    <header class="brief-head">
+      <p class="eyebrow">Use it to</p>
+      <h1>Decide whether you need an agent at all</h1>
+      <p class="source"><a href="https://www.youtube.com/watch?v=D7_ipDqhtwk">How We Build Effective Agents: Barry Zhang, Anthropic</a> · Barry Zhang · Anthropic · 15 min</p>
+    </header>
+    <a class="player" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=461s" aria-label="Watch on YouTube from 7:41">
+      <img src="../../assets/videos/D7_ipDqhtwk.jpg" width="768" height="432" alt="">
+      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>Watch from 7:41</span>
+    </a>
+    <p class="verdict-row"><span class="verdict skip">Skip · the brief carries it</span></p>
+    <p class="gist-line">Use agents only for ambiguous, valuable, verifiable tasks; debug from their context window.</p>
+    <p class="summary">Agents—models using tools in a loop based on environment feedback—should be reserved for ambiguous, high-value tasks where critical capabilities are proven and errors are cheap to discover; otherwise explicit workflows are cheaper and more controllable. When building one, iterate only on environment, tools, and system prompt before optimizing, and debug by reading the agent&#x27;s limited context window as if you were the agent, or by asking the model itself to critique prompts and trajectories.</p>
+    <p class="audience">Engineers new to agent design or deciding agent versus workflow. Readers of Anthropic&#x27;s &#x27;Building Effective Agents&#x27; post can skip; it&#x27;s largely a recap.</p>
+    <div class="start"><strong>Start at <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=461s">7:41</a></strong><p>The &#x27;think like your agent&#x27; section is the most original part: the computer-use thought experiment and model self-critique techniques.</p></div>
+
+    <section class="brief-section" aria-labelledby="use-title">
+      <h2 id="use-title">Put it to work</h2>
+      <div class="use">
+        <h3>Decide whether you need an agent at all</h3>
+        <ol>
+          <li>If you can map the decision tree, build a workflow instead.</li>
+          <li>Check that the task is worth the tokens and that errors are cheap to catch.</li>
+          <li>If it is: an environment, tools and a prompt. Debug by reading its context window.</li>
+        </ol>
+        <p class="label">Our adaptation of the ideas, not the speaker’s instructions.</p>
+      </div>
+    </section>
+
+    <section class="brief-section" aria-labelledby="moments-title">
+      <h2 id="moments-title">Key moments</h2>
+      <ol class="moments" role="list">
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=88s" aria-label="Watch from 1:28">1:28</a>
+          <div><h3>Workflows versus agents defined</h3><p class="detail">Workflows orchestrate multiple model calls in predefined control flows, trading cost and latency for performance. Agents choose their own trajectory from environment feedback. More agency brings more usefulness but higher cost, latency, and error consequences, which frames the whole talk.</p><blockquote><p>“Unlike workflows, agents can decide their own trajectory and operate almost independently based on environment feedback.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=177s" aria-label="Watch from 2:57">2:57</a>
+          <div><h3>Checklist: complexity of the task</h3><p class="detail">If you can easily map the full decision tree, build it explicitly and optimize each node for cost and control. Agents earn their place only in ambiguous problem spaces. This is the strongest heuristic in the talk.</p><blockquote><p>“if you can map out the entire decision tree pretty easily, just build that explicitly”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=205s" aria-label="Watch from 3:25">3:25</a>
+          <div><h3>Checklist: value justifies token cost</h3><p class="detail">A 10-cent per-task budget, as in high-volume support, affords only 30–50k tokens, so a workflow covering common cases captures most of the value. The figure is illustrative and not derived. The aside inviting big spenders to sales is a joke but also a pitch.</p><blockquote><p>“If your budget per task is around 10 cents, for example, you&#x27;re building a u high volume customer support system”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=233s" aria-label="Watch from 3:53">3:53</a>
+          <div><h3>Derisk capabilities, weigh error costs</h3><p class="detail">Confirm there are no bottlenecks in the agent&#x27;s trajectory, or cut scope until there are none. High-stakes errors that are hard to discover undermine trust. Read-only access and human review help but limit how far the agent can scale. He names the tradeoff without quantifying it.</p><blockquote><p>“we want to derisk the critical capabilities. This is to make sure that there aren&#x27;t any significant bottlenecks”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=318s" aria-label="Watch from 5:18">5:18</a>
+          <div><h3>Why coding fits the checklist</h3><p class="detail">Going from design doc to PR is ambiguous and complex, good code is valuable, models already handle much of the workflow, and tests and CI verify the output. Verifiability is the key insight. The &#x27;Claude is great at coding&#x27; leg is self-assessment by the vendor.</p><blockquote><p>“coding has this really nice property where the output is easily verifiable through unit test and CI”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=349s" aria-label="Watch from 5:49">5:49</a>
+          <div><h3>Agents are models, tools, loop</h3><p class="detail">Three components: environment, tools, and system prompt. Upfront complexity kills iteration speed, so iterate on these first. He claims very different products share almost the same code, which suggests tools and prompt are the only real design levers. No examples are shown in the captions.</p><blockquote><p>“They&#x27;re models using tools in a loop.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=461s" aria-label="Watch from 7:41">7:41</a>
+          <div><h3>Optimize only after behavior works</h3><p class="detail">Later optimizations include caching trajectories for coding and computer use, parallelizing tool calls for search, and showing progress to build user trust. These are listed rather than argued.</p><blockquote><p>“Build these three components first and then optimize once you have the behaviors down.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=572s" aria-label="Watch from 9:32">9:32</a>
+          <div><h3>Put yourself in the context window</h3><p class="detail">Each step is inference over roughly 10–20k tokens, so check whether that context is sufficient and coherent. The computer-use exercise—acting on a screenshot with eyes closed during execution—shows missing context such as screen resolution and recommended actions. This is the most original and transferable idea in the talk.</p><blockquote><p>“this is basically equivalent to us closing our eyes for three to five seconds and using the computer in the dark.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=652s" aria-label="Watch from 10:52">10:52</a>
+          <div><h3>Ask the model to critique itself</h3><p class="detail">Feed the system prompt, tool descriptions, or a full trajectory to the model and ask what is ambiguous or why it made a choice. He presents this as a complement to your own understanding, not a substitute. Its reliability is not examined.</p><blockquote><p>“we throw the entire agent&#x27;s trajectory into cloud and just ask it, hey, why do you think we made this decision”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=732s" aria-label="Watch from 12:12">12:12</a>
+          <div><h3>Open questions: budgets, tools, multi-agent</h3><p class="detail">Three speculative directions: agents that are aware of time, money, and token budgets; self-evolving meta-tools; and multi-agent systems in production by year-end, with sub-agents protecting context. Asynchronous communication between agents is unsolved. He labels these personal musings.</p><blockquote><p>“I have a personal conviction that we will see a lot more multi- aent uh collaborations in production by the end of this year.”</p></blockquote></div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="chapters-title">
+      <h2 id="chapters-title">Chapters</h2>
+      <ol class="chapters" role="list">
+        <li><a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=0s">0:00</a><span>Introduction and context</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=65s">1:05</a><span>The evolution of AI systems</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=151s">2:31</a><span>When to build an agent</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=300s">5:00</a><span>Case study: coding agents</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=336s">5:36</a><span>Keeping agents simple</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=481s">8:01</a><span>Thinking like your agent</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=640s">10:40</a><span>Future agent developments</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=757s">12:37</a><span>Summary and conclusion</span></li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="limits-title">
+      <h2 id="limits-title">Read with care</h2>
+      <ul class="limits">
+        <li>Slides (agent diagrams, three example use cases, the computer-use screenshot) aren&#x27;t in the captions; claims like &#x27;almost the exact same code&#x27; can&#x27;t be checked.</li>
+        <li>Vendor talk with mild promotion: go-to-market team plug, MCP workshop plug, Claude self-endorsement for coding.</li>
+        <li>Figures (10–20k token context, 30–50k tokens for 10 cents) are illustrative, not evidenced; multi-agent prediction is stated conviction.</li>
+        <li>Automatic captions; they may contain errors. Quotes were checked word for word against them. The summary and verdict are the model’s reading and are not verified.</li>
+      </ul>
+      <p class="brief-foot">Brief written by ytmd for Mac (Deep notes, through Claude Code) on 2026-12-13, from the full captions.</p>
+    </section>
+
+    <nav class="next" aria-label="More briefs">
+      <a href="../izuAcwXLDso/"><span>Previous</span><strong>Manage agents like a team lead</strong></a>
+      <a href="../6_BcCthVvb8/"><span>Next</span><strong>Shrink context without losing it</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>

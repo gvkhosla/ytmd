@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../../theme.js?v=1.0"></script>
+  <title>Ship an agent workflow that works — Andrew Ng: State of AI Agents | LangChain Interrupt · ytmd brief</title>
+  <meta name="description" content="Build quick, imperfect evals early; most agent value is in simple linear workflows.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/v/4pYzYmSdSH4/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ship an agent workflow that works — Andrew Ng: State of AI Agents | LangChain Interrupt · ytmd brief">
+  <meta property="og:description" content="Build quick, imperfect evals early; most agent value is in simple linear workflows.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/v/4pYzYmSdSH4/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/videos/4pYzYmSdSH4.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Ship an agent workflow that works — Andrew Ng: State of AI Agents | LangChain Interrupt · ytmd brief">
+  <meta name="twitter:description" content="Build quick, imperfect evals early; most agent value is in simple linear workflows.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/videos/4pYzYmSdSH4.jpg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preload" href="../../assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=1.0">
+  <script src="../../app.js?v=1.0" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" class="narrow">
+    <p class="crumbs"><a href="../../#library">Briefs</a><span aria-hidden="true">/</span><a href="../../#work">Work and teams</a></p>
+    <header class="brief-head">
+      <p class="eyebrow">Use it to</p>
+      <h1>Ship an agent workflow that works</h1>
+      <p class="source"><a href="https://www.youtube.com/watch?v=4pYzYmSdSH4">Andrew Ng: State of AI Agents | LangChain Interrupt</a> · Andrew Ng · LangChain Interrupt · 27 min</p>
+    </header>
+    <a class="player" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=608s" aria-label="Watch on YouTube from 10:08">
+      <img src="../../assets/videos/4pYzYmSdSH4.jpg" width="768" height="432" alt="">
+      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>Watch from 10:08</span>
+    </a>
+    <p class="verdict-row"><span class="verdict skip">Skip · the brief carries it</span></p>
+    <p class="gist-line">Build quick, imperfect evals early; most agent value is in simple linear workflows.</p>
+    <p class="summary">Andrew Ng argues builders should treat &#x27;agentic&#x27; as a spectrum rather than debate what counts as an agent, and that most business value today lies in fairly linear workflows. The scarce skills are decomposing tasks, building quick-and-dirty evals early, and knowing many tool &#x27;Lego bricks&#x27;. He also calls voice stacks underrated, sees MCP as an early but important step, says agent-to-agent interop is premature, and calls &#x27;don&#x27;t learn to code&#x27; terrible advice.</p>
+    <p class="audience">Agent builders wanting a seasoned practitioner&#x27;s heuristics on evals, voice and MCP. Anyone already following agent discourse can skip.</p>
+    <div class="start"><strong>Start at <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=608s">10:08</a></strong><p>Covers the concrete eval recipe, voice-stack argument, and latency tricks, the densest practical content.</p></div>
+
+    <section class="brief-section" aria-labelledby="use-title">
+      <h2 id="use-title">Put it to work</h2>
+      <div class="use">
+        <h3>Ship an agent workflow that works</h3>
+        <ol>
+          <li>Map the business process as a mostly linear workflow first.</li>
+          <li>Write a quick eval with five examples and a simple LLM judge.</li>
+          <li>Add tools like Lego bricks only where the eval shows a gap.</li>
+        </ol>
+        <p class="label">Our adaptation of the ideas, not the speaker’s instructions.</p>
+      </div>
+    </section>
+
+    <section class="brief-section" aria-labelledby="moments-title">
+      <h2 id="moments-title">Key moments</h2>
+      <ol class="moments" role="list">
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=142s" aria-label="Watch from 2:22">2:22</a>
+          <div><h3>Agentic as a spectrum, not binary</h3><p class="detail">Ng proposes skipping &#x27;is this truly an agent&#x27; debates and calling everything agentic systems with varying autonomy. He claims this framing reduced wasted argument, which is asserted rather than shown.</p><blockquote><p>“we would succeed better as a community if we just say that there degrees to which something is agentic”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=219s" aria-label="Watch from 3:39">3:39</a>
+          <div><h3>Linear business workflows are the opportunity</h3><p class="detail">Many business processes, like form review, web search and compliance checks, are linear with small loops. The hard part is choosing task granularity and deciding which step to improve after a prototype underperforms.</p><blockquote><p>“in business processes there actually a lot of fairly linear workflows or linear with very small loops”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=375s" aria-label="Watch from 6:15">6:15</a>
+          <div><h3>Teams delay systematic evals too long</h3><p class="detail">Teams rely on human eyeballing for too long. Tracing individual steps lets you find the broken prompt. Experienced teams abandon dead ends quickly, but Ng admits he doesn&#x27;t know how to teach this &#x27;tactile&#x27; judgment.</p><blockquote><p>“I see most teams probably slower to put in place eval systematic evals is ideal.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=481s" aria-label="Watch from 8:01">8:01</a>
+          <div><h3>Tools as Lego bricks</h3><p class="detail">A wide toolkit (RAG, memory, evals, guardrails, LLM-as-judge) lets you assemble solutions fast. Not knowing one brick can cost months. The analogy illustrates the point but offers no evidence.</p><blockquote><p>“I think of these tools as being akin to Lego bricks, right?”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=582s" aria-label="Watch from 9:42">9:42</a>
+          <div><h3>Long context changed RAG best practices</h3><p class="detail">Longer context windows make older RAG tuning instincts less relevant, so best practices go stale as models improve. This is a concrete example of practitioner knowledge decaying.</p><blockquote><p>“it&#x27;s not that rack has gone away but the hyperparameter tuning has gotten way easier”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=655s" aria-label="Watch from 10:55">10:55</a>
+          <div><h3>Start evals small and dirty</h3><p class="detail">Ng&#x27;s practical recipe: when a regression keeps recurring, write a 20-minute eval with about five examples and a simple LLM judge, then improve it over time. Evals complement human review rather than replace it. This is the most actionable segment.</p><blockquote><p>“I code up a very simple eval maybe with, you know, five input examples and some very simple LMS judge”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=752s" aria-label="Watch from 12:32">12:32</a>
+          <div><h3>Voice stack is underrated</h3><p class="detail">Ng sees enterprise demand outpacing developer attention. He prefers agentic voice pipelines over native speech-to-speech models, which he calls hard to control. Demand claims rest on unnamed enterprises and unannounced projects.</p><blockquote><p>“I find those models are very hard to control.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=969s" aria-label="Watch from 16:09">16:09</a>
+          <div><h3>Latency tricks for voice agents</h3><p class="detail">Target latency is under one second. His avatar started at 5–9 seconds. Fixes include LLM &#x27;pre-responses&#x27; like &#x27;let me think&#x27; and call-center background noise. Voice also lowers user friction because people don&#x27;t self-edit as they do with text.</p><blockquote><p>“our initial version had kind of five to nine seconds of latency”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=1236s" aria-label="Watch from 20:36">20:36</a>
+          <div><h3>MCP: N+M integration, still immature</h3><p class="detail">MCP standardizes tool and data access, reducing integration effort from N×M to N+M. Many servers are broken, auth is clunky, and it needs hierarchical discovery for large APIs. Agent-to-agent interop is even earlier, a &#x27;two miracle&#x27; requirement.</p><blockquote><p>“it should not be n* m e effort to do all the integration should be n plus m”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=1369s" aria-label="Watch from 22:49">22:49</a>
+          <div><h3>Don&#x27;t-learn-to-code is bad advice</h3><p class="detail">Historical analogy: each easier programming paradigm (assembly to COBOL) brought more programmers, not fewer. Precise instruction of computers is the key future skill. Everyone at AI Fund, including the receptionist, codes. Startup success is predicted by speed, then technical depth. The evidence is anecdotal.</p><blockquote><p>“I think we look back at some of the worst career advice ever given”</p></blockquote></div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="chapters-title">
+      <h2 id="chapters-title">Chapters</h2>
+      <ol class="chapters" role="list">
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=0s">0:00</a><span>Introduction</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=57s">0:57</a><span>Defining Agentic Systems</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=133s">2:13</a><span>Business Workflows</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=305s">5:05</a><span>Essential Agent Skills</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=448s">7:28</a><span>Evals and Tools</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=635s">10:35</a><span>Voice Applications</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=743s">12:23</a><span>Voice and AI Coding</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=1073s">17:53</a><span>MCP Protocol</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=1252s">20:52</a><span>Agent-to-Agent Systems</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=1320s">22:00</a><span>The Future of Coding</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=4pYzYmSdSH4&amp;t=1498s">24:58</a><span>Startup Advice</span></li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="limits-title">
+      <h2 id="limits-title">Read with care</h2>
+      <ul class="limits">
+        <li>Opens with mutual praise and plugs for DeepLearning.AI courses, an Anthropic MCP course, and unannounced AI Fund projects.</li>
+        <li>Claims about enterprise voice demand, AI Fund productivity, and startup success predictors are anecdotal and unquantified.</li>
+        <li>The coding-history analogy assumes AI is like past abstraction shifts, which is not argued.</li>
+        <li>Automatic captions; they may contain errors. Quotes were checked word for word against them. The summary and verdict are the model’s reading and are not verified.</li>
+      </ul>
+      <p class="brief-foot">Brief written by ytmd for Mac (Deep notes, through Claude Code) on 2026-12-13, from the full captions.</p>
+    </section>
+
+    <nav class="next" aria-label="More briefs">
+      <a href="../6_BcCthVvb8/"><span>Previous</span><strong>Shrink context without losing it</strong></a>
+      <a href="../0NE89Nzfk20/"><span>Next</span><strong>Make verification your team’s core skill</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>

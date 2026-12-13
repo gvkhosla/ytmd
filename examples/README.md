@@ -1,29 +1,17 @@
 # From a video to something useful
 
-ytmd supplies source evidence. Your existing agent explains and adapts it.
+## The library on the website
 
-## Seven real starting points
+The [website](https://gvkhosla.github.io/ytmd/) has one-pagers for 30 popular talks on AI,
+building with agents, work, and companies, plus one featured episode. ytmd for Mac wrote each
+brief (Deep notes, through Claude Code) from the video's full captions. Every quote shown was
+checked word for word against the captions, by the app and again by `tools/collect_briefs.py`.
 
-The [website](https://gvkhosla.github.io/ytmd/) shows each video’s short result,
-expandable three-step plan, exact caption excerpts, timestamp links, and reading coverage.
-The curated source is [videos.json](videos.json). These are adaptations from selected
-passages, not measured agent outcomes, endorsements, or full-video reviews.
+- [`library.json`](library.json): the hand-written part, with the task and three steps for
+  each video. Steps are our adaptations, not the speaker's instructions.
+- [`library-briefs.json`](library-briefs.json): generated metadata, chapters and briefs.
 
-| Latest episode | Task |
-| --- | --- |
-| [GM — Mikkel Malmberg, GitHub Next](https://www.youtube.com/watch?v=p8Ojkk2AL6s) | Handle AI-written PRs without reading the slop |
-
-| Technical | Task |
-| --- | --- |
-| [Barry Zhang — effective agents](https://www.youtube.com/watch?v=D7_ipDqhtwk) | Simplify my agent architecture |
-| [OpenAI’s Arrakis sandbox talk](https://www.youtube.com/watch?v=wsFd22SL1s8) | Choose my agent’s sandbox |
-| [LangChain × Manus — context engineering](https://www.youtube.com/watch?v=6_BcCthVvb8) | Shrink context without losing it |
-
-| Business | Task |
-| --- | --- |
-| [Patrick Collison on Dwarkesh](https://www.youtube.com/watch?v=WU-lBOAS1VQ) | Stop relitigating team decisions |
-| [Miles Grimshaw on Dialectic](https://www.youtube.com/watch?v=MZ14rrkHVbg) | Stress-test our startup’s moat |
-| [Brian Chesky on Invest Like the Best](https://www.youtube.com/watch?v=eURcW5_uS60) | Make onboarding worth remembering |
+See [docs/WEBSITE.md](../docs/WEBSITE.md) to add a video.
 
 Research across several saved videos:
 

@@ -2,105 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a">
-  <meta name="color-scheme" content="light dark">
-  <script src="../theme.js?v=0.7.0-mac-preview"></script>
-  <title>ytmd for Mac — Know what’s worth watching</title>
-  <meta name="description" content="Follow up to 12 YouTube channels and get a daily digest of their new uploads: watch, skim from a timestamp, or skip, with a one-line gist. Open a video to read its brief and watch from the key moment.">
-  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/mac/">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="ytmd for Mac — Know what’s worth watching">
-  <meta property="og:description" content="A quiet daily digest of the YouTube channels you learn from, with briefs written through your ChatGPT or Claude subscription, or your own API key. Every quote is checked against the captions.">
-  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/mac/">
-  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/mac/shots/brief-light.webp">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-  <link rel="stylesheet" href="../style.css?v=0.7.0-first-use1">
-  <link rel="stylesheet" href="./mac.css?v=3">
+  <title>ytmd for Mac</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/">
+  <meta http-equiv="refresh" content="0; url=../">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header page-width">
-    <a class="brand" href="../" aria-label="ytmd home"><img class="brand-light" src="../assets/wordmark.svg" width="94" height="29" alt=""><img class="brand-dark" src="../assets/wordmark-dark.svg" width="94" height="29" alt=""></a>
-    <nav class="header-actions" aria-label="Site">
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/>
-          <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>
-        </svg>
-      </button>
-      <a href="../">CLI &amp; skill</a>
-    </nav>
-  </header>
-
-  <main id="main">
-    <section class="mac-hero page-width" aria-labelledby="mac-title">
-      <h1 id="mac-title">Know what’s worth watching.</h1>
-      <p class="mac-lede">Follow up to 12 channels you learn from. Every new upload arrives with a verdict — watch, skim from a timestamp, or skip — and a one-line gist. Open one to read its brief and watch the part that matters, right in the app.</p>
-      <div class="mac-actions">
-        <a class="button" href="https://github.com/gvkhosla/ytmd/releases/latest">Download for Mac</a>
-        <a class="mac-source" href="https://github.com/gvkhosla/ytmd/tree/main/mac">View source</a>
-      </div>
-      <p class="mac-requirements">Free · macOS 14+ · Apple silicon · yt-dlp included · Not notarized</p>
-    </section>
-
-    <figure class="mac-shot page-width">
-      <img class="shot-light" src="./shots/brief-light.webp" width="1600" height="1110" alt="ytmd for Mac showing Why Bots are Hot: the video playing in the app, the verdict ‘Skim from 16:55, worth 13 min’, a one-line gist and summary, and a column of key moments and the transcript.">
-      <img class="shot-dark" src="./shots/brief-dark.webp" width="1600" height="1110" alt="ytmd for Mac in dark mode showing a brief of a Thrive Capital interview, with the in-app player, a verdict, a gist, and timestamped key moments.">
-    </figure>
-
-    <section class="mac-points page-width" aria-labelledby="points-title">
-      <h2 id="points-title" class="visually-hidden">What you get</h2>
-      <ul class="mac-grid" role="list">
-        <li>
-          <h3>Briefs you can check</h3>
-          <p>Every key moment comes with a short quote. ytmd looks for it word for word in the saved captions and tells you if it isn’t there. Click any timestamp to watch from that second.</p>
-        </li>
-        <li>
-          <h3>Your ChatGPT or Claude subscription</h3>
-          <p>Briefs are written through Codex or Claude Code, signed in with their own login and with their tools switched off; ytmd never sees your sign-in. No subscription? Paste an Anthropic or OpenAI API key; it stays in your Keychain. No ytmd account.</p>
-        </li>
-        <li>
-          <h3>Watch the part that matters</h3>
-          <p>The video plays in the app next to its brief. Click a key moment to jump there; the transcript follows along. Everything you save is searchable offline.</p>
-        </li>
-      </ul>
-    </section>
-
-    <section class="mac-gallery page-width" aria-labelledby="gallery-title">
-      <h2 id="gallery-title">A digest, not a feed</h2>
-      <p class="mac-sub">Paste an @handle or any video link to follow a channel, or start with one of the suggested channels on the empty Inbox. New uploads are briefed in the background, so the Inbox tells you what’s worth your time this week and how long it’ll take.</p>
-      <figure class="mac-shot">
-        <img src="./shots/inbox-light.webp" width="1600" height="1033" loading="lazy" alt="The ytmd Inbox as a digest: ‘3 worth your time · 47 min this week’, then uploads grouped by day, each with a verdict like ‘Skim 21:38’, a one-line gist, and how many minutes are worth watching.">
-      </figure>
-      <h2 class="mac-second">Search everything you’ve saved</h2>
-      <p class="mac-sub">Type in the toolbar to search titles and every caption at once. Results show the moment, the video, and the words around your match.</p>
-      <figure class="mac-shot">
-        <img src="./shots/search-light.webp" width="1600" height="1033" loading="lazy" alt="Search results for ‘attention’ across a saved library, each with a thumbnail, timestamp, video title, and the matching sentence with the word in bold.">
-      </figure>
-    </section>
-
-    <section class="mac-details page-width" aria-labelledby="preview-title">
-      <h2 id="preview-title">What to know about the preview</h2>
-      <ul role="list">
-        <li>Videos need captions. The app includes <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> to save them; it doesn’t update it, so you can point Settings at your own copy. ytmd never downloads audio or transcribes.</li>
-        <li>Works with your ChatGPT or Claude subscription (through Codex or Claude Code, signed in with their own login). An Anthropic or OpenAI API key, or Pi, works as a fallback; with a key, the captions of each video you brief are sent to that provider. Without any, the digest still works, just without verdicts.</li>
-        <li>The ytmd CLI and agent skill come with the app as an optional extra. Set them up from Settings → Advanced → Coding agents; the app never edits your shell profile.</li>
-        <li>A brief is your agent’s reading of the captions. Quotes are checked; interpretations aren’t. Long podcasts are cut at about 45,000 tokens and the brief says so.</li>
-        <li>No Google sign-in or watch-history import. Captions, briefs and Markdown stay in <code>~/ytmd</code> on your Mac.</li>
-        <li>The download isn’t notarized yet. If macOS blocks it, right-click the app and choose Open, or <a href="https://github.com/gvkhosla/ytmd/tree/main/mac#readme">build it from source</a>.</li>
-      </ul>
-    </section>
-  </main>
-
-  <footer class="site-footer page-width">
-    <nav aria-label="More about ytmd">
-      <a href="../">ytmd home</a>
-      <a href="../llms.txt">Agent guide</a>
-    </nav>
-    <a href="https://github.com/gvkhosla/ytmd/blob/main/LICENSE">MIT licensed</a>
-  </footer>
+  <p>ytmd for Mac now lives on the <a href="../">ytmd home page</a>.</p>
 </body>
 </html>

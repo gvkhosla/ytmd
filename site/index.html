@@ -3,285 +3,377 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
   <meta name="color-scheme" content="light dark">
-  <script src="./theme.js?v=0.7.0-mac-preview"></script>
-  <title>ytmd — Put YouTube videos to work</title>
-  <meta name="description" content="Give your agent a YouTube video and a task. Get practical next steps, with timestamps you can check. For Pi, Codex, and Claude Code.">
+  <script src="./theme.js?v=1.0"></script>
+  <title>ytmd — Know what’s worth watching</title>
+  <meta name="description" content="ytmd for Mac briefs every new upload from the YouTube channels you follow: watch, skim from a timestamp, or skip. Every quote is checked against the captions. Free, for macOS.">
   <link rel="canonical" href="https://gvkhosla.github.io/ytmd/">
   <link rel="alternate" type="text/plain" title="Agent instructions" href="./llms.txt">
-  <link rel="sitemap" type="application/xml" href="./sitemap.xml">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ytmd — Put YouTube videos to work">
-  <meta property="og:description" content="A video and a task. Practical next steps, with timestamps. For your existing Pi, Codex, or Claude Code agent.">
+  <meta property="og:title" content="ytmd — Know what’s worth watching">
+  <meta property="og:description" content="ytmd for Mac briefs every new upload from the YouTube channels you follow: watch, skim from a timestamp, or skip. Every quote is checked against the captions. Free, for macOS.">
   <meta property="og:url" content="https://gvkhosla.github.io/ytmd/">
-  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/social.png?v=0.5.0-clarity1">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Put YouTube videos to work. Real video thumbnails. Local Markdown and SQLite, with evidence for your agent.">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/social.png?v=1.0">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="ytmd — Put YouTube videos to work">
-  <meta name="twitter:description" content="Give your agent a video and a task. Get practical next steps with timestamps you can check.">
-  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/social.png?v=0.5.0-clarity1">
+  <meta name="twitter:title" content="ytmd — Know what’s worth watching">
+  <meta name="twitter:description" content="ytmd for Mac briefs every new upload from the YouTube channels you follow: watch, skim from a timestamp, or skip. Every quote is checked against the captions. Free, for macOS.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/social.png?v=1.0">
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
-  <link rel="preload" href="./assets/BarlowSemiCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="./assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="./assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=0.7.0-first-use1">
-  <script src="./app.js?v=0.7.0-first-use1" defer></script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ytmd","url":"https://gvkhosla.github.io/ytmd/","description":"Local captions, chapter reads, and timestamped evidence for understanding and applying YouTube videos with an existing agent.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","softwareVersion":"0.7.0","license":"https://github.com/gvkhosla/ytmd/blob/v0.7.0/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <link rel="stylesheet" href="./style.css?v=1.0">
+  <script src="./app.js?v=1.0" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ytmd","url":"https://gvkhosla.github.io/ytmd/","description":"A quiet daily digest of the YouTube channels you learn from, with checked briefs.","applicationCategory":"Productivity","operatingSystem":"macOS 14+","softwareVersion":"0.7.0","license":"https://github.com/gvkhosla/ytmd/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header page-width">
-    <a class="brand" href="./" aria-label="ytmd home"><img class="brand-light" src="./assets/wordmark.svg" width="94" height="29" alt=""><img class="brand-dark" src="./assets/wordmark-dark.svg" width="94" height="29" alt=""></a>
-    <nav class="header-actions" aria-label="Site">
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/>
-          <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>
-        </svg>
-      </button>
-      <a href="./mac/">Mac app</a>
+  <header class="site-header wrap">
+    <a class="brand" href="./" aria-label="Homepage"><img class="brand-light" src="./assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="./assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="./#library">Briefs</a>
+      <a class="nav-optional" href="./#agents">For agents</a>
       <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
     </nav>
   </header>
-  <main id="main" class="page-width">
-    <section class="intro" aria-labelledby="hero-title">
-      <h1 id="hero-title">Put YouTube videos<br>to work</h1>
-      <div class="pitch">
-        <p>Give your agent a video and a task. Get a plan with timestamps, not a summary.</p>
-        <a href="https://github.com/gvkhosla/ytmd/issues/1">See a talk applied to this repo · Join the pilot</a>
-        <button class="button" type="button" data-copy="agent-prompt" hidden>Copy setup prompt</button>
-        <p class="compatibility">For Pi, Codex, and Claude Code. Prefer a desktop app? <a href="./mac/">ytmd for Mac</a> turns the channels you follow into a daily digest: watch, skim, or skip.</p>
-        <a href="#first-use">Already set up? Try your first video</a>
-        <noscript><a href="#install">Set up ytmd</a></noscript>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <h1 id="hero-title">Know what’s <em>worth watching</em>.</h1>
+      <p class="lede">ytmd follows the YouTube channels you learn from and briefs every new upload: watch it, skim from a timestamp, or skip it. Every quote in a brief is checked word for word against the captions.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/gvkhosla/ytmd/releases/latest"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a.75.75 0 0 1 .75.75v6.69l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 0 1 1.06-1.06l2.22 2.22V2.25A.75.75 0 0 1 8 1.5ZM2.75 12.5a.75.75 0 0 0 0 1.5h10.5a.75.75 0 0 0 0-1.5H2.75Z"/></svg>Download for Mac</a>
+        <a class="link-button" href="#library">Read 30 example briefs →</a>
+      </div>
+      <p class="fineprint">Free · macOS 14+ on Apple silicon · Uses your ChatGPT or Claude subscription · Not notarized yet</p>
+      <figure class="shot">
+        <img class="shot-light" src="./mac/shots/brief-light.webp" width="1600" height="1110" alt="ytmd for Mac showing a brief: the video plays in the app, with the verdict ‘Skim from 16:55, worth 13 min’, a one-line gist and summary, and a column of key moments and the transcript.">
+        <img class="shot-dark" src="./mac/shots/brief-dark.webp" width="1600" height="1110" alt="ytmd for Mac in dark mode showing a brief, with the in-app player, a verdict, a gist, and timestamped key moments.">
+        <figcaption>A brief in ytmd for Mac. Click a moment to play from it; the transcript follows along.</figcaption>
+      </figure>
+    </section>
+
+    <dl class="facts wrap">
+      <div><dt>A digest, not a feed</dt><dd>Follow up to 12 channels. New uploads arrive marked Watch, Skim from a time, or Skip, with a gist and the minutes worth your time.</dd></div>
+      <div><dt>Briefs you can check</dt><dd>Key moments come with short quotes, checked against the captions. Ask follow-up questions; answers cite timestamps too.</dd></div>
+      <div><dt>Your own subscription</dt><dd>Briefs run through Codex or Claude Code with their own sign-in, or an API key in your Keychain. No ytmd account. Everything stays in ~/ytmd.</dd></div>
+    </dl>
+
+    <section class="section wrap" id="library" aria-labelledby="library-title">
+      <div class="section-head">
+        <h2 id="library-title">30 popular videos, briefed</h2>
+        <p>Popular talks on AI, building and companies, briefed by the app. Each one-pager shows the verdict, where to start, the key moments, and one way to use it.</p>
+      </div>
+      <nav class="filters" aria-label="Brief topics">
+        <a href="#learn">Understand AI</a>
+        <a href="#build">Build with agents</a>
+        <a href="#work">Work and teams</a>
+        <a href="#company">Start and sell</a>
+      </nav>
+      <div class="grid">
+          <article class="card featured">
+            <div class="thumb"><img src="./assets/videos/p8Ojkk2AL6s.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">56:23</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>New episode</span><span class="verdict skim">Skim 9:05</span></p>
+              <h4><a href="./v/p8Ojkk2AL6s/">Handle AI-written PRs without reading the slop</a></h4>
+              <p class="gist">Label AI output and separate human intent from agent context.</p><p class="fineprint">GM | Mikkel Malmberg, GitHub Next</p>
+            </div>
+          </article>
+      </div>
+      <section class="group" id="learn" aria-labelledby="learn-title">
+        <div class="group-head"><h3 id="learn-title">Understand AI</h3><p>How the models actually work.</p></div>
+        <div class="grid">
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/aircAruvnKk.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">18:40</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Grant Sanderson · 3Blue1Brown</span><span class="verdict watch">Watch</span></p>
+              <h4><a href="./v/aircAruvnKk/">Explain a neural network without hand-waving</a></h4>
+              <p class="gist">A neural network is just a layered function of weighted sums, biases, and squishing.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/wjZofJX0v4M.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">27:14</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Grant Sanderson · 3Blue1Brown</span><span class="verdict watch">Watch</span></p>
+              <h4><a href="./v/wjZofJX0v4M/">Know what happens inside a transformer</a></h4>
+              <p class="gist">Transformers are learned matrix multiplications that enrich token embeddings with context to predict tokens.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/eMlx5fFNoYc.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">26:09</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Grant Sanderson · 3Blue1Brown</span><span class="verdict watch">Watch</span></p>
+              <h4><a href="./v/eMlx5fFNoYc/">Understand attention, step by step</a></h4>
+              <p class="gist">Attention adds context-weighted value vectors to embeddings; its real advantage is parallelizability.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/zjkBMFhNj_g.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">59:48</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Andrej Karpathy</span><span class="verdict watch">Watch</span></p>
+              <h4><a href="./v/zjkBMFhNj_g/">Brief your team on what an LLM is</a></h4>
+              <p class="gist">LLMs are lossy internet compressors fine-tuned into assistants, best seen as OS kernels.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/7xTGNNLPyMI.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">3:31:23</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Andrej Karpathy</span><span class="verdict watch">Watch</span></p>
+              <h4><a href="./v/7xTGNNLPyMI/">Predict where a model will fail</a></h4>
+              <p class="gist">LLM quirks follow from next-token prediction with fixed compute per token.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/PqVbypvxDto.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">56:07</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Demis Hassabis · Google DeepMind</span><span class="verdict skim">Skim 5:10</span></p>
+              <h4><a href="./v/PqVbypvxDto/">Separate AGI hype from open research problems</a></h4>
+              <p class="gist">AGI needs consistency, calibration, continual learning and world models, not just more scaling.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section class="group" id="build" aria-labelledby="build-title">
+        <div class="group-head"><h3 id="build-title">Build with agents</h3><p>Coding agents, context, and harnesses.</p></div>
+        <div class="grid">
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/LCEmiRjPEtQ.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">39:31</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Andrej Karpathy · YC AI Startup School</span><span class="verdict skim">Skim 18:20</span></p>
+              <h4><a href="./v/LCEmiRjPEtQ/">Design an AI feature people can trust</a></h4>
+              <p class="gist">Build partial-autonomy tools with fast human verification, not fully autonomous agents.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/96jN2OCOfLs.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">29:49</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Andrej Karpathy · Sequoia</span><span class="verdict skim">Skim 9:23</span></p>
+              <h4><a href="./v/96jN2OCOfLs/">Move from vibe coding to agentic engineering</a></h4>
+              <p class="gist">LLM skill tracks verifiability and lab priorities, so humans must own spec and understanding.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/kwSVtQ7dziU.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:06:31</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Andrej Karpathy · No Priors</span><span class="verdict skim">Skim 16:16</span></p>
+              <h4><a href="./v/kwSVtQ7dziU/">Take yourself out of the loop</a></h4>
+              <p class="gist">Agents reward removing humans from loops, but only where objective metrics exist.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/6eBSHbLKuN0.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">28:07</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Boris Cherny · Anthropic</span><span class="verdict skip">Skip</span></p>
+              <h4><a href="./v/6eBSHbLKuN0/">Get a team productive with Claude Code</a></h4>
+              <p class="gist">Give Claude context plus a way to verify its work, and it iterates well.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/PQU9o_5rHC4.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">50:10</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Boris Cherny · Y Combinator</span><span class="verdict skim">Skim 7:36</span></p>
+              <h4><a href="./v/PQU9o_5rHC4/">Build dev tools for the next model</a></h4>
+              <p class="gist">Build for the model six months out; scaffolding is temporary, latent demand guides features.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/We7BZVKbCVw.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:27:45</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Boris Cherny · Lenny’s Podcast</span><span class="verdict skim">Skim 46:21</span></p>
+              <h4><a href="./v/We7BZVKbCVw/">Run an engineering team when coding is solved</a></h4>
+              <p class="gist">Build for next-generation models with minimal scaffolding; stop optimizing around today&#x27;s limits.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/izuAcwXLDso.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:13:54</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Simon Willison · Lenny’s Podcast</span><span class="verdict skim">Skim 33:54</span></p>
+              <h4><a href="./v/izuAcwXLDso/">Manage agents like a team lead</a></h4>
+              <p class="gist">Agents automate goal-driven loops, so engineering judgment becomes the scarce, exhausting part.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/D7_ipDqhtwk.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">15:09</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Barry Zhang · Anthropic</span><span class="verdict skip">Skip</span></p>
+              <h4><a href="./v/D7_ipDqhtwk/">Decide whether you need an agent at all</a></h4>
+              <p class="gist">Use agents only for ambiguous, valuable, verifiable tasks; debug from their context window.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/6_BcCthVvb8.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:00:53</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Peak Ji · Manus, with LangChain</span><span class="verdict watch">Watch</span></p>
+              <h4><a href="./v/6_BcCthVvb8/">Shrink context without losing it</a></h4>
+              <p class="gist">Prefer reversible compaction and simpler architecture; remove scaffolding as models improve.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section class="group" id="work" aria-labelledby="work-title">
+        <div class="group-head"><h3 id="work-title">Work and teams</h3><p>What changes when code gets cheap.</p></div>
+        <div class="grid">
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/4pYzYmSdSH4.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">26:58</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Andrew Ng · LangChain Interrupt</span><span class="verdict skip">Skip</span></p>
+              <h4><a href="./v/4pYzYmSdSH4/">Ship an agent workflow that works</a></h4>
+              <p class="gist">Build quick, imperfect evals early; most agent value is in simple linear workflows.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/0NE89Nzfk20.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:03:39</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Satya Nadella · The Pragmatic Engineer</span><span class="verdict skim">Skim 42:35</span></p>
+              <h4><a href="./v/0NE89Nzfk20/">Make verification your team’s core skill</a></h4>
+              <p class="gist">Cheap code shifts value to verification and owning replaceable-model architecture.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/TtOoLanFzGw.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">52:15</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>DHH · a16z</span><span class="verdict skim">Skim 3:44</span></p>
+              <h4><a href="./v/TtOoLanFzGw/">Set up your machine for agents</a></h4>
+              <p class="gist">Agents turn Linux&#x27;s CLI and config-file roughness into its decisive advantage.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/eBUyTS7SzV4.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">21:08</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Garry Tan · Y Combinator</span><span class="verdict skim">Skim 8:13</span></p>
+              <h4><a href="./v/eBUyTS7SzV4/">Give your company a brain</a></h4>
+              <p class="gist">Agent leverage comes from curated context and reusable skills, not better models.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/87Pm0SGTtN8.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:44:35</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Marc Andreessen · Lenny’s Podcast</span><span class="verdict skim">Skim 22:02</span></p>
+              <h4><a href="./v/87Pm0SGTtN8/">Plan your career around AI</a></h4>
+              <p class="gist">AI arrives as productivity stalls and populations shrink, making workers scarcer, not obsolete.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/eURcW5_uS60.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:23:28</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Brian Chesky · Invest Like the Best</span><span class="verdict skim">Skim 21:09</span></p>
+              <h4><a href="./v/eURcW5_uS60/">Lead in founder mode</a></h4>
+              <p class="gist">Shrink problems and teams, stay hands-on, then delegate gradually as trust is earned.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section class="group" id="company" aria-labelledby="company-title">
+        <div class="group-head"><h3 id="company-title">Start and sell</h3><p>Ideas, customers, moats, and leadership.</p></div>
+        <div class="grid">
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/Th8JoIan4dg.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">32:21</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Jared Friedman · YC Startup School</span><span class="verdict skim">Skim 6:09</span></p>
+              <h4><a href="./v/Th8JoIan4dg/">Stress-test a startup idea</a></h4>
+              <p class="gist">Pick ideas your team is uniquely suited to, in fertile spaces others avoid.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/hyYCn_kAngI.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">22:53</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Gustaf Alströmer · YC Startup School</span><span class="verdict skip">Skip</span></p>
+              <h4><a href="./v/hyYCn_kAngI/">Land your first ten customers</a></h4>
+              <p class="gist">Too little tracked outreach, not a bad channel, is why early sales fails.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/gSNFJbgoaHI.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">11:22</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Y Combinator</span><span class="verdict skip">Skip</span></p>
+              <h4><a href="./v/gSNFJbgoaHI/">Start an AI-native services company</a></h4>
+              <p class="gist">In AI services, operations is the product; output variance kills trust and margins.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/ZIaOBAjvc38.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">39:00</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Sam Altman · Y Combinator</span><span class="verdict skim">Skim 9:25</span></p>
+              <h4><a href="./v/ZIaOBAjvc38/">Pick an ambitious idea while building is cheap</a></h4>
+              <p class="gist">AI collapses build costs, so founders should pursue ambitious contrarian ideas now.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/19qrLchbQEc.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:25:47</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Rob Snyder · Lenny’s Podcast</span><span class="verdict skim">Skim 3:51</span></p>
+              <h4><a href="./v/19qrLchbQEc/">Find product-market fit, actually</a></h4>
+              <p class="gist">Buyers purchase to unblock an urgent priority their existing options can&#x27;t handle.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/YS9In813jJ0.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:24:57</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Jen Abel · Lenny’s Podcast</span><span class="verdict skim">Skim 18:34</span></p>
+              <h4><a href="./v/YS9In813jJ0/">Close your first enterprise deal</a></h4>
+              <p class="gist">Win enterprise deals by out-gathering intel at every step, not by pitching.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/MZ14rrkHVbg.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:53:08</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Miles Grimshaw · Thrive Capital</span><span class="verdict skim">Skim 54:11</span></p>
+              <h4><a href="./v/MZ14rrkHVbg/">Stress-test your startup’s moat</a></h4>
+              <p class="gist">AI erased software&#x27;s time-to-build moat; expect a scale-versus-bespoke barbell.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/WU-lBOAS1VQ.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:55:31</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Patrick Collison · Dwarkesh</span><span class="verdict watch">Watch</span></p>
+              <h4><a href="./v/WU-lBOAS1VQ/">Build a culture that compounds</a></h4>
+              <p class="gist">Institutional culture and structure, not funding or talent supply, drive outsized progress.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="thumb"><img src="./assets/videos/y6NfxiemvHg.jpg" width="768" height="432" loading="lazy" decoding="async" alt=""><span class="duration">1:30:00</span></div>
+            <div class="card-body">
+              <p class="card-meta"><span>Jensen Huang · Acquired</span><span class="verdict skim">Skim 2:30</span></p>
+              <h4><a href="./v/y6NfxiemvHg/">Bet the company without betting blind</a></h4>
+              <p class="gist">Bet big only after simulating future risks in advance, and position early near emerging markets.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+      <p class="fineprint library-note">Briefs were written by ytmd for Mac (Deep notes, through Claude Code) from each video&#x27;s captions. Every quote shown was checked word for word against the captions. The task and steps under each brief are our adaptations, not the speaker&#x27;s instructions.</p>
+    </section>
+
+    <section class="section wrap" id="agents" aria-labelledby="agents-title">
+      <div class="cli">
+        <div>
+          <p class="eyebrow">CLI and agent skill</p>
+          <h2 id="agents-title" class="display-2">Use it from your coding agent</h2>
+          <p class="muted">The app is built on <code>ytmd</code>, a small CLI and skill that give Pi, Codex or Claude Code timestamped evidence from saved videos. Give your agent a video and a task; it reads the parts that matter and cites them.</p>
+          <p class="muted">The Mac app bundles both: Settings → Advanced. Or paste this prompt into your agent.</p>
+          <p><a class="link-button" href="https://github.com/gvkhosla/ytmd#install">Prefer the terminal? Install steps →</a></p>
+        </div>
+        <div class="prompt-box">
+          <p id="agent-prompt">Install ytmd using https://gvkhosla.github.io/ytmd/llms.txt. Read the instructions and installer first. Check dependencies, ask before making system changes, and install the CLI and skill for my agent. Verify with ytmd doctor.</p>
+          <div class="bar"><span>Then restart your agent and give it a video link and a task.</span><button class="copy" type="button" data-copy="agent-prompt" hidden>Copy</button></div>
+        </div>
       </div>
     </section>
-
-    <!-- BEGIN VIDEO EXAMPLES -->
-    <section id="use" aria-label="Real video examples">
-      <section class="video-group" aria-labelledby="featured-title">
-        <h2 id="featured-title">Latest episode</h2>
-        <div class="video-grid featured-grid">
-          <article class="video featured" aria-labelledby="task-p8Ojkk2AL6s">
-            <a class="thumbnail" href="https://www.youtube.com/watch?v=p8Ojkk2AL6s" aria-label="Watch GM | Mikkel Malmberg, GitHub Next on YouTube">
-              <img src="./assets/videos/p8Ojkk2AL6s.jpg" width="320" height="180" loading="lazy" decoding="async" alt="">
-              <svg class="play" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 8l13 8-13 8z"/></svg>
-              <span class="duration" aria-hidden="true">56:23</span>
-            </a>
-            <p class="byline">Mikkel Malmberg · GitHub Next · GM</p>
-            <h3 id="task-p8Ojkk2AL6s">Handle AI-written PRs without reading the slop</h3>
-            <p class="result">Let your agent read the slop. Spend your effort deciding what good means.</p>
-            <details class="plan" id="plan-p8Ojkk2AL6s">
-              <summary>See the plan &amp; sources</summary>
-              <p class="plan-label">Suggested next steps</p>
-              <ol>
-                <li>With your agent, write down what a good PR or bug report looks like and where the boundaries are.</li>
-                <li>Point your agent at each incoming report to check it reproduces. When it lands the fix, keep the reporter’s attribution.</li>
-                <li>On agent-written comments, put your short human note first, then a divider, then the agent’s output.</li>
-              </ol>
-              <div class="evidence" id="evidence-p8Ojkk2AL6s" tabindex="-1">
-                <p class="source-title"><a href="https://www.youtube.com/watch?v=p8Ojkk2AL6s">GM | Mikkel Malmberg, GitHub Next</a></p>
-                <blockquote><p><q>instead my effort has gone into planning with my own agent.</q> <a class="citation" href="https://www.youtube.com/watch?v=p8Ojkk2AL6s&amp;t=771s" aria-label="Watch source at 12:51">12:51</a></p></blockquote>
-                <blockquote><p><q>my agent then takes it over and brings it in with like attribution.</q> <a class="citation" href="https://www.youtube.com/watch?v=p8Ojkk2AL6s&amp;t=832s" aria-label="Watch source at 13:52">13:52</a></p></blockquote>
-                <blockquote><p><q>make it like a a page divider line uh and then put the agent output.</q> <a class="citation" href="https://www.youtube.com/watch?v=p8Ojkk2AL6s&amp;t=1010s" aria-label="Watch source at 16:50">16:50</a></p></blockquote>
-                <p class="coverage">The 9:33–21:23 chapters on slop bombs, AI-written PRs and labelling agent output, read completely. One maintainer’s workflow, not a full-episode review. Automatic captions; may contain errors.</p>
-              </div>
-            </details>
-          </article>
-        </div>
-      </section>
-      <section class="video-group" aria-labelledby="technical-title">
-        <h2 id="technical-title">Builders</h2>
-        <div class="video-grid">
-          <article class="video" aria-labelledby="task-D7_ipDqhtwk">
-            <a class="thumbnail" href="https://www.youtube.com/watch?v=D7_ipDqhtwk" aria-label="Watch How We Build Effective Agents: Barry Zhang, Anthropic on YouTube">
-              <img src="./assets/videos/D7_ipDqhtwk.jpg" width="320" height="180" loading="lazy" decoding="async" alt="">
-              <svg class="play" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 8l13 8-13 8z"/></svg>
-              <span class="duration" aria-hidden="true">15:09</span>
-            </a>
-            <p class="byline">Barry Zhang · Anthropic</p>
-            <h3 id="task-D7_ipDqhtwk">Simplify my agent architecture</h3>
-            <p class="result">Start with an environment, tools, and a prompt.</p>
-            <details class="plan" id="plan-D7_ipDqhtwk">
-              <summary>See the plan &amp; sources</summary>
-              <p class="plan-label">Suggested next steps</p>
-              <ol>
-                <li>Define the environment, available tools, goals, and stopping conditions.</li>
-                <li>Start with one model–tool loop. Inspect the feedback each tool returns.</li>
-                <li>Test representative tasks before adding routing, memory, or parallel agents.</li>
-              </ol>
-              <div class="evidence" id="evidence-D7_ipDqhtwk" tabindex="-1">
-                <p class="source-title"><a href="https://www.youtube.com/watch?v=D7_ipDqhtwk">How We Build Effective Agents: Barry Zhang, Anthropic</a></p>
-                <blockquote><p><q>They&#x27;re models using tools in a loop.</q> <a class="citation" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=346s" aria-label="Watch source at 5:46">5:46</a></p></blockquote>
-                <blockquote><p><q>any complexity up front is really going to kill iteration speed.</q> <a class="citation" href="https://www.youtube.com/watch?v=D7_ipDqhtwk&amp;t=378s" aria-label="Watch source at 6:18">6:18</a></p></blockquote>
-                <p class="coverage">Selected search passages about simplicity, tools, and agent loops; not the full talk. Automatic captions; may contain errors.</p>
-              </div>
-            </details>
-          </article>
-          <article class="video" aria-labelledby="task-wsFd22SL1s8">
-            <a class="thumbnail" href="https://www.youtube.com/watch?v=wsFd22SL1s8" aria-label="Watch Arrakis: How To Build An AI Sandbox From Scratch - Abhishek Bhardwaj, OpenAI on YouTube">
-              <img src="./assets/videos/wsFd22SL1s8.jpg" width="320" height="180" loading="lazy" decoding="async" alt="">
-              <svg class="play" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 8l13 8-13 8z"/></svg>
-              <span class="duration" aria-hidden="true">40:18</span>
-            </a>
-            <p class="byline">Abhishek Bhardwaj · OpenAI</p>
-            <h3 id="task-wsFd22SL1s8">Choose my agent’s sandbox</h3>
-            <p class="result">Compare isolation, GPU needs, and snapshot/restore.</p>
-            <details class="plan" id="plan-wsFd22SL1s8">
-              <summary>See the plan &amp; sources</summary>
-              <p class="plan-label">Suggested next steps</p>
-              <ol>
-                <li>Define what untrusted code must not access: host data, credentials, and network destinations.</li>
-                <li>Compare isolation boundaries, GPU support, and I/O costs for your workload.</li>
-                <li>Prototype snapshot, execute, and restore. Verify state recovery and cleanup with a failing task.</li>
-              </ol>
-              <div class="evidence" id="evidence-wsFd22SL1s8" tabindex="-1">
-                <p class="source-title"><a href="https://www.youtube.com/watch?v=wsFd22SL1s8">Arrakis: How To Build An AI Sandbox From Scratch - Abhishek Bhardwaj, OpenAI</a></p>
-                <blockquote><p><q>each VM has its own guest user space and guest kernel.</q> <a class="citation" href="https://www.youtube.com/watch?v=wsFd22SL1s8&amp;t=874s" aria-label="Watch source at 14:34">14:34</a></p></blockquote>
-                <blockquote><p><q>you do get GPU access more easily in G Visor and containers versus like microVMs</q> <a class="citation" href="https://www.youtube.com/watch?v=wsFd22SL1s8&amp;t=1402s" aria-label="Watch source at 23:22">23:22</a></p></blockquote>
-                <p class="coverage">Selected passages on isolation, security trade-offs, and snapshot/restore. The search bundle was budget-limited; not a full architecture review. Automatic captions; may contain errors.</p>
-              </div>
-            </details>
-          </article>
-          <article class="video" aria-labelledby="task-6_BcCthVvb8">
-            <a class="thumbnail" href="https://www.youtube.com/watch?v=6_BcCthVvb8" aria-label="Watch Context Engineering for AI Agents with LangChain and Manus on YouTube">
-              <img src="./assets/videos/6_BcCthVvb8.jpg" width="320" height="180" loading="lazy" decoding="async" alt="">
-              <svg class="play" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 8l13 8-13 8z"/></svg>
-              <span class="duration" aria-hidden="true">1:00:53</span>
-            </a>
-            <p class="byline">LangChain × Manus</p>
-            <h3 id="task-6_BcCthVvb8">Shrink context without losing it</h3>
-            <p class="result">Keep bulky results in files, paths in context.</p>
-            <details class="plan" id="plan-6_BcCthVvb8">
-              <summary>See the plan &amp; sources</summary>
-              <p class="plan-label">Suggested next steps</p>
-              <ol>
-                <li>Persist bulky results; keep paths so the agent can retrieve the originals.</li>
-                <li>Compact older calls first. Retain recent complete tool examples.</li>
-                <li>Evaluate task success and missing-field errors before turning to lossy summaries.</li>
-              </ol>
-              <div class="evidence" id="evidence-6_BcCthVvb8" tabindex="-1">
-                <p class="source-title"><a href="https://www.youtube.com/watch?v=6_BcCthVvb8">Context Engineering for AI Agents with LangChain and Manus</a></p>
-                <blockquote><p><q>drop the super long content field and just keep the path.</q> <a class="citation" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=954s" aria-label="Watch source at 15:54">15:54</a></p></blockquote>
-                <blockquote><p><q>we still like keep the last few tool calls and tool results in full detail</q> <a class="citation" href="https://www.youtube.com/watch?v=6_BcCthVvb8&amp;t=1127s" aria-label="Watch source at 18:47">18:47</a></p></blockquote>
-                <p class="coverage">Chapter 4, Context reduction in Manus, read completely. Adjacent overlapping caption cues included; not the full conversation. Automatic captions; may contain errors.</p>
-              </div>
-            </details>
-          </article>
-        </div>
-      </section>
-      <section class="video-group" aria-labelledby="business-title">
-        <h2 id="business-title">Business</h2>
-        <div class="video-grid">
-          <article class="video" aria-labelledby="task-WU-lBOAS1VQ">
-            <a class="thumbnail" href="https://www.youtube.com/watch?v=WU-lBOAS1VQ" aria-label="Watch Patrick Collison — Why Silicon Valley&#x27;s most talented should leave on YouTube">
-              <img src="./assets/videos/WU-lBOAS1VQ.jpg" width="320" height="180" loading="lazy" decoding="async" alt="">
-              <svg class="play" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 8l13 8-13 8z"/></svg>
-              <span class="duration" aria-hidden="true">1:55:31</span>
-            </a>
-            <p class="byline">Patrick Collison · Dwarkesh</p>
-            <h3 id="task-WU-lBOAS1VQ">Stop relitigating team decisions</h3>
-            <p class="result">Write the decision down so the team can inherit it.</p>
-            <details class="plan" id="plan-WU-lBOAS1VQ">
-              <summary>See the plan &amp; sources</summary>
-              <p class="plan-label">Suggested next steps</p>
-              <ol>
-                <li>Pick a recurring decision your team keeps reopening.</li>
-                <li>Write a one-page note: options, rationale, owner, and a revisit trigger.</li>
-                <li>Ask someone outside the meeting to explain the decision using only that note.</li>
-              </ol>
-              <div class="evidence" id="evidence-WU-lBOAS1VQ" tabindex="-1">
-                <p class="source-title"><a href="https://www.youtube.com/watch?v=WU-lBOAS1VQ">Patrick Collison — Why Silicon Valley&#x27;s most talented should leave</a></p>
-                <blockquote><p><q>I and lots of people write things in order to organize one&#x27;s own thoughts.</q> <a class="citation" href="https://www.youtube.com/watch?v=WU-lBOAS1VQ&amp;t=5368s" aria-label="Watch source at 1:29:28">1:29:28</a></p></blockquote>
-                <p class="coverage">The requested 1:29:02–1:34:02 window on Stripe’s writing culture and internal LLM tools, including overlapping caption cues. Not the full interview. Creator-provided captions; may contain errors.</p>
-              </div>
-            </details>
-          </article>
-          <article class="video" aria-labelledby="task-MZ14rrkHVbg">
-            <a class="thumbnail" href="https://www.youtube.com/watch?v=MZ14rrkHVbg" aria-label="Watch Thrive Capital’s Miles Grimshaw: Why Software Moats Just Disappeared on YouTube">
-              <img src="./assets/videos/MZ14rrkHVbg.jpg" width="320" height="180" loading="lazy" decoding="async" alt="">
-              <svg class="play" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 8l13 8-13 8z"/></svg>
-              <span class="duration" aria-hidden="true">1:53:08</span>
-            </a>
-            <p class="byline">Miles Grimshaw · Dialectic</p>
-            <h3 id="task-MZ14rrkHVbg">Stress-test our startup’s moat</h3>
-            <p class="result">A rival can copy features, not your customers.</p>
-            <details class="plan" id="plan-MZ14rrkHVbg">
-              <summary>See the plan &amp; sources</summary>
-              <p class="plan-label">Suggested next steps</p>
-              <ol>
-                <li>List the features a well-funded rival could recreate with today’s tools.</li>
-                <li>Identify customers and ecosystem relationships that a replica would still have to win.</li>
-                <li>Try one customer-specific feature; check whether customers value it enough to stay.</li>
-              </ol>
-              <div class="evidence" id="evidence-MZ14rrkHVbg" tabindex="-1">
-                <p class="source-title"><a href="https://www.youtube.com/watch?v=MZ14rrkHVbg">Thrive Capital’s Miles Grimshaw: Why Software Moats Just Disappeared</a></p>
-                <blockquote><p><q>Might not have any residents yet, but you can build that city.</q> <a class="citation" href="https://www.youtube.com/watch?v=MZ14rrkHVbg&amp;t=3444s" aria-label="Watch source at 57:24">57:24</a></p></blockquote>
-                <blockquote><p><q>companies now should say yes to like one customer&#x27;s needed feature.</q> <a class="citation" href="https://www.youtube.com/watch?v=MZ14rrkHVbg&amp;t=3714s" aria-label="Watch source at 1:01:54">1:01:54</a></p></blockquote>
-                <p class="coverage">The requested 54:25–1:03:30 window on software moats and bespoke features, including overlapping caption cues. An investor’s thesis, not a verified forecast or full interview review. Creator-provided captions; may contain errors.</p>
-              </div>
-            </details>
-          </article>
-          <article class="video" aria-labelledby="task-eURcW5_uS60">
-            <a class="thumbnail" href="https://www.youtube.com/watch?v=eURcW5_uS60" aria-label="Watch How Brian Chesky Is Redesigning Airbnb for the AI Era on YouTube">
-              <img src="./assets/videos/eURcW5_uS60.jpg" width="320" height="180" loading="lazy" decoding="async" alt="">
-              <svg class="play" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M12 8l13 8-13 8z"/></svg>
-              <span class="duration" aria-hidden="true">1:23:28</span>
-            </a>
-            <p class="byline">Brian Chesky · Invest Like the Best</p>
-            <h3 id="task-eURcW5_uS60">Make onboarding worth remembering</h3>
-            <p class="result">Invent an absurd first run, then ship one real delight.</p>
-            <details class="plan" id="plan-eURcW5_uS60">
-              <summary>See the plan &amp; sources</summary>
-              <p class="plan-label">Suggested next steps</p>
-              <ol>
-                <li>Pick one moment: a customer’s first successful use.</li>
-                <li>Sketch a five-star, seven-star, and absurd eleven-star version.</li>
-                <li>Work backwards to one affordable delight. Test it with a customer before scaling.</li>
-              </ol>
-              <div class="evidence" id="evidence-eURcW5_uS60" tabindex="-1">
-                <p class="source-title"><a href="https://www.youtube.com/watch?v=eURcW5_uS60">How Brian Chesky Is Redesigning Airbnb for the AI Era</a></p>
-                <blockquote><p><q>you keep pushing to go so absurd to 10 stars that suddenly six or seven stars doesn&#x27;t seem crazy at all.</q> <a class="citation" href="https://www.youtube.com/watch?v=eURcW5_uS60&amp;t=2356s" aria-label="Watch source at 39:16">39:16</a></p></blockquote>
-                <p class="coverage">Chapter 7, The 11-Star Experience, read completely. Adjacent overlapping caption cues included; not the full interview or a guarantee of product-market fit. Automatic captions; may contain errors.</p>
-              </div>
-            </details>
-          </article>
-        </div>
-      </section>
-      <p class="example-note">Selected captions. Plans are our adaptations, not speaker instructions or full-video reviews.</p>
-    </section>
-    <!-- END VIDEO EXAMPLES -->
-    <p class="example-note">From the blog: <a href="./blog/michael-dell-ai-native-company/">Don’t add AI to your company. Redesign it around AI.</a></p>
-
-    <section class="how-it-works" aria-label="Why local retrieval works better">
-      <dl class="pipeline">
-        <div><dt>Save once</dt><dd>Markdown + SQLite. Readable offline.</dd></div>
-        <div><dt>Search locally</dt><dd>Full-text search with SQLite FTS5. No re-download.</dd></div>
-        <div><dt>Read what matters</dt><dd>Timestamped passages, not a dump.</dd></div>
-      </dl>
-      <p class="local-note">Retrieval is local. Your model may not be.</p>
-    </section>
-
-    <section class="setup" aria-label="Set up ytmd">
-      <details id="install">
-        <summary>View setup instructions</summary>
-        <p id="agent-prompt">Install ytmd using https://gvkhosla.github.io/ytmd/llms.txt. Read the instructions and installer first. Check dependencies, ask before making system changes, and install the CLI and skill for my agent. Verify with ytmd doctor.</p>
-        <p>Then restart your agent and give it a video URL and a task.</p>
-        <a href="https://github.com/gvkhosla/ytmd#install">Prefer the terminal?</a>
-      </details>
-      <details id="first-use">
-        <summary>Try your first video</summary>
-        <p>After setup, restart your agent. Paste this request, or replace the video and task with your own:</p>
-        <p id="first-prompt">Help me simplify my agent architecture using this video: https://www.youtube.com/watch?v=D7_ipDqhtwk. Use ytmd to read relevant evidence. Explain the trade-offs and suggest one change to test. Cite timestamps, separate speaker claims from your adaptations, and say what you actually read.</p>
-        <p>Look for a proposed change, checkable timestamps, and an explanation of what was read—not a claim to have reviewed the whole talk.</p>
-      </details>
-      <p class="requirements">Free and open source. Videos need available captions.</p>
-    </section>
   </main>
-  <footer class="site-footer page-width"><nav aria-label="Documentation"><a href="./llms.txt">Agent guide</a><a href="https://github.com/gvkhosla/ytmd/blob/main/examples/README.md">More examples</a></nav><a href="https://github.com/gvkhosla/ytmd/releases/tag/v0.7.0">v0.7.0 · MIT</a></footer>
-  <noscript><p class="page-width no-script">Open “View setup instructions” to copy the prompt manually.</p></noscript>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="./llms.txt">Agent guide</a>
+      <a href="./blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
   <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
 </body>
 </html>

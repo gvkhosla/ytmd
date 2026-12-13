@@ -5,25 +5,21 @@
 <base href="{{BASE}}">
 <title>ytmd social card source</title>
 <style>
-@font-face { font-family: Barlow; src: url('assets/BarlowSemiCondensed-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: Serif; src: url('assets/InstrumentSerif-Regular.ttf'); }
+@font-face { font-family: Serif; font-style: italic; src: url('assets/InstrumentSerif-Italic.ttf'); }
 @font-face { font-family: Inter; src: url('assets/InterVariable.woff2'); font-weight: 100 900; }
-* { box-sizing: border-box; }
-body { margin: 0; width: 1200px; height: 630px; padding: 48px; background: #fafafa; color: #111; font: 18px/1.6 Inter, sans-serif; }
-header, footer { display: flex; align-items: center; justify-content: space-between; }
-header { color: #3f3f46; font-size: 15px; }
-header img { width: 94px; height: 29px; }
-main { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; margin-top: 74px; }
-h1 { font: 600 76px/1 Barlow, sans-serif; letter-spacing: -.03em; margin: 0; max-width: 16ch; }
-p { margin: 0; }
-.intro p { color: #111; font-size: 22px; margin-top: 24px; max-width: 28ch; }
-.videos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.videos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 8px; }
-footer { margin-top: 82px; font-size: 15px; color: #3f3f46; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1200px; height: 630px; overflow: hidden; background: #f7f5f0; color: #1c1b19; font: 22px/1.5 Inter, sans-serif; }
+.text { position: absolute; left: 64px; top: 64px; width: 520px; }
+.text img { width: 120px; height: auto; }
+h1 { margin-top: 64px; font: 400 92px/1 Serif, serif; }
+h1 em { color: #2d5038; }
+p { margin-top: 28px; color: #57534e; max-width: 24ch; }
+.shot { position: absolute; left: 640px; top: 72px; width: 900px; border-radius: 14px; box-shadow: 0 30px 60px -20px rgb(28 27 25 / 35%); outline: 1px solid rgb(28 27 25 / 10%); }
 </style>
 </head>
 <body>
-<header><img src="assets/wordmark.svg" alt="ytmd"><p>Pi · Codex · Claude Code</p></header>
-<main><div class="intro"><h1>Put YouTube videos<br>to work</h1><p>Give your agent a video and a task. Get a plan with timestamps.</p></div><div class="videos"><img src="assets/videos/D7_ipDqhtwk.jpg" alt="Barry Zhang"><img src="assets/videos/wsFd22SL1s8.jpg" alt="Arrakis sandbox talk"><img src="assets/videos/6_BcCthVvb8.jpg" alt="LangChain and Manus"><img src="assets/videos/WU-lBOAS1VQ.jpg" alt="Patrick Collison on Dwarkesh"><img src="assets/videos/MZ14rrkHVbg.jpg" alt="Miles Grimshaw on Dialectic"><img src="assets/videos/eURcW5_uS60.jpg" alt="Brian Chesky on Invest Like the Best"></div></main>
-<footer><p>Local Markdown + SQLite FTS5</p><p>gvkhosla.github.io/ytmd</p></footer>
+<div class="text"><img src="assets/wordmark.svg" alt="ytmd"><h1>Know what’s <em>worth watching</em>.</h1><p>Checked briefs of the YouTube channels you follow. Free for Mac.</p></div>
+<img class="shot" src="mac/shots/brief-light.webp" alt="">
 </body>
 </html>

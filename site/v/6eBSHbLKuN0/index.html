@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../../theme.js?v=1.0"></script>
+  <title>Get a team productive with Claude Code — Mastering Claude Code in 30 minutes · ytmd brief</title>
+  <meta name="description" content="Give Claude context plus a way to verify its work, and it iterates well.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/v/6eBSHbLKuN0/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Get a team productive with Claude Code — Mastering Claude Code in 30 minutes · ytmd brief">
+  <meta property="og:description" content="Give Claude context plus a way to verify its work, and it iterates well.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/v/6eBSHbLKuN0/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/videos/6eBSHbLKuN0.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Get a team productive with Claude Code — Mastering Claude Code in 30 minutes · ytmd brief">
+  <meta name="twitter:description" content="Give Claude context plus a way to verify its work, and it iterates well.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/videos/6eBSHbLKuN0.jpg">
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="preload" href="../../assets/InstrumentSerif-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../style.css?v=1.0">
+  <script src="../../app.js?v=1.0" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main" class="narrow">
+    <p class="crumbs"><a href="../../#library">Briefs</a><span aria-hidden="true">/</span><a href="../../#build">Build with agents</a></p>
+    <header class="brief-head">
+      <p class="eyebrow">Use it to</p>
+      <h1>Get a team productive with Claude Code</h1>
+      <p class="source"><a href="https://www.youtube.com/watch?v=6eBSHbLKuN0">Mastering Claude Code in 30 minutes</a> · Boris Cherny · Anthropic · 28 min</p>
+    </header>
+    <a class="player" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=628s" aria-label="Watch on YouTube from 10:28">
+      <img src="../../assets/videos/6eBSHbLKuN0.jpg" width="768" height="432" alt="">
+      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>Watch from 10:28</span>
+    </a>
+    <p class="verdict-row"><span class="verdict skip">Skip · the brief carries it</span></p>
+    <p class="gist-line">Give Claude context plus a way to verify its work, and it iterates well.</p>
+    <p class="summary">Claude Code&#x27;s creator, Boris, walks through a practical adoption ladder: start with codebase Q&amp;A (no indexing, code stays local), then editing with plan-first prompts, then plugging in CLI/MCP tools and giving Claude ways to check its own work. He covers CLAUDE.md context hierarchies, shared permissions, keybindings, the `claude -p` SDK as a Unix-style utility, and parallel sessions. Most claims rest on internal Anthropic anecdotes rather than measured evidence.</p>
+    <p class="audience">New Claude Code users wanting an orientation; experienced users already using CLAUDE.md, MCP and -p can skip.</p>
+    <div class="start"><strong>Start at <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=628s">10:28</a></strong><p>Covers plan-first workflow and self-verification loops, then CLAUDE.md context—the core substance in five minutes.</p></div>
+
+    <section class="brief-section" aria-labelledby="use-title">
+      <h2 id="use-title">Put it to work</h2>
+      <div class="use">
+        <h3>Get a team productive with Claude Code</h3>
+        <ol>
+          <li>Start with codebase Q&amp;A before asking it to edit anything.</li>
+          <li>Ask for a plan first, then give it a way to check its own work.</li>
+          <li>Keep CLAUDE.md short and shared; script repeat jobs with claude -p.</li>
+        </ol>
+        <p class="label">Our adaptation of the ideas, not the speaker’s instructions.</p>
+      </div>
+    </section>
+
+    <section class="brief-section" aria-labelledby="moments-title">
+      <h2 id="moments-title">Key moments</h2>
+      <ol class="moments" role="list">
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=76s" aria-label="Watch from 1:16">1:16</a>
+          <div><h3>Agentic, not autocomplete, and tool-agnostic</h3><p class="detail">Positions Claude Code as fully agentic for whole features and bugs, working in any IDE, terminal, SSH or tmux. Framing explains why there is no guided workflow: it is a general power tool.</p><blockquote><p>“Cloud code is not for that. It&#x27;s fully agentic.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=285s" aria-label="Watch from 4:45">4:45</a>
+          <div><h3>Codebase Q&amp;A cut onboarding to days</h3><p class="detail">Recommends starting with questions about the codebase. Claims Anthropic onboarding dropped from two-three weeks to two-three days; no methodology given. Also notes no indexing or upload, so zero setup.</p><blockquote><p>“onboarding used to take about two or three weeks for technical hires. It&#x27;s now about two or three days.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=384s" aria-label="Watch from 6:24">6:24</a>
+          <div><h3>Mining git history for why</h3><p class="detail">Ask why a function has odd arguments; Claude traces commits and linked issues. He credits the model, not system prompting, for knowing to use git—an assertion rather than shown evidence.</p><blockquote><p>“There&#x27;s nothing in the system prompt about looking through git history.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=535s" aria-label="Watch from 8:55">8:55</a>
+          <div><h3>Plan before writing code</h3><p class="detail">Large one-shot requests often build the wrong thing; simply asking Claude to brainstorm and seek approval first fixes this, without plan mode. Practical and the most transferable editing tip.</p><blockquote><p>“the easiest way to get the result you want is ask it to think first.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=687s" aria-label="Watch from 11:27">11:27</a>
+          <div><h3>Give it a feedback loop</h3><p class="detail">Strongest idea in the talk: tests, Puppeteer or simulator screenshots let Claude iterate two or three times toward near-perfect output. Supported only by anecdote, but mechanistically sound.</p><blockquote><p>“if you let it iterate two or three times, often it gets it almost perfect.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=792s" aria-label="Watch from 13:12">13:12</a>
+          <div><h3>CLAUDE.md layers and brevity</h3><p class="detail">Project CLAUDE.md loads every session; local, nested and enterprise variants exist. Keep it short because long files waste context. Explains scoping clearly but not how to judge what belongs.</p><blockquote><p>“Try to keep it pretty short because if it gets too long, it&#x27;s just going to use up a bunch of context”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=995s" aria-label="Watch from 16:35">16:35</a>
+          <div><h3>Enterprise policies allow and block</h3><p class="detail">Hierarchical config applies to permissions and MCP servers: auto-approve shared test commands, block URLs employees can&#x27;t override, check in .mcp.json. Recommends shared project context first for team network effects.</p><blockquote><p>“let&#x27;s say there&#x27;s a URL that should never be fetched.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=1198s" aria-label="Watch from 19:58">19:58</a>
+          <div><h3>Escape is always safe</h3><p class="detail">Keybinding tour: shift-tab auto-accept edits, # to remember, ! for bash into context, escape to interrupt without corrupting state, double-escape for history, ctrl-R for full output.</p><blockquote><p>“you can always safely hit escape. It&#x27;s not going to corrupt the session.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=1301s" aria-label="Watch from 21:41">21:41</a>
+          <div><h3>SDK as intelligent Unix utility</h3><p class="detail">`claude -p` with allowed tools and JSON output is the same SDK the product uses; used in CI and incident response, pipeable with logs or Sentry. He admits uses are barely explored.</p><blockquote><p>“Just think of it as like a Unix utility. You give it a prompt, it gives you JSON.”</p></blockquote></div>
+        </li>
+        <li>
+          <a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=1571s" aria-label="Watch from 26:11">26:11</a>
+          <div><h3>Why terminal, not an IDE</h3><p class="detail">Q&amp;A: terminal is the common denominator across Anthropic&#x27;s IDEs, and he predicts IDEs may be obsolete by year-end—a speculative claim. Also explains bash safety via static analysis and tiered permissions.</p><blockquote><p>“I think there&#x27;s a good chance that by the end of the year people aren&#x27;t using IDs anymore”</p></blockquote></div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="chapters-title">
+      <h2 id="chapters-title">Chapters</h2>
+      <ol class="chapters" role="list">
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=0s">0:00</a><span>Introduction to Claude Code</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=172s">2:52</a><span>Setting up the environment</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=252s">4:12</a><span>Codebase Q&amp;A basics</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=471s">7:51</a><span>Editing code effectively</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=589s">9:49</a><span>Plugging in team tools</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=718s">11:58</a><span>Context management</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=872s">14:32</a><span>Advanced configurations</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=1052s">17:32</a><span>Keybindings and workflow</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=1252s">20:52</a><span>Using the SDK</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=1339s">22:19</a><span>Parallel processing</span></li>
+        <li><a class="time" href="https://www.youtube.com/watch?v=6eBSHbLKuN0&amp;t=1426s">23:46</a><span>Q&amp;A session</span></li>
+      </ol>
+    </section>
+
+    <section class="brief-section" aria-labelledby="limits-title">
+      <h2 id="limits-title">Read with care</h2>
+      <ul class="limits">
+        <li>Onboarding (weeks to days) and &#x27;80% of technical staff daily&#x27; stats are internal anecdotes with no method shown.</li>
+        <li>Many slides (install command, config matrix, keybinding sheet) aren&#x27;t captured in captions.</li>
+        <li>Vendor talk by the product&#x27;s creator; partly promotional, and the IDE-obsolescence prediction is speculative.</li>
+        <li>Automatic captions; they may contain errors. Quotes were checked word for word against them. The summary and verdict are the model’s reading and are not verified.</li>
+      </ul>
+      <p class="brief-foot">Brief written by ytmd for Mac (Deep notes, through Claude Code) on 2026-12-13, from the full captions.</p>
+    </section>
+
+    <nav class="next" aria-label="More briefs">
+      <a href="../kwSVtQ7dziU/"><span>Previous</span><strong>Take yourself out of the loop</strong></a>
+      <a href="../PQU9o_5rHC4/"><span>Next</span><strong>Build dev tools for the next model</strong></a>
+    </nav>
+  </main>
+
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>

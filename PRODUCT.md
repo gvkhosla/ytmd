@@ -8,7 +8,7 @@ web
 
 ## Users
 
-People already using Pi, Codex, or Claude Code who want to understand, learn from, and apply YouTube videos at the depth their task needs. The user confirmed this audience for the full website redesign. This is not a standalone web app.
+People who learn from long YouTube talks and podcasts and want to know what's worth their time: first through ytmd for Mac (a daily digest with checked briefs), then, for those using Pi, Codex or Claude Code, through the CLI and skill. This is not a standalone web app.
 
 ## Product Purpose
 
@@ -39,7 +39,7 @@ Name: ytmd. Open source, MIT licensed. Voice should be direct and factual. The u
 
 ## Evidence on Hand
 
-- `examples/videos.json`: six user-requested real video examples, with short verified caption quotes, timestamp URLs, selective coverage, and explicitly adapted plans. Publisher thumbnails identify linked sources, not endorsements.
+- `examples/library.json` + `examples/library-briefs.json`: 30 popular talks plus one featured episode, each briefed by ytmd for Mac (Deep notes, Claude Code) from the full captions. Quotes are verified twice (by the app, then by `tools/collect_briefs.py`). Tasks and three-step plans are our adaptations and labelled as such. Publisher thumbnails identify linked sources, not endorsements.
 - `examples/README.md`: real-video entry points plus explicitly labelled synthetic workflow references; neither is a measured model-quality result.
 - `evals/cases.json`: synthetic teaching transcript for offline retrieval tests, not landing-page proof.
 - `evals/README.md`: retrieval checks and a separate unscored answer-quality rubric.
