@@ -56,7 +56,7 @@ jobs:
           base="https://gvkhosla.github.io/ytmd/"
           sleep 30
           bad=0
-          for f in $(cd site && git ls-files . | grep -v '\.md$'); do
+          for f in $(cd site && git ls-files . | grep -v -e '\.md$' -e '^\.nojekyll$'); do
             want=$(wc -c < "site/$f")
             for try in 1 2 3; do
               got=$(curl -s -o /dev/null -w '%{size_download}' "$base$f?v=$GITHUB_SHA")
