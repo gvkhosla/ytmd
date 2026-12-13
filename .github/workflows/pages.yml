@@ -43,3 +43,27 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # GitHub Pages once served empty copies of some pages after a deploy. Fetch every
+      # published file and fail if any comes back empty or different in size.
+      - name: Check every published file
+        run: |
+          base="https://gvkhosla.github.io/ytmd/"
+          sleep 30
+          bad=0
+          for f in $(cd site && git ls-files . | grep -v '\.md$'); do
+            want=$(wc -c < "site/$f")
+            for try in 1 2 3; do
+              got=$(curl -s -o /dev/null -w '%{size_download}' "$base$f?v=$GITHUB_SHA")
+              [ "$got" = "$want" ] && break
+              sleep 20
+            done
+            if [ "$got" != "$want" ]; then echo "::error::$f served $got bytes, expected $want"; bad=$((bad+1)); fi
+          done
+          echo "$bad files wrong"
+          test "$bad" = 0
