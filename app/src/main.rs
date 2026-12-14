@@ -6,6 +6,9 @@ use gpui::{
     WindowBounds, WindowOptions,
 };
 use gpui_platform::application;
+
+#[cfg(target_os = "macos")]
+mod player;
 use ytmd_core::brief::{self, Brief, Verdict};
 use ytmd_core::captions::timestamp;
 use ytmd_core::db::{self, Library, VideoSummary};
@@ -29,6 +32,8 @@ struct Ytmd {
     videos: Vec<Video>,
     selected: Option<usize>,
     error: Option<SharedString>,
+    #[cfg(target_os = "macos")]
+    player: Option<player::Player>,
 }
 
 impl Ytmd {
@@ -43,7 +48,43 @@ impl Ytmd {
         let selected = wanted
             .and_then(|id| videos.iter().position(|video| video.summary.id == id))
             .or((!videos.is_empty()).then_some(0));
-        Self { library, videos, selected, error }
+        Self {
+            library,
+            videos,
+            selected,
+            error,
+            #[cfg(target_os = "macos")]
+            player: None,
+        }
+    }
+
+    /// The player for the selected video, made (or remade) on demand.
+    #[cfg(target_os = "macos")]
+    fn ensure_player(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(video) = self.selected.and_then(|index| self.videos.get(index)) else {
+            self.player = None;
+            return;
+        };
+        if self.player.as_ref().is_some_and(|player| player.video_id == video.summary.id) {
+            return;
+        }
+        let start = video.brief.as_ref().and_then(|brief| brief.start_at).unwrap_or(0.0);
+        self.player = match player::Player::new(&video.summary.id, start, window, cx) {
+            Ok(player) => Some(player),
+            Err(error) => {
+                self.error = Some(format!("The player could not open: {error}").into());
+                None
+            }
+        };
+    }
+
+    fn seek(&mut self, seconds: f64) {
+        #[cfg(target_os = "macos")]
+        if let Some(player) = &self.player {
+            player.seek(seconds);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = seconds;
     }
 }
 
@@ -74,7 +115,11 @@ fn verdict_label(brief: &Brief) -> (String, u32) {
 }
 
 impl Render for Ytmd {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(target_os = "macos")]
+        self.ensure_player(window, cx);
+        #[cfg(not(target_os = "macos"))]
+        let _ = window;
         let list = div()
             .id("videos")
             .w(px(340.0))
@@ -121,7 +166,20 @@ impl Render for Ytmd {
             }));
 
         let detail = match self.selected.and_then(|index| self.videos.get(index)) {
-            Some(video) => brief_view(video).into_any_element(),
+            Some(video) => {
+                #[cfg(target_os = "macos")]
+                let player = self.player.as_ref().map(|player| player.view.clone());
+                #[cfg(not(target_os = "macos"))]
+                let player: Option<gpui::AnyElement> = None;
+                div()
+                    .flex()
+                    .flex_col()
+                    .when_some(player, |col, view| {
+                        col.child(div().mx_8().mt_8().max_w(px(760.0)).h(px(428.0)).rounded_md().overflow_hidden().bg(gpui::black()).child(view))
+                    })
+                    .child(brief_view(video, cx))
+                    .into_any_element()
+            }
             None => div()
                 .p_8()
                 .text_color(rgb(MUTED))
@@ -139,7 +197,7 @@ impl Render for Ytmd {
     }
 }
 
-fn brief_view(video: &Video) -> impl IntoElement {
+fn brief_view(video: &Video, cx: &mut Context<Ytmd>) -> impl IntoElement {
     let summary = &video.summary;
     let meta = format!(
         "{} · {}",
@@ -185,14 +243,26 @@ fn brief_view(video: &Video) -> impl IntoElement {
                 .text_color(rgb(MUTED))
                 .child(format!("{} of {} quotes checked against the captions · written by {}", brief.verified_count(), brief.points.len(), brief.agent)),
         )
-        .children(brief.points.iter().map(|point| {
+        .children(brief.points.iter().enumerate().map(|(index, point)| {
+            let seconds = point.seconds;
             div()
                 .flex()
                 .gap_4()
                 .py_2()
                 .border_t_1()
                 .border_color(rgb(LINE))
-                .child(div().w(px(56.0)).flex_none().text_sm().text_color(rgb(GREEN)).child(timestamp(point.seconds)))
+                .child(
+                    div()
+                        .id(("moment", index))
+                        .w(px(56.0))
+                        .flex_none()
+                        .text_sm()
+                        .text_color(rgb(GREEN))
+                        .cursor_pointer()
+                        .hover(|time| time.underline())
+                        .on_click(cx.listener(move |this, _, _, _| this.seek(seconds)))
+                        .child(timestamp(point.seconds)),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -214,7 +284,20 @@ fn main() {
         let bounds = Bounds::centered(None, size(px(1200.0), px(800.0)), cx);
         cx.open_window(
             WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
-            |_, cx| cx.new(|_| Ytmd::load()),
+            |_, cx| {
+                cx.new(|cx: &mut Context<Ytmd>| {
+                    // YTMD_APP_SEEK=SECONDS seeks the player once it has loaded, through
+                    // the same path a click on a moment takes (for checks without a mouse).
+                    if let Some(seconds) = std::env::var("YTMD_APP_SEEK").ok().and_then(|value| value.parse::<f64>().ok()) {
+                        cx.spawn(async move |this, cx| {
+                            cx.background_executor().timer(std::time::Duration::from_secs(6)).await;
+                            this.update(cx, |this: &mut Ytmd, _| this.seek(seconds)).ok();
+                        })
+                        .detach();
+                    }
+                    Ytmd::load()
+                })
+            },
         )
         .detach_and_log_err(cx);
         cx.activate(true);

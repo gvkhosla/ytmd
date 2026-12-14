@@ -5819,6 +5819,7 @@ dependencies = [
  "anyhow",
  "gpui",
  "gpui_platform",
+ "objc2 0.6.5",
  "ytmd_core",
 ]
 
