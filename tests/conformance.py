@@ -106,6 +106,31 @@ CASES: dict[str, list[list[str]]] = {
         ["search", "cache", "--video", B, "--json"], ["search", "cache", "--channel", "3B1B"], ["search", "!!!"],
         ["search", "the", "--channel", " Test ", "-n", "3"], ["search", "weights", "--json"],
     ],
+    "evidence": [
+        ["import", "{fx}/talk.vtt", "--video", A, "--title", "Hard things", "--channel", "Test"],
+        ["import", "{fx}/attn.srt", "--video", B, "--title", "Attention", "--channel", "Test"],
+        ["import", "{fx}/nn.json3", "--video", C, "--title", "Neurons", "--duration", "95"],
+        ["read", A], ["read", A, "--json"], ["read", A, "--from", "1:00", "--to", "2:30", "--json"],
+        ["read", A, "--max-chars", "256", "--json"], ["read", A, "--cursor", "{cursor}", "--max-chars", "256", "--json"],
+        ["read", A, "--max-chars", "256"], ["read", A, "--chapter", "1"], ["read", A, "--cursor", "abc"],
+        ["read", A, "--cursor", "abc", "--from", "1"], ["read", A, "--chapter", "1", "--to", "5"], ["read", A, "--to", "0"],
+        ["read", B, "--cursor", "{cursor}"],
+        ["context", A, "--query", "cache"], ["context", A, "--query", "cache", "--json"],
+        ["context", A, "--query", "cache", "--query", "naming", "--context", "0", "--json"],
+        ["context", A, "--query", "cache", "--max-chars", "256", "--json"], ["context", A, "--query", "!!!"],
+        ["context", A, "--query", "zebra", "--query", "cache", "--match", "any", "-n", "1", "--json"],
+        ["map", A], ["map", A, "--json"], ["map", A, "--limit", "1", "--json"], ["map", A, "--offset", "9"],
+        ["map", B, "--max-chars", "256", "--json"], ["map", C, "--json"],
+        ["bundle", A, B, "--query", "cache"], ["bundle", A, B, "--query", "cache", "--json"],
+        ["bundle", "--library", "--query", "cache", "--query", "attention", "--json"],
+        ["bundle", A, B, C, "--query", "cache", "--max-chars", "300", "--json"],
+        ["bundle", A, "--library", "--query", "x"], ["bundle", A, "--query", "!!!"], ["bundle", A, A, "--query", "cache", "--context", "0", "--json"],
+        ["bundle", A, B, "--query", "cache", "--out", "{tmp}/b.json"], ["bundle", A, "--query", "cache", "--out", "{tmp}/b.json"],
+        ["bundle", A, "--query", "cache", "--out", "{tmp}/b.json", "--overwrite", "--json"],
+        ["verify", "{tmp}/b.json"], ["verify", "{tmp}/b.json", "--json"], ["verify", "{tmp}/b.json", "--claims", "{fx}/claims.json", "--json"],
+        ["verify", "{fx}/missing.json"], ["verify", "{fx}/claims.json"], ["verify", "{fx}/talk.vtt"],
+        ["rm", B], ["verify", "{tmp}/b.json", "--json"],
+    ],
     "remove": [
         ["import", "{fx}/talk.vtt", "--video", A, "--title", "Mentions " + B],
         ["import", "{fx}/attn.srt", "--video", B, "--title", "Attention"],
@@ -115,8 +140,10 @@ CASES: dict[str, list[list[str]]] = {
 
 # Steps where the Rust CLI deliberately differs, with the reason. Reported, not failed.
 INTENDED = {
-    ("remove", 6): "Python's rm falls back to a title match, so `rm B` after B is gone deletes A (whose title mentions B). Rust deletes exact IDs only.",
-    ("remove", 7): "Follows from the step above: Python already deleted A.",
+    # Same error code (invalid_bundle); the detail text comes from each language's JSON parser.
+    ("evidence", "verify {fx}/talk.vtt"): "JSON parser wording differs; the error code is the same.",
+    ("remove", "rm " + B): "Python's rm falls back to a title match, so `rm B` after B is gone deletes A (whose title mentions B). Rust deletes exact IDs only.",
+    ("remove", "rm " + A): "Follows from the step above: Python already deleted A.",
 }
 
 ISO = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?\+00:00")
@@ -147,6 +174,8 @@ def main() -> int:
         (fixtures / "talk.vtt").write_text(VTT)
         (fixtures / "attn.srt").write_text(SRT)
         (fixtures / "nn.json3").write_text(JSON3)
+        (fixtures / "claims.json").write_text(json.dumps({"schema_version": 1, "quotes": [
+            {"evidence_id": "nope", "quote": "x"}, {"quote": 3}, {"evidence_id": A + ":p0:0:52", "quote": "Use List"}]}))
         for name, case in CASES.items():
             if args.filter not in name:
                 continue
@@ -158,16 +187,22 @@ def main() -> int:
                 env = dict(os.environ, YTMD_DIR=str(library), HOME=str(tmp / "home"), COLUMNS="80", PATH="/usr/bin:/bin")
                 env.pop("YTMD_LANG", None)
                 results = []
+                cursor = "none"
                 for step in case:
-                    real = [part.replace("{fx}", str(fixtures)).replace("{tmp}", str(tmp)) for part in step]
+                    real = [part.replace("{fx}", str(fixtures)).replace("{tmp}", str(tmp)).replace("{cursor}", cursor) for part in step]
                     p = run(binary, real, env)
+                    try:
+                        cursor = json.loads(p.stdout).get("next_cursor") or cursor
+                    except (ValueError, AttributeError):
+                        pass
                     results.append((p.returncode, normalize(p.stdout, library, tmp), normalize(p.stderr, library, tmp)))
                 outputs[label] = results
             for index, (step, py, rs) in enumerate(zip(case, outputs["python"], outputs["rust"])):
                 steps += 1
-                if (name, index) in INTENDED and py != rs:
+                key = (name, " ".join(step))
+                if key in INTENDED and py != rs:
                     intended += 1
-                    print(f"diff {name}: ytmd {' '.join(step)} (intended: {INTENDED[(name, index)]})")
+                    print(f"diff {name}: ytmd {' '.join(step)} (intended: {INTENDED[key]})")
                     continue
                 if py == rs:
                     if args.verbose:

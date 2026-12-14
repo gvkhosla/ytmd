@@ -3,6 +3,7 @@
 
 mod args;
 mod basic;
+mod evidence;
 mod help;
 mod num;
 mod store;

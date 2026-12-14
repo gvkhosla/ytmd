@@ -21,6 +21,11 @@ pub fn dispatch(args: &Args) -> Res<i32> {
         "export" => export(args),
         "rm" => rm(args),
         "search" => search(args),
+        "read" => crate::evidence::read(args),
+        "context" => crate::evidence::context(args),
+        "map" => crate::evidence::map(args),
+        "bundle" => crate::evidence::bundle(args),
+        "verify" => crate::evidence::verify(args),
         other => err(
             "usage",
             format!(
@@ -50,7 +55,7 @@ pub fn now_iso() -> String {
     )
 }
 
-fn pick(row: &Row, keys: &[&str]) -> Map<String, Value> {
+pub fn pick(row: &Row, keys: &[&str]) -> Map<String, Value> {
     keys.iter()
         .map(|key| {
             (
@@ -61,7 +66,7 @@ fn pick(row: &Row, keys: &[&str]) -> Map<String, Value> {
         .collect()
 }
 
-fn md_path(id: &str) -> String {
+pub fn md_path(id: &str) -> String {
     store::path_str(&store::library().join(format!("{}.md", id)))
 }
 
@@ -125,7 +130,7 @@ fn list(args: &Args) -> Res<i32> {
     Ok(0)
 }
 
-fn numbered(chapters: Vec<Value>) -> Vec<Value> {
+pub fn numbered(chapters: Vec<Value>) -> Vec<Value> {
     chapters
         .into_iter()
         .enumerate()
@@ -568,7 +573,7 @@ pub fn search_rows(
     Ok(out)
 }
 
-fn hit_num(hit: &Row, key: &str) -> Num {
+pub fn hit_num(hit: &Row, key: &str) -> Num {
     store::num(hit, key).unwrap_or(Num::Int(0))
 }
 
