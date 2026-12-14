@@ -8,7 +8,9 @@ use crate::chapters;
 use crate::clock::now_iso8601;
 use crate::db::VideoRow;
 use crate::error::{EngineError, NextStep, Result};
-pub use crate::youtube::{classify_input, language_pattern, require_video_id, url_for, video_id_pattern, InputKind};
+pub use crate::youtube::{
+    classify_input, language_pattern, require_video_id, url_for, video_id_pattern, InputKind,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::io::Read;
@@ -173,7 +175,11 @@ impl YtDlp {
             if error.code == "missing_dependency" {
                 EngineError::new(
                     "missing_dependency",
-                    format!("Could not run yt-dlp ({}): {}", self.binary.display(), error.message),
+                    format!(
+                        "Could not run yt-dlp ({}): {}",
+                        self.binary.display(),
+                        error.message
+                    ),
                 )
             } else {
                 error
@@ -753,7 +759,6 @@ pub fn choose_track(info: &serde_json::Value, language: Option<&str>) -> Result<
     Ok((lang, source.to_string()))
 }
 
-
 /// The first run of a bundled onedir yt-dlp can take ~12 s while macOS
 /// scans it; anything past this is hung.
 const VERSION_TIMEOUT_SECS: u64 = 30;
@@ -782,8 +787,20 @@ fn run_bounded(
     };
     let (sender, receiver) = mpsc::channel();
     let streams: [(&'static str, Option<Box<dyn Read + Send>>); 2] = [
-        ("stdout", child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>)),
-        ("stderr", child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>)),
+        (
+            "stdout",
+            child
+                .stdout
+                .take()
+                .map(|s| Box::new(s) as Box<dyn Read + Send>),
+        ),
+        (
+            "stderr",
+            child
+                .stderr
+                .take()
+                .map(|s| Box::new(s) as Box<dyn Read + Send>),
+        ),
     ];
     for (label, stream) in streams {
         let sender = sender.clone();
@@ -797,9 +814,7 @@ fn run_bounded(
     }
     drop(sender);
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);
-    let timed_out = || {
-        EngineError::new("timeout", "YouTube request timed out. Try again later.")
-    };
+    let timed_out = || EngineError::new("timeout", "YouTube request timed out. Try again later.");
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -844,7 +859,8 @@ mod tests {
 
     fn script(name: &str, body: &str) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("ytmd-bounded-{}-{}", name, std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("ytmd-bounded-{}-{}", name, std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("yt-dlp");
         std::fs::write(&path, format!("#!/bin/sh\n{}\n", body)).unwrap();
@@ -876,7 +892,10 @@ mod tests {
         assert_eq!(error.code, "timeout");
         assert!(started.elapsed() < Duration::from_secs(3));
         std::thread::sleep(Duration::from_secs(3));
-        assert!(!marker.exists(), "the descendant must be killed with the group");
+        assert!(
+            !marker.exists(),
+            "the descendant must be killed with the group"
+        );
     }
 
     #[test]
@@ -886,7 +905,6 @@ mod tests {
         assert!(status.success());
         assert_eq!(out.trim(), "2026.12.06");
     }
-
 
     #[test]
     fn classifies_ids_and_urls() {

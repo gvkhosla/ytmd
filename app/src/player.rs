@@ -78,11 +78,19 @@ function ytmdSeek(t,play){{if(!ready){{pending=[t,play];return}} player.seekTo(t
 
 impl Player {
     /// A player for `video_id`, starting at `start` seconds.
-    pub fn new(video_id: &str, start: f64, window: &mut Window, cx: &mut App) -> anyhow::Result<Self> {
+    pub fn new(
+        video_id: &str,
+        start: f64,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> anyhow::Result<Self> {
         // Video IDs come from the library and are always 11 URL-safe characters,
         // which is what makes them safe to put in the page and in scripts.
         anyhow::ensure!(
-            video_id.len() == 11 && video_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
+            video_id.len() == 11
+                && video_id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
             "not a video ID"
         );
         // SAFETY: WKWebView and friends are classes in the linked WebKit
@@ -90,20 +98,34 @@ impl Player {
         let web_view: Retained<AnyObject> = unsafe {
             let configuration: Retained<AnyObject> = msg_send![class!(WKWebViewConfiguration), new];
             // Seeking from a moment starts playback without another click.
-            let _: () = msg_send![&*configuration, setMediaTypesRequiringUserActionForPlayback: 0usize];
+            let _: () =
+                msg_send![&*configuration, setMediaTypesRequiringUserActionForPlayback: 0usize];
             let web_view: objc2::rc::Allocated<AnyObject> = msg_send![class!(WKWebView), alloc];
-            let frame = CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: 0.0, height: 0.0 } };
-            let web_view: Retained<AnyObject> = msg_send![web_view, initWithFrame: frame, configuration: &*configuration];
+            let frame = CGRect {
+                origin: CGPoint { x: 0.0, y: 0.0 },
+                size: CGSize {
+                    width: 0.0,
+                    height: 0.0,
+                },
+            };
+            let web_view: Retained<AnyObject> =
+                msg_send![web_view, initWithFrame: frame, configuration: &*configuration];
             let no: Retained<AnyObject> = msg_send![class!(NSNumber), numberWithBool: false];
-            let _: () = msg_send![&*web_view, setValue: &*no, forKey: &*ns_string("drawsBackground")];
-            let base: Retained<AnyObject> = msg_send![class!(NSURL), URLWithString: &*ns_string(ORIGIN)];
+            let _: () =
+                msg_send![&*web_view, setValue: &*no, forKey: &*ns_string("drawsBackground")];
+            let base: Retained<AnyObject> =
+                msg_send![class!(NSURL), URLWithString: &*ns_string(ORIGIN)];
             let _: *mut AnyObject = msg_send![&*web_view, loadHTMLString: &*ns_string(&page(video_id, start)), baseURL: &*base];
             web_view
         };
         // SAFETY: a live NSView that is not in any other view hierarchy.
         let view = unsafe { NativeView::new(NonNull::from(&*web_view).cast(), window, cx)? };
         view.set_background(gpui::black(), cx);
-        Ok(Self { view, web_view, video_id: video_id.to_string() })
+        Ok(Self {
+            view,
+            web_view,
+            video_id: video_id.to_string(),
+        })
     }
 
     /// Jump to `seconds` and play.

@@ -69,10 +69,18 @@ impl Ytmd {
             self.player = None;
             return;
         };
-        if self.player.as_ref().is_some_and(|player| player.video_id == video.summary.id) {
+        if self
+            .player
+            .as_ref()
+            .is_some_and(|player| player.video_id == video.summary.id)
+        {
             return;
         }
-        let start = video.brief.as_ref().and_then(|brief| brief.start_at).unwrap_or(0.0);
+        let start = video
+            .brief
+            .as_ref()
+            .and_then(|brief| brief.start_at)
+            .unwrap_or(0.0);
         self.player = match player::Player::new(&video.summary.id, start, window, cx) {
             Ok(player) => Some(player),
             Err(error) => {
@@ -114,7 +122,9 @@ fn verdict_label(brief: &Brief) -> (String, u32) {
     match brief.verdict {
         Some(Verdict::Watch) => ("Watch".into(), GREEN),
         Some(Verdict::Skim) => (
-            brief.start_at.map_or("Skim".into(), |at| format!("Skim from {}", timestamp(at))),
+            brief
+                .start_at
+                .map_or("Skim".into(), |at| format!("Skim from {}", timestamp(at))),
             AMBER,
         ),
         Some(Verdict::Skip) => ("Skip".into(), MUTED),
@@ -132,7 +142,12 @@ impl Render for Ytmd {
         let list = div()
             .id("videos")
             .when(compact, |list| list.w_full())
-            .when(!compact, |list| list.w(px(340.0)).flex_none().border_r_1().border_color(rgb(LINE)))
+            .when(!compact, |list| {
+                list.w(px(340.0))
+                    .flex_none()
+                    .border_r_1()
+                    .border_color(rgb(LINE))
+            })
             .h_full()
             .overflow_y_scroll()
             .child(
@@ -142,7 +157,11 @@ impl Render for Ytmd {
                     .pb_2()
                     .text_xs()
                     .text_color(rgb(MUTED))
-                    .child(format!("{} saved videos · {}", self.videos.len(), self.library.dir.display())),
+                    .child(format!(
+                        "{} saved videos · {}",
+                        self.videos.len(),
+                        self.library.dir.display()
+                    )),
             )
             .children(self.videos.iter().enumerate().map(|(index, video)| {
                 let selected = self.selected == Some(index);
@@ -161,7 +180,13 @@ impl Render for Ytmd {
                         this.showing_brief = true;
                         cx.notify();
                     }))
-                    .child(div().text_sm().text_color(rgb(INK)).line_clamp(2).child(video.summary.title.clone()))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(INK))
+                            .line_clamp(2)
+                            .child(video.summary.title.clone()),
+                    )
                     .child(
                         div()
                             .flex()
@@ -169,33 +194,48 @@ impl Render for Ytmd {
                             .text_xs()
                             .text_color(rgb(MUTED))
                             .child(video.summary.channel.clone())
-                            .when_some(verdict, |row, (label, color)| row.child(div().text_color(rgb(color)).child(label))),
+                            .when_some(verdict, |row, (label, color)| {
+                                row.child(div().text_color(rgb(color)).child(label))
+                            }),
                     )
             }));
 
-        let detail = match self.selected.and_then(|index| self.videos.get(index)) {
-            Some(video) => {
-                #[cfg(target_os = "macos")]
-                let player = self.player.as_ref().map(|player| player.view.clone());
-                #[cfg(not(target_os = "macos"))]
-                let player: Option<gpui::AnyElement> = None;
-                div()
-                    .w_full()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .when_some(player, |col, view| {
-                        col.child(div().mx_8().mt_8().max_w(px(760.0)).h(px(428.0)).rounded_md().overflow_hidden().bg(gpui::black()).child(view))
-                    })
-                    .child(brief_view(video, compact, cx))
-                    .into_any_element()
-            }
-            None => div()
-                .p_8()
-                .text_color(rgb(MUTED))
-                .child(self.error.clone().unwrap_or_else(|| "No saved videos yet. Add one with: ytmd add URL".into()))
-                .into_any_element(),
-        };
+        let detail =
+            match self.selected.and_then(|index| self.videos.get(index)) {
+                Some(video) => {
+                    #[cfg(target_os = "macos")]
+                    let player = self.player.as_ref().map(|player| player.view.clone());
+                    #[cfg(not(target_os = "macos"))]
+                    let player: Option<gpui::AnyElement> = None;
+                    div()
+                        .w_full()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .when_some(player, |col, view| {
+                            col.child(
+                                div()
+                                    .mx_8()
+                                    .mt_8()
+                                    .max_w(px(760.0))
+                                    .h(px(428.0))
+                                    .rounded_md()
+                                    .overflow_hidden()
+                                    .bg(gpui::black())
+                                    .child(view),
+                            )
+                        })
+                        .child(brief_view(video, compact, cx))
+                        .into_any_element()
+                }
+                None => div()
+                    .p_8()
+                    .text_color(rgb(MUTED))
+                    .child(self.error.clone().unwrap_or_else(|| {
+                        "No saved videos yet. Add one with: ytmd add URL".into()
+                    }))
+                    .into_any_element(),
+            };
 
         let back = div()
             .id("back")
@@ -240,7 +280,9 @@ fn brief_view(video: &Video, compact: bool, cx: &mut Context<Ytmd>) -> impl Into
     let meta = format!(
         "{} · {}",
         summary.channel,
-        summary.duration_s.map_or("unknown length".into(), timestamp)
+        summary
+            .duration_s
+            .map_or("unknown length".into(), timestamp)
     );
     let head = div()
         .flex()
@@ -277,16 +319,29 @@ fn brief_view(video: &Video, compact: bool, cx: &mut Context<Ytmd>) -> impl Into
                 .flex()
                 .gap_3()
                 .items_center()
-                .child(div().px_2().py_0p5().rounded_sm().bg(rgb(CARD)).border_1().border_color(rgb(LINE)).text_sm().text_color(rgb(color)).child(label))
-                .when_some(brief.gist.clone(), |row, gist| row.child(div().flex_1().min_w_0().text_color(rgb(INK)).child(gist))),
+                .child(
+                    div()
+                        .px_2()
+                        .py_0p5()
+                        .rounded_sm()
+                        .bg(rgb(CARD))
+                        .border_1()
+                        .border_color(rgb(LINE))
+                        .text_sm()
+                        .text_color(rgb(color))
+                        .child(label),
+                )
+                .when_some(brief.gist.clone(), |row, gist| {
+                    row.child(div().flex_1().min_w_0().text_color(rgb(INK)).child(gist))
+                }),
         )
         .child(div().text_color(rgb(MUTED)).child(brief.summary.clone()))
-        .child(
-            div()
-                .text_xs()
-                .text_color(rgb(MUTED))
-                .child(format!("{} of {} quotes checked against the captions · written by {}", brief.verified_count(), brief.points.len(), brief.agent)),
-        )
+        .child(div().text_xs().text_color(rgb(MUTED)).child(format!(
+            "{} of {} quotes checked against the captions · written by {}",
+            brief.verified_count(),
+            brief.points.len(),
+            brief.agent
+        )))
         .children(brief.points.iter().enumerate().map(|(index, point)| {
             let seconds = point.seconds;
             div()
@@ -315,41 +370,60 @@ fn brief_view(video: &Video, compact: bool, cx: &mut Context<Ytmd>) -> impl Into
                         .flex_col()
                         .gap_1()
                         .child(div().text_sm().child(point.title.clone()))
-                        .child(div().text_sm().text_color(rgb(MUTED)).child(point.detail.clone()))
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(rgb(MUTED))
+                                .child(point.detail.clone()),
+                        )
                         .when(point.verified, |col| {
-                            col.child(div().text_sm().italic().text_color(rgb(INK)).child(format!("“{}”", point.quote)))
+                            col.child(
+                                div()
+                                    .text_sm()
+                                    .italic()
+                                    .text_color(rgb(INK))
+                                    .child(format!("“{}”", point.quote)),
+                            )
                         }),
                 )
         }))
 }
 
 fn main() {
-    application().with_quit_mode(QuitMode::LastWindowClosed).run(|cx: &mut App| {
-        // iOS gives the app the whole screen; desktops get a sized window.
-        let options = if cfg!(target_os = "ios") {
-            WindowOptions::default()
-        } else {
-            let bounds = Bounds::centered(None, size(px(1200.0), px(800.0)), cx);
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() }
-        };
-        cx.open_window(
-            options,
-            |_, cx| {
+    application()
+        .with_quit_mode(QuitMode::LastWindowClosed)
+        .run(|cx: &mut App| {
+            // iOS gives the app the whole screen; desktops get a sized window.
+            let options = if cfg!(target_os = "ios") {
+                WindowOptions::default()
+            } else {
+                let bounds = Bounds::centered(None, size(px(1200.0), px(800.0)), cx);
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    ..Default::default()
+                }
+            };
+            cx.open_window(options, |_, cx| {
                 cx.new(|cx: &mut Context<Ytmd>| {
                     // YTMD_APP_SEEK=SECONDS seeks the player once it has loaded, through
                     // the same path a click on a moment takes (for checks without a mouse).
-                    if let Some(seconds) = std::env::var("YTMD_APP_SEEK").ok().and_then(|value| value.parse::<f64>().ok()) {
+                    if let Some(seconds) = std::env::var("YTMD_APP_SEEK")
+                        .ok()
+                        .and_then(|value| value.parse::<f64>().ok())
+                    {
                         cx.spawn(async move |this, cx| {
-                            cx.background_executor().timer(std::time::Duration::from_secs(6)).await;
-                            this.update(cx, |this: &mut Ytmd, cx| this.seek(seconds, cx)).ok();
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_secs(6))
+                                .await;
+                            this.update(cx, |this: &mut Ytmd, cx| this.seek(seconds, cx))
+                                .ok();
                         })
                         .detach();
                     }
                     Ytmd::load()
                 })
-            },
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+            })
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
 }

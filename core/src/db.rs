@@ -605,7 +605,9 @@ pub fn insert_passages(conn: &Connection, id: &str, cues: &[Cue]) -> Result<()> 
 pub fn save_if_absent(conn: &mut Connection, row: &VideoRow) -> Result<bool> {
     let transaction = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     if transaction
-        .query_row("SELECT 1 FROM videos WHERE id=?", [&row.id], |r| r.get::<_, i64>(0))
+        .query_row("SELECT 1 FROM videos WHERE id=?", [&row.id], |r| {
+            r.get::<_, i64>(0)
+        })
         .optional()?
         .is_some()
     {
@@ -1150,12 +1152,18 @@ mod tests {
     fn remove_needs_an_exact_saved_id_not_a_title_match() {
         let library = library_in_temp("remove-exact");
         let mut conn = library.open_write().expect("open");
-        let mut row = sample_row("BBBBBBBBBBB", r#"[{"start":0.0,"end":2.0,"text":"hello there"}]"#);
+        let mut row = sample_row(
+            "BBBBBBBBBBB",
+            r#"[{"start":0.0,"end":2.0,"text":"hello there"}]"#,
+        );
         row.title = "A talk mentioning AAAAAAAAAAA".to_string();
         save(&mut conn, &row).expect("save");
         let error = remove(&conn, &library, "AAAAAAAAAAA").expect_err("no such video");
         assert_eq!(error.code, "not_found");
-        assert!(exists(&conn, "BBBBBBBBBBB"), "a title match must never be deleted");
+        assert!(
+            exists(&conn, "BBBBBBBBBBB"),
+            "a title match must never be deleted"
+        );
     }
 
     #[test]
@@ -1165,10 +1173,8 @@ mod tests {
         let conn = Connection::open(library.db_path()).expect("db");
         create_schema(&conn).expect("schema");
         // A real schema-1 library: same tables, no chapters_json column.
-        conn.execute_batch(
-            "ALTER TABLE videos DROP COLUMN chapters_json; PRAGMA user_version=1;",
-        )
-        .expect("downgrade to schema 1");
+        conn.execute_batch("ALTER TABLE videos DROP COLUMN chapters_json; PRAGMA user_version=1;")
+            .expect("downgrade to schema 1");
         conn.execute(
             "INSERT INTO videos (id,title,channel,url,uploaded_at,duration_s,description,captions,lang,ingested_at,transcript,cues_json,raw_captions,caption_format)
              VALUES ('CCCCCCCCCCC','Old','Ch','https://www.youtube.com/watch?v=CCCCCCCCCCC','2024-01-01',60,'','manual','en','2024-01-01T00:00:00Z','','[]','{}','json3')",
@@ -1184,15 +1190,24 @@ mod tests {
 
     #[test]
     fn phrase_search_keeps_repeated_words() {
-        assert_eq!(lexical_query("very very good", "phrase").unwrap(), "\"very very good\"");
-        assert_eq!(lexical_query("very very good", "all").unwrap(), "\"very\" AND \"good\"");
+        assert_eq!(
+            lexical_query("very very good", "phrase").unwrap(),
+            "\"very very good\""
+        );
+        assert_eq!(
+            lexical_query("very very good", "all").unwrap(),
+            "\"very\" AND \"good\""
+        );
     }
 
     #[test]
     fn save_if_absent_never_replaces_a_parallel_save() {
         let library = library_in_temp("absent");
         let mut conn = library.open_write().expect("open");
-        let first = sample_row("DDDDDDDDDDD", r#"[{"start":0.0,"end":2.0,"text":"first track"}]"#);
+        let first = sample_row(
+            "DDDDDDDDDDD",
+            r#"[{"start":0.0,"end":2.0,"text":"first track"}]"#,
+        );
         let mut second = first.clone();
         second.cues_json = r#"[{"start":0.0,"end":2.0,"text":"second track"}]"#.to_string();
         assert!(save_if_absent(&mut conn, &first).expect("first"));
@@ -1211,10 +1226,15 @@ mod tests {
             })
             .collect();
         for handle in handles {
-            handle.join().expect("thread").expect("every parallel first open succeeds");
+            handle
+                .join()
+                .expect("thread")
+                .expect("every parallel first open succeeds");
         }
         let conn = library.open_write().expect("open");
-        let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0)).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
         assert_eq!(version, SCHEMA);
     }
 
@@ -1224,7 +1244,8 @@ mod tests {
         std::fs::create_dir_all(&library.dir).unwrap();
         let conn = Connection::open(library.db_path()).unwrap();
         create_schema(&conn).unwrap();
-        conn.execute_batch("ALTER TABLE videos DROP COLUMN chapters_json; PRAGMA user_version=1;").unwrap();
+        conn.execute_batch("ALTER TABLE videos DROP COLUMN chapters_json; PRAGMA user_version=1;")
+            .unwrap();
         drop(conn);
         let handles: Vec<_> = (0..12)
             .map(|_| {
@@ -1233,7 +1254,10 @@ mod tests {
             })
             .collect();
         for handle in handles {
-            handle.join().expect("thread").expect("every parallel migration succeeds");
+            handle
+                .join()
+                .expect("thread")
+                .expect("every parallel migration succeeds");
         }
     }
 }

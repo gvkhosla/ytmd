@@ -66,7 +66,10 @@ pub fn briefs_dir(library: &Path) -> PathBuf {
 /// The brief for one video, or `None` when it has none yet.
 pub fn load(library: &Path, video_id: &str) -> Result<Option<Brief>> {
     if !video_id_pattern().is_match(video_id) {
-        return Err(EngineError::new("invalid_video", "Briefs are stored by exact 11-character video ID."));
+        return Err(EngineError::new(
+            "invalid_video",
+            "Briefs are stored by exact 11-character video ID.",
+        ));
     }
     let path = briefs_dir(library).join(format!("{}.json", video_id));
     let raw = match std::fs::read_to_string(&path) {
@@ -74,9 +77,9 @@ pub fn load(library: &Path, video_id: &str) -> Result<Option<Brief>> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     };
-    serde_json::from_str(&raw)
-        .map(Some)
-        .map_err(|error| EngineError::new("invalid_brief", format!("{}: {}", path.display(), error)))
+    serde_json::from_str(&raw).map(Some).map_err(|error| {
+        EngineError::new("invalid_brief", format!("{}: {}", path.display(), error))
+    })
 }
 
 #[cfg(test)]

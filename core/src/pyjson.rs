@@ -78,7 +78,12 @@ pub fn float_repr(value: f64) -> String {
         return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
     }
     if value == 0.0 {
-        return if value.is_sign_negative() { "-0.0" } else { "0.0" }.to_string();
+        return if value.is_sign_negative() {
+            "-0.0"
+        } else {
+            "0.0"
+        }
+        .to_string();
     }
     let formatted = format!("{:e}", value);
     let (mantissa, exponent) = formatted.split_once('e').expect("exponent");
@@ -143,7 +148,9 @@ pub fn sqlite_number(value: f64) -> Value {
 
 /// A float JSON value (never an integer), as Python floats are.
 pub fn float(value: f64) -> Value {
-    Number::from_f64(value).map(Value::Number).unwrap_or(Value::Null)
+    Number::from_f64(value)
+        .map(Value::Number)
+        .unwrap_or(Value::Null)
 }
 
 pub fn escape_string(out: &mut String, text: &str, ensure_ascii: bool) {
@@ -229,7 +236,11 @@ fn write_object(out: &mut String, map: &Map<String, Value>, style: Style, depth:
 
 /// Python's `repr(str)` for messages such as `No saved video matches 'x'.`
 pub fn str_repr(text: &str) -> String {
-    let quote = if text.contains('\'') && !text.contains('"') { '"' } else { '\'' };
+    let quote = if text.contains('\'') && !text.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::new();
     out.push(quote);
     for c in text.chars() {
@@ -242,7 +253,9 @@ pub fn str_repr(text: &str) -> String {
                 out.push('\\');
                 out.push(c);
             }
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                out.push_str(&format!("\\x{:02x}", c as u32))
+            }
             c => out.push(c),
         }
     }
@@ -279,12 +292,18 @@ mod tests {
     fn layouts_match_python() {
         let value = json!({"a": [1, 2.0, "é"], "b": {}, "c": []});
         assert_eq!(compact(&value), r#"{"a": [1, 2.0, "é"], "b": {}, "c": []}"#);
-        assert_eq!(dumps(&value, DEFAULT), r#"{"a": [1, 2.0, "\u00e9"], "b": {}, "c": []}"#);
+        assert_eq!(
+            dumps(&value, DEFAULT),
+            r#"{"a": [1, 2.0, "\u00e9"], "b": {}, "c": []}"#
+        );
         assert_eq!(
             pretty(&value),
             "{\n  \"a\": [\n    1,\n    2.0,\n    \"é\"\n  ],\n  \"b\": {},\n  \"c\": []\n}"
         );
-        assert_eq!(dumps(&json!({"v": 1, "x": [0, 0]}), TIGHT), r#"{"v":1,"x":[0,0]}"#);
+        assert_eq!(
+            dumps(&json!({"v": 1, "x": [0, 0]}), TIGHT),
+            r#"{"v":1,"x":[0,0]}"#
+        );
     }
 
     #[test]

@@ -220,7 +220,9 @@ pub fn generated_section_count(duration: Option<f64>) -> usize {
     match duration {
         Some(duration) if duration.is_finite() && duration > 0.0 => {
             // Saturating: a nonsense duration (1e20 s) can't allocate anything.
-            (duration / MAP_SECTION_SECONDS).ceil().min(usize::MAX as f64) as usize
+            (duration / MAP_SECTION_SECONDS)
+                .ceil()
+                .min(usize::MAX as f64) as usize
         }
         _ => 0,
     }

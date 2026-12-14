@@ -562,15 +562,23 @@ mod tests {
         assert_eq!(cues.len(), 1);
         let (_, format) = parse_caption_file(raw, "vtt").expect("extension without a dot");
         assert_eq!(format, "vtt");
-        let (_, format) = parse_caption_file("1\n00:00:01,000 --> 00:00:02,000\nHi\n", "SRT").expect("srt ext");
+        let (_, format) =
+            parse_caption_file("1\n00:00:01,000 --> 00:00:02,000\nHi\n", "SRT").expect("srt ext");
         assert_eq!(format, "srt");
     }
 
     #[test]
     fn json3_rejects_present_but_non_numeric_timing() {
-        let raw = r#"{"events":[{"tStartMs":"90000","dDurationMs":1000,"segs":[{"utf8":"hello"}]}]}"#;
-        assert!(parse_json3(raw).is_err(), "a string start time must not become 0:00");
+        let raw =
+            r#"{"events":[{"tStartMs":"90000","dDurationMs":1000,"segs":[{"utf8":"hello"}]}]}"#;
+        assert!(
+            parse_json3(raw).is_err(),
+            "a string start time must not become 0:00"
+        );
         let ok = r#"{"events":[{"tStartMs":1000,"segs":[{"utf8":"hello"}]}]}"#;
-        assert!(parse_json3(ok).is_ok(), "an omitted duration is still allowed");
+        assert!(
+            parse_json3(ok).is_ok(),
+            "an omitted duration is still allowed"
+        );
     }
 }
