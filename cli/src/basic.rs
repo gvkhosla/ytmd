@@ -26,6 +26,12 @@ pub fn dispatch(args: &Args) -> Res<i32> {
         "map" => crate::evidence::map(args),
         "bundle" => crate::evidence::bundle(args),
         "verify" => crate::evidence::verify(args),
+        "add" => crate::net::add(args),
+        "get" => crate::net::get(args),
+        "discover" => crate::net::discover(args),
+        "digest" => crate::net::digest(args),
+        "skill" => crate::misc::skill(args),
+        "doctor" => crate::misc::doctor(args),
         other => err(
             "usage",
             format!(

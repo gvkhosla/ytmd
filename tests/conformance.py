@@ -70,6 +70,46 @@ JSON3 = json.dumps({"events": [
     {"tStartMs": 65000, "dDurationMs": 3000, "segs": [{"utf8": "Gradient descent finds them."}]},
 ]}, ensure_ascii=False)
 
+# A stand-in for yt-dlp: answers metadata and caption requests from fixtures,
+# so add/get run without the network. Video D is rate limited; E has no captions.
+D, E = "rateLimited", "noCaptions1"
+FAKE_YTDLP = r'''#!PYTHON
+import json, os, sys
+args = sys.argv[1:]
+if args == ["--ignore-config", "--version"]:
+    print("2026.11.30")
+    sys.exit(0)
+url = args[args.index("--") + 1]
+vid = url.split("v=")[-1] if "v=" in url else url
+FX = os.environ["YTMD_FAKE_FX"]
+if "playlist" in url:
+    print(json.dumps({"_type": "playlist", "entries": [{"id": "A_ID"}, {"id": "D_ID"}, {"id": "A_ID"}, {"id": "B_ID"}, {"id": "bad"}]}))
+    sys.exit(0)
+if vid == "D_ID":
+    print("ERROR: HTTP Error 429: Too Many Requests", file=sys.stderr)
+    sys.exit(1)
+info = {
+    "A_ID": {"id": "A_ID", "title": "Hard things", "channel": "Test", "duration": 610, "upload_date": "20240102",
+             "description": "0:00 Intro\n1:00 Naming\n2:00 Off by one", "subtitles": {"en": [{"ext": "json3"}]},
+             "chapters": [{"title": "Intro", "start_time": 0, "end_time": 60.0}, {"title": "Naming", "start_time": 60, "end_time": 120}]},
+    "B_ID": {"id": "B_ID", "title": "Attention", "uploader": "Lab", "duration": 95.5, "language": "de",
+             "automatic_captions": {"de-orig": [{"ext": "vtt"}], "en": [{"ext": "vtt"}]}},
+    "E_ID": {"id": "E_ID", "title": "Silent", "channel": "Quiet", "duration": 30, "subtitles": {}, "automatic_captions": {"fr": [{"ext": "vtt"}]}},
+}.get(vid)
+if info is None:
+    print("ERROR: [youtube] " + vid + ": Video unavailable", file=sys.stderr)
+    sys.exit(1)
+if "--dump-single-json" in args:
+    print(json.dumps(info))
+    sys.exit(0)
+template = args[args.index("-o") + 1]
+if vid == "A_ID":
+    target, source = template.replace("%(ext)s", "en.json3"), "nn.json3"
+else:
+    target, source = template.replace("%(ext)s", "de-orig.vtt"), "talk.vtt"
+open(target, "w").write(open(os.path.join(FX, source)).read())
+'''.replace("A_ID", A).replace("B_ID", B).replace("D_ID", D).replace("E_ID", E)
+
 # Each case is a list of steps; every step runs in both libraries in order.
 CASES: dict[str, list[list[str]]] = {
     "empty library": [["list"], ["list", "--json"], ["path"], ["path", "--json"], ["search", "cache"], ["search", "cache", "--json"]],
@@ -131,6 +171,33 @@ CASES: dict[str, list[list[str]]] = {
         ["verify", "{fx}/missing.json"], ["verify", "{fx}/claims.json"], ["verify", "{fx}/talk.vtt"],
         ["rm", B], ["verify", "{tmp}/b.json", "--json"],
     ],
+    "add and get": [
+        ["add", A], ["add", A], ["add", A, "--json"], ["add", A, "--force", "--json"], ["add", A, "--lang", "de"],
+        ["get", B], ["get", B, "--json"], ["get", B, "--lang", "en"], ["get", f"https://youtu.be/{B}", "--plain"],
+        ["add", D], ["add", D, "--json"], ["add", E], ["add", E, "--json"], ["add", "not a url"],
+        ["add", "https://www.youtube.com/playlist?list=PL1"], ["add", "https://www.youtube.com/playlist?list=PL1", "--json"],
+        ["add", A, E, "nope", "--json"], ["add", A, "nope"], ["get", A, "--from", "9", "--to", "1"],
+        ["info", A, "--json"], ["list"], ["https://www.youtube.com/watch?v=" + A], [A, "--json"],
+    ],
+    "discover and digest": [
+        ["list"], ["__seed_catalog__"],
+        ["discover"], ["discover", "--json"], ["discover", "--limit", "2", "--json"], ["discover", "--topic", "AI"],
+        ["discover", "--topic", "nothing"], ["discover", "--limit", "26"], ["discover", "--source", "other"],
+        ["digest", "{fx}/digest.md", "--videos", A, f"https://youtu.be/{B}", A],
+        ["digest", "{fx}/digest.md", "--videos", A, B, "--json"], ["digest", "{fx}/digest.md", "--videos", A],
+        ["digest", "{fx}/empty.md", "--videos", A], ["digest", "{fx}/talk.vtt", "--videos", A],
+        ["digest", "{fx}/missing.md", "--videos", A], ["digest", "{fx}/digest.md", "--videos", "nope"],
+        ["discover", "--unseen", "--json"],
+    ],
+    "skill": [
+        ["skill", "--status"], ["skill", "--status", "--json"], ["skill", "--agent", "claude", "--json"], ["skill"],
+        ["skill", "--status"], ["skill", "--agent", "none"], ["skill", "--agent", "none", "--json"], ["skill", "--force"],
+        ["skill", "--project", "{tmp}/nope"], ["skill", "--project", "{tmp}", "--agent", "pi"],
+        ["__write__", "{tmp}/.agents/skills/ytmd/SKILL.md", "edited"],
+        ["skill", "--project", "{tmp}", "--agent", "pi"], ["skill", "--project", "{tmp}", "--status", "--json"],
+        ["skill", "--project", "{tmp}", "--agent", "pi", "--force", "--json"], ["skill", "--agent", "bogus"],
+    ],
+    "doctor": [["__doctor__"]],
     "remove": [
         ["import", "{fx}/talk.vtt", "--video", A, "--title", "Mentions " + B],
         ["import", "{fx}/attn.srt", "--video", B, "--title", "Attention"],
@@ -146,11 +213,54 @@ INTENDED = {
     ("remove", "rm " + A): "Follows from the step above: Python already deleted A.",
 }
 
+CATALOG = [
+    {"id": vid, "url": f"https://www.youtube.com/watch?v={vid}", "title": title, "channel": "HN",
+     "overview": f"About {title}.", "why_hn": "Discussed.", "topic": topic, "shelf_life": life,
+     "score": score, "recommenders": recs, "hackertube_url": f"https://hackertube.org/watch/{vid}"}
+    for vid, title, topic, life, score, recs in [
+        (A, "Hard things", "Programming", "evergreen", 7.5, 3), (B, "Attention", "AI research", "evergreen", 9, 5),
+        (C, "Neurons", "AI basics", "evergreen", 9.0, 2), ("zzzzzzzzzz1", "Old news", "AI", "news", 99, 9),
+        ("zzzzzzzzzz2", "Nobody", "AI", "evergreen", 50, 0), ("zzzzzzzzzz3", "Straße", "Ströme", "decade", 1e-05, 1),
+    ]
+]
+
+
+def seed_catalog(db: Path) -> None:
+    import sqlite3
+    conn = sqlite3.connect(db)
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS discovery_catalog (source TEXT PRIMARY KEY, fetched_at TEXT NOT NULL, records TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS digests (path TEXT PRIMARY KEY, sha256 TEXT NOT NULL, recorded_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS digest_videos (path TEXT NOT NULL REFERENCES digests(path), video_id TEXT NOT NULL, PRIMARY KEY(path, video_id));""")
+    conn.execute("INSERT OR REPLACE INTO discovery_catalog VALUES ('hackertube', '2026-12-01T00:00:00+00:00', ?)", (json.dumps(CATALOG),))
+    conn.commit()
+    conn.close()
+
+
 ISO = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?\+00:00")
 
 
+def doctor_summary(binary: list[str], env: dict) -> tuple:
+    """doctor reports the installation (Python version vs Rust engine, the running
+    executable), so compare what it checks rather than its bytes."""
+    data = json.loads(run(binary, ["doctor", "--json"], env).stdout)
+    human = run(binary, ["doctor"], env)
+    keep = {k: data[k] for k in ("version", "fts5", "yt_dlp", "yt_dlp_version", "ok")}
+    keep["library"] = Path(data["library"]) == Path(env["YTMD_DIR"]).resolve()
+    keep["warnings"] = [w["code"] for w in data["warnings"]]
+    keep["age_known"] = data["yt_dlp_age_days"] is not None
+    no_ytdlp = run(binary, ["doctor", "--json"], dict(env, PATH="/usr/bin:/bin"))
+    return (human.returncode, json.dumps(keep, sort_keys=True), json.loads(no_ytdlp.stdout)["ok"])
+
+
 def normalize(text: str, library: Path, tmp: Path) -> str:
-    text = text.replace(str(library), "<LIB>").replace(str(tmp), "<TMP>")
+    for path in (library.resolve(), library):
+        text = text.replace(str(path), "<LIB>")
+    for path in (tmp.resolve(), tmp):
+        text = text.replace(str(path), "<TMP>")
+    # Where each tool keeps its skill: SKILL.md beside the script, or inside the binary.
+    text = re.sub(r'("packaged": )"[^"]*"', r'\1"<SKILL>"', text)
+    text = re.sub(r"(packaged skill: ).*", r"\1<SKILL>", text)
     return ISO.sub("<TIME>", text)
 
 
@@ -174,6 +284,12 @@ def main() -> int:
         (fixtures / "talk.vtt").write_text(VTT)
         (fixtures / "attn.srt").write_text(SRT)
         (fixtures / "nn.json3").write_text(JSON3)
+        fake = base / "bin"
+        fake.mkdir()
+        (fake / "yt-dlp").write_text(FAKE_YTDLP.replace("PYTHON", sys.executable))
+        (fake / "yt-dlp").chmod(0o755)
+        (fixtures / "digest.md").write_text("# Today\n\nTwo videos worth your time.\n")
+        (fixtures / "empty.md").write_text("  \n")
         (fixtures / "claims.json").write_text(json.dumps({"schema_version": 1, "quotes": [
             {"evidence_id": "nope", "quote": "x"}, {"quote": 3}, {"evidence_id": A + ":p0:0:52", "quote": "Use List"}]}))
         for name, case in CASES.items():
@@ -184,11 +300,25 @@ def main() -> int:
                 tmp = base / label / name.replace(" ", "-")
                 library = tmp / "library"
                 tmp.mkdir(parents=True)
-                env = dict(os.environ, YTMD_DIR=str(library), HOME=str(tmp / "home"), COLUMNS="80", PATH="/usr/bin:/bin")
+                env = dict(os.environ, YTMD_DIR=str(library), HOME=str(tmp / "home"), COLUMNS="80",
+                           PATH=f"{fake}:/usr/bin:/bin", YTMD_FAKE_FX=str(fixtures))
                 env.pop("YTMD_LANG", None)
                 results = []
                 cursor = "none"
                 for step in case:
+                    if step and step[0] == "__write__":
+                        target = Path(step[1].replace("{tmp}", str(tmp)))
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_text(step[2])
+                        results.append((0, "", ""))
+                        continue
+                    if step == ["__doctor__"]:
+                        results.append(doctor_summary(binary, env))
+                        continue
+                    if step == ["__seed_catalog__"]:
+                        seed_catalog(library / "ytmd.db")
+                        results.append((0, "", ""))
+                        continue
                     real = [part.replace("{fx}", str(fixtures)).replace("{tmp}", str(tmp)).replace("{cursor}", cursor) for part in step]
                     p = run(binary, real, env)
                     try:

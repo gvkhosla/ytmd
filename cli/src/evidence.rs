@@ -48,7 +48,11 @@ fn py_eq(a: Option<&Value>, b: Option<&Value>) -> bool {
 }
 
 pub fn sha256_text(text: &str) -> String {
-    Sha256::digest(text.as_bytes())
+    sha256_hex(text.as_bytes())
+}
+
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{:02x}", b))
         .collect()

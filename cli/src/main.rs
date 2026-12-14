@@ -5,6 +5,8 @@ mod args;
 mod basic;
 mod evidence;
 mod help;
+mod misc;
+mod net;
 mod num;
 mod store;
 

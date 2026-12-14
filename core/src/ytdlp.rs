@@ -594,7 +594,7 @@ pub fn ytdlp_error(detail: &str) -> EngineError {
     )
 }
 
-fn require_available(info: &serde_json::Value, key: &str) -> Result<()> {
+pub fn require_available(info: &serde_json::Value, key: &str) -> Result<()> {
     let availability = info
         .get("availability")
         .and_then(|value| value.as_str())
@@ -768,7 +768,7 @@ const VERSION_TIMEOUT_SECS: u64 = 30;
 /// covers the process *and* draining its output: on timeout, or when the
 /// launcher exits but a descendant still holds the pipes, the whole group is
 /// killed, so no yt-dlp worker outlives the call.
-fn run_bounded(
+pub fn run_bounded(
     command: &mut Command,
     timeout_secs: u64,
 ) -> Result<(std::process::ExitStatus, String, String)> {

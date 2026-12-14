@@ -16,6 +16,7 @@ rusqlite = { version = "0.32", default-features = false }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 regex = "1"
 sha2 = "0.10"
+ureq = "3"
 
 [profile.release]
 opt-level = 3

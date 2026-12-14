@@ -118,15 +118,6 @@ impl Num {
     }
 }
 
-/// Python's `==` between two JSON values: numbers compare by value (`60 == 60.0`),
-/// everything else structurally.
-pub fn json_eq(a: &Value, b: &Value) -> bool {
-    match (Num::from_value(a), Num::from_value(b)) {
-        (Some(x), Some(y)) => x.eq(y),
-        _ => a == b,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,6 +132,5 @@ mod tests {
             Num::min(Num::Float(300.0), Num::Int(1120)).py_str(),
             "300.0"
         );
-        assert!(json_eq(&Value::from(60), &serde_json::json!(60.0)));
     }
 }

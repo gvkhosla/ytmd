@@ -1,0 +1,26 @@
+name: Rust CLI
+on:
+  push:
+    paths: ['cli/**', 'core/**', 'ytmd', 'SKILL.md', 'tests/conformance.py', '.github/workflows/cli.yml']
+  pull_request:
+    paths: ['cli/**', 'core/**', 'ytmd', 'SKILL.md', 'tests/conformance.py', '.github/workflows/cli.yml']
+permissions:
+  contents: read
+jobs:
+  conformance:
+    # macOS ships SQLite with FTS5, which the CLI links against.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Unit tests
+        run: cargo test --manifest-path cli/Cargo.toml
+      - name: Build
+        run: cargo build --release --manifest-path cli/Cargo.toml
+      # The Rust CLI must print what the Python CLI prints, byte for byte.
+      - name: Conformance with the Python CLI
+        run: python3 tests/conformance.py --rust cli/target/release/ytmd
+      - name: Help text is current
+        run: |
+          python3 tools/gen_cli_help.py
+          git diff --exit-code cli/src/help.rs
