@@ -1,0 +1,17 @@
+[package]
+name = "ytmd_app"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "ytmd on GPUI: one Rust app for macOS, Windows, Linux, web and iOS, on the ytmd engine."
+
+[[bin]]
+name = "ytmd-app"
+path = "src/main.rs"
+
+[dependencies]
+ytmd_core = { path = "../core" }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit"] }
+anyhow = "1"
