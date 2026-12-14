@@ -3,7 +3,7 @@ import PackageDescription
 
 // The Rust engine is linked as a static library so the app ships as one binary
 // with no runtime dependency beyond the system SQLite macOS already provides.
-let coreDirectory = Context.packageDirectory + "/../core/target/release"
+let coreDirectory = Context.packageDirectory + "/../../core/target/release"
 
 let package = Package(
     name: "ytmd",

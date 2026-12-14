@@ -1,9 +1,9 @@
 name: Mac app
 on:
   push:
-    paths: ['mac/**', 'ytmd', 'SKILL.md', 'LICENSE', '.github/workflows/mac.yml']
+    paths: ['mac/**', 'core/**', 'ytmd', 'SKILL.md', 'LICENSE', '.github/workflows/mac.yml']
   pull_request:
-    paths: ['mac/**', 'ytmd', 'SKILL.md', 'LICENSE', '.github/workflows/mac.yml']
+    paths: ['mac/**', 'core/**', 'ytmd', 'SKILL.md', 'LICENSE', '.github/workflows/mac.yml']
 permissions:
   contents: read
 jobs:

@@ -120,7 +120,7 @@ install_ytdlp() {
 
 # Package.swift always links the release Rust library, even for Swift debugging.
 echo "==> Rust engine (release)"
-cargo build --manifest-path "$root/core/Cargo.toml" --release
+cargo build --manifest-path "$root/../core/Cargo.toml" --release
 
 echo "==> Swift app (${configuration})"
 swift build --package-path "$root/app" -c "$configuration"

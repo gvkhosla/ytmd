@@ -14,7 +14,7 @@ CLI ?= ytmd
 all: bundle
 
 core:
-	cd core && cargo build --release
+	cd ../core && cargo build --release
 
 app: core
 	cd app && swift build -c release
@@ -27,7 +27,7 @@ icon:
 	sh scripts/build_app.sh
 
 test: core
-	cd core && cargo test --release
+	cd ../core && cargo test --release
 	@dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
 	  swiftc -o "$$dir/inbox-checks" app/Sources/Ytmd/InboxFeed.swift tests/inbox.swift && "$$dir/inbox-checks"
 	swift run --package-path app YtmdIntegrationChecks
@@ -42,6 +42,6 @@ run: bundle
 	open dist/ytmd.app
 
 clean:
-	cd core && cargo clean
+	cd ../core && cargo clean
 	cd app && swift package clean
 	rm -rf dist

@@ -1,9 +1,9 @@
 name: Test
 on:
   push:
-    paths-ignore: ['mac/**', '.github/workflows/mac.yml']
+    paths-ignore: ['mac/**', 'core/**', '.github/workflows/mac.yml']
   pull_request:
-    paths-ignore: ['mac/**', '.github/workflows/mac.yml']
+    paths-ignore: ['mac/**', 'core/**', '.github/workflows/mac.yml']
 permissions:
   contents: read
 jobs:

@@ -12,3 +12,4 @@ __pycache__/
 .impeccable/direction-options.json
 .impeccable/source-review-brief.md
 .impeccable/browser-check.cjs
+/core/target/

@@ -1,5 +1,4 @@
 .DS_Store
-/core/target/
 /app/.build/
 /app/.swiftpm/
 /app/Resources/AppIcon.icns

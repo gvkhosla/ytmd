@@ -46,7 +46,7 @@ class Comparison:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cli", default=os.environ.get("YTMD_CLI", "ytmd"))
-    parser.add_argument("--core", default=str(ROOT / "core" / "target" / "release" / "ytmd-core"))
+    parser.add_argument("--core", default=str(ROOT.parent / "core" / "target" / "release" / "ytmd-core"))
     parser.add_argument("--library", default=os.environ.get("YTMD_DIR", str(Path.home() / "ytmd")))
     args = parser.parse_args()
 
