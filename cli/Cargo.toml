@@ -1,0 +1,24 @@
+[package]
+name = "ytmd_cli"
+version = "0.7.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "The ytmd command-line tool in Rust, on the ytmd engine. Same commands, flags and output as the Python CLI it replaces."
+
+[[bin]]
+name = "ytmd"
+path = "src/main.rs"
+
+[dependencies]
+ytmd_core = { path = "../core" }
+rusqlite = { version = "0.32", default-features = false }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+regex = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
