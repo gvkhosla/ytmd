@@ -31,6 +31,8 @@ struct Ytmd {
     library: Library,
     videos: Vec<Video>,
     selected: Option<usize>,
+    /// On a narrow screen the list and the brief take turns; this says which shows.
+    showing_brief: bool,
     error: Option<SharedString>,
     #[cfg(target_os = "macos")]
     player: Option<player::Player>,
@@ -45,6 +47,7 @@ impl Ytmd {
         };
         // YTMD_APP_SELECT=VIDEO_ID opens that video first (for screenshots and checks).
         let wanted = std::env::var("YTMD_APP_SELECT").ok();
+        let showing_brief = wanted.is_some();
         let selected = wanted
             .and_then(|id| videos.iter().position(|video| video.summary.id == id))
             .or((!videos.is_empty()).then_some(0));
@@ -52,6 +55,7 @@ impl Ytmd {
             library,
             videos,
             selected,
+            showing_brief,
             error,
             #[cfg(target_os = "macos")]
             player: None,
@@ -78,13 +82,17 @@ impl Ytmd {
         };
     }
 
-    fn seek(&mut self, seconds: f64) {
+    /// Play from `seconds`: in the app's player where there is one (macOS),
+    /// otherwise on YouTube at that moment.
+    fn seek(&mut self, seconds: f64, cx: &mut App) {
         #[cfg(target_os = "macos")]
         if let Some(player) = &self.player {
             player.seek(seconds);
+            return;
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = seconds;
+        if let Some(video) = self.selected.and_then(|index| self.videos.get(index)) {
+            cx.open_url(&ytmd_core::ytdlp::url_for(&video.summary.id, Some(seconds)));
+        }
     }
 }
 
@@ -118,16 +126,15 @@ impl Render for Ytmd {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(target_os = "macos")]
         self.ensure_player(window, cx);
-        #[cfg(not(target_os = "macos"))]
-        let _ = window;
+        // Phones (and narrow windows) show one column at a time.
+        let compact = window.viewport_size().width < px(720.0);
+        let insets = window.insets().effective();
         let list = div()
             .id("videos")
-            .w(px(340.0))
+            .when(compact, |list| list.w_full())
+            .when(!compact, |list| list.w(px(340.0)).flex_none().border_r_1().border_color(rgb(LINE)))
             .h_full()
-            .flex_none()
             .overflow_y_scroll()
-            .border_r_1()
-            .border_color(rgb(LINE))
             .child(
                 div()
                     .px_4()
@@ -151,6 +158,7 @@ impl Render for Ytmd {
                     .hover(|row| row.bg(rgb(0xefece6)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.selected = Some(index);
+                        this.showing_brief = true;
                         cx.notify();
                     }))
                     .child(div().text_sm().text_color(rgb(INK)).line_clamp(2).child(video.summary.title.clone()))
@@ -172,12 +180,14 @@ impl Render for Ytmd {
                 #[cfg(not(target_os = "macos"))]
                 let player: Option<gpui::AnyElement> = None;
                 div()
+                    .w_full()
+                    .min_w_0()
                     .flex()
                     .flex_col()
                     .when_some(player, |col, view| {
                         col.child(div().mx_8().mt_8().max_w(px(760.0)).h(px(428.0)).rounded_md().overflow_hidden().bg(gpui::black()).child(view))
                     })
-                    .child(brief_view(video, cx))
+                    .child(brief_view(video, compact, cx))
                     .into_any_element()
             }
             None => div()
@@ -187,17 +197,45 @@ impl Render for Ytmd {
                 .into_any_element(),
         };
 
+        let back = div()
+            .id("back")
+            .px_4()
+            .py_3()
+            .text_sm()
+            .text_color(rgb(GREEN))
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.showing_brief = false;
+                cx.notify();
+            }))
+            .child("‹ Library");
+        let detail = div()
+            .id("detail")
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_y_scroll()
+            .when(compact, |pane| pane.child(back))
+            .child(detail);
+
         div()
             .size_full()
             .flex()
             .bg(rgb(PAPER))
             .text_color(rgb(INK))
-            .child(list)
-            .child(div().id("detail").flex_1().h_full().overflow_y_scroll().child(detail))
+            .pt(insets.top)
+            .pb(insets.bottom)
+            .pl(insets.left)
+            .pr(insets.right)
+            .map(|root| match (compact, self.showing_brief) {
+                (false, _) => root.child(list).child(detail),
+                (true, false) => root.child(list),
+                (true, true) => root.child(detail),
+            })
     }
 }
 
-fn brief_view(video: &Video, cx: &mut Context<Ytmd>) -> impl IntoElement {
+fn brief_view(video: &Video, compact: bool, cx: &mut Context<Ytmd>) -> impl IntoElement {
     let summary = &video.summary;
     let meta = format!(
         "{} · {}",
@@ -212,7 +250,10 @@ fn brief_view(video: &Video, cx: &mut Context<Ytmd>) -> impl IntoElement {
         .child(div().text_sm().text_color(rgb(MUTED)).child(meta));
     let Some(brief) = &video.brief else {
         return div()
-            .p_8()
+            .when(compact, |pane| pane.px_4().pb_8())
+            .when(!compact, |pane| pane.p_8())
+            .w_full()
+            .min_w_0()
             .max_w(px(760.0))
             .flex()
             .flex_col()
@@ -222,7 +263,10 @@ fn brief_view(video: &Video, cx: &mut Context<Ytmd>) -> impl IntoElement {
     };
     let (label, color) = verdict_label(brief);
     div()
-        .p_8()
+        .when(compact, |pane| pane.px_4().pb_8())
+        .when(!compact, |pane| pane.p_8())
+        .w_full()
+        .min_w_0()
         .max_w(px(760.0))
         .flex()
         .flex_col()
@@ -234,7 +278,7 @@ fn brief_view(video: &Video, cx: &mut Context<Ytmd>) -> impl IntoElement {
                 .gap_3()
                 .items_center()
                 .child(div().px_2().py_0p5().rounded_sm().bg(rgb(CARD)).border_1().border_color(rgb(LINE)).text_sm().text_color(rgb(color)).child(label))
-                .when_some(brief.gist.clone(), |row, gist| row.child(div().text_color(rgb(INK)).child(gist))),
+                .when_some(brief.gist.clone(), |row, gist| row.child(div().flex_1().min_w_0().text_color(rgb(INK)).child(gist))),
         )
         .child(div().text_color(rgb(MUTED)).child(brief.summary.clone()))
         .child(
@@ -260,7 +304,7 @@ fn brief_view(video: &Video, cx: &mut Context<Ytmd>) -> impl IntoElement {
                         .text_color(rgb(GREEN))
                         .cursor_pointer()
                         .hover(|time| time.underline())
-                        .on_click(cx.listener(move |this, _, _, _| this.seek(seconds)))
+                        .on_click(cx.listener(move |this, _, _, cx| this.seek(seconds, cx)))
                         .child(timestamp(point.seconds)),
                 )
                 .child(
@@ -297,7 +341,7 @@ fn main() {
                     if let Some(seconds) = std::env::var("YTMD_APP_SEEK").ok().and_then(|value| value.parse::<f64>().ok()) {
                         cx.spawn(async move |this, cx| {
                             cx.background_executor().timer(std::time::Duration::from_secs(6)).await;
-                            this.update(cx, |this: &mut Ytmd, _| this.seek(seconds)).ok();
+                            this.update(cx, |this: &mut Ytmd, cx| this.seek(seconds, cx)).ok();
                         })
                         .detach();
                     }
