@@ -38,8 +38,7 @@ Save: ytmd add URL | Outline: ytmd map ID | Evidence: ytmd bundle ID ID
 
 pub fn command(name: &str) -> &'static str {
     match name {
-        "discover" => {
-            r###"usage: ytmd discover [-h] [--json] [--source {hackertube}] [--limit LIMIT]
+        "discover" => r###"usage: ytmd discover [-h] [--json] [--source {hackertube}] [--limit LIMIT]
                      [--unseen] [--topic TOPIC] [--refresh]
 
 find ranked HackerTube videos (metadata only)
@@ -53,10 +52,8 @@ options:
                         transcripts
   --topic TOPIC         literal substring of HackerTube's primary topic
   --refresh             explicitly refresh the cached catalog
-"###
-        }
-        "digest" => {
-            r###"usage: ytmd digest [-h] [--json] --videos VIDEOS [VIDEOS ...] file
+"###,
+        "digest" => r###"usage: ytmd digest [-h] [--json] --videos VIDEOS [VIDEOS ...] file
 
 record a finished Markdown digest and its included videos
 
@@ -69,10 +66,8 @@ options:
   --json                machine-readable output (errors too)
   --videos VIDEOS [VIDEOS ...]
                         IDs or URLs actually included in this digest
-"###
-        }
-        "add" => {
-            r###"usage: ytmd add [-h] [--json] [--lang LANG] [--force]
+"###,
+        "add" => r###"usage: ytmd add [-h] [--json] [--lang LANG] [--force]
                 [--cookies-from-browser COOKIES_FROM_BROWSER] [--limit LIMIT]
                 url [url ...]
 
@@ -91,10 +86,8 @@ options:
                         explicit consent to read cookies from this browser
   --limit LIMIT         max videos from a playlist or channel (default 10, max
                         25)
-"###
-        }
-        "get" => {
-            r###"usage: ytmd get [-h] [--json | --plain] [--from START] [--to TO] [--lang LANG]
+"###,
+        "get" => r###"usage: ytmd get [-h] [--json | --plain] [--from START] [--to TO] [--lang LANG]
                 [--force] [--cookies-from-browser COOKIES_FROM_BROWSER]
                 url
 
@@ -114,10 +107,8 @@ options:
   --force               replace saved captions
   --cookies-from-browser COOKIES_FROM_BROWSER
                         explicit consent to read cookies from this browser
-"###
-        }
-        "search" => {
-            r###"usage: ytmd search [-h] [--json] [--video VIDEO] [--channel CHANNEL]
+"###,
+        "search" => r###"usage: ytmd search [-h] [--json] [--video VIDEO] [--channel CHANNEL]
                    [-n LIMIT] [--match {all,any,phrase}] [--context SECONDS]
                    [--diverse]
                    query [query ...]
@@ -141,10 +132,8 @@ options:
                         overlapping windows
   --diverse             spread selected hits across videos, one per video per
                         round
-"###
-        }
-        "show" => {
-            r###"usage: ytmd show [-h] [--json | --plain] [--from START] [--to TO] video
+"###,
+        "show" => r###"usage: ytmd show [-h] [--json | --plain] [--from START] [--to TO] video
 
 read a video or time window
 
@@ -157,10 +146,8 @@ options:
   --plain       text only, without metadata or timestamps
   --from START
   --to TO
-"###
-        }
-        "read" => {
-            r###"usage: ytmd read [-h] [--json] [--max-chars MAX_CHARS] [--chapter CHAPTER]
+"###,
+        "read" => r###"usage: ytmd read [-h] [--json] [--max-chars MAX_CHARS] [--chapter CHAPTER]
                  [--from START] [--to TO] [--cursor CURSOR]
                  video
 
@@ -178,10 +165,8 @@ options:
   --from START
   --to TO
   --cursor CURSOR       resume the returned next_cursor; no scope flags
-"###
-        }
-        "context" => {
-            r###"usage: ytmd context [-h] [--json] [--max-chars MAX_CHARS] --query QUERY
+"###,
+        "context" => r###"usage: ytmd context [-h] [--json] [--max-chars MAX_CHARS] --query QUERY
                     [--match {all,any,phrase}] [--context CONTEXT] [-n LIMIT]
                     video
 
@@ -199,10 +184,8 @@ options:
   --match {all,any,phrase}
   --context CONTEXT     seconds around each selected hit (default 15)
   -n, --limit LIMIT     maximum selected hits per query (default 5)
-"###
-        }
-        "map" => {
-            r###"usage: ytmd map [-h] [--json] [--max-chars MAX_CHARS] [-n LIMIT]
+"###,
+        "map" => r###"usage: ytmd map [-h] [--json] [--max-chars MAX_CHARS] [-n LIMIT]
                 [--offset OFFSET]
                 video
 
@@ -219,10 +202,8 @@ options:
                         (default 4000)
   -n, --limit LIMIT     maximum sections on this page (default 100)
   --offset OFFSET
-"###
-        }
-        "bundle" => {
-            r###"usage: ytmd bundle [-h] [--json] [--library] --query QUERY
+"###,
+        "bundle" => r###"usage: ytmd bundle [-h] [--json] [--library] --query QUERY
                    [--match {all,any,phrase}] [--context CONTEXT] [-n LIMIT]
                    [--max-chars MAX_CHARS] [--out OUT] [--overwrite]
                    [video ...]
@@ -244,10 +225,8 @@ options:
                         global excerpt text budget (default 12000)
   --out OUT             write the bundle JSON to this path
   --overwrite           replace an existing --out file
-"###
-        }
-        "verify" => {
-            r###"usage: ytmd verify [-h] [--json] [--claims CLAIMS] bundle
+"###,
+        "verify" => r###"usage: ytmd verify [-h] [--json] [--claims CLAIMS] bundle
 
 verify saved evidence and exact quotes
 
@@ -259,10 +238,8 @@ options:
   --json           machine-readable output (errors too)
   --claims CLAIMS  optional JSON file of exact quotes to check against the
                    bundle
-"###
-        }
-        "import" => {
-            r###"usage: ytmd import [-h] [--json] --video VIDEO [--title TITLE]
+"###,
+        "import" => r###"usage: ytmd import [-h] [--json] --video VIDEO [--title TITLE]
                    [--channel CHANNEL] [--lang LANG] [--duration DURATION]
                    [--force]
                    path
@@ -283,10 +260,8 @@ options:
   --duration DURATION  optional known duration; otherwise derived from
                        captions
   --force              replace a saved track
-"###
-        }
-        "info" => {
-            r###"usage: ytmd info [-h] [--json] video
+"###,
+        "info" => r###"usage: ytmd info [-h] [--json] video
 
 metadata and chapters
 
@@ -296,10 +271,8 @@ positional arguments:
 options:
   -h, --help  show this help message and exit
   --json      machine-readable output (errors too)
-"###
-        }
-        "list" => {
-            r###"usage: ytmd list [-h] [--json] [-n LIMIT] [--offset OFFSET] [query]
+"###,
+        "list" => r###"usage: ytmd list [-h] [--json] [-n LIMIT] [--offset OFFSET] [query]
 
 list saved videos
 
@@ -311,10 +284,8 @@ options:
   --json             machine-readable output (errors too)
   -n, --limit LIMIT
   --offset OFFSET
-"###
-        }
-        "export" => {
-            r###"usage: ytmd export [-h] [--json] [--video VIDEO] [directory]
+"###,
+        "export" => r###"usage: ytmd export [-h] [--json] [--video VIDEO] [directory]
 
 rebuild markdown from SQLite
 
@@ -325,10 +296,8 @@ options:
   -h, --help     show this help message and exit
   --json         machine-readable output (errors too)
   --video VIDEO  export only this saved video ID, URL, or unambiguous title
-"###
-        }
-        "rm" => {
-            r###"usage: ytmd rm [-h] [--json] video
+"###,
+        "rm" => r###"usage: ytmd rm [-h] [--json] video
 
 delete a saved video
 
@@ -338,10 +307,8 @@ positional arguments:
 options:
   -h, --help  show this help message and exit
   --json      machine-readable output (errors too)
-"###
-        }
-        "skill" => {
-            r###"usage: ytmd skill [-h] [--json] [--agent {shared,pi,codex,claude,all,none}]
+"###,
+        "skill" => r###"usage: ytmd skill [-h] [--json] [--agent {shared,pi,codex,claude,all,none}]
                   [--project DIRECTORY] [--force] [--status]
 
 install the packaged agent skill from this ytmd copy
@@ -357,28 +324,23 @@ options:
   --force               replace a differing project skill after review
   --status              report packaged and installed skill files without
                         writing
-"###
-        }
-        "doctor" => {
-            r###"usage: ytmd doctor [-h] [--json]
+"###,
+        "doctor" => r###"usage: ytmd doctor [-h] [--json]
 
 check local dependencies
 
 options:
   -h, --help  show this help message and exit
   --json      machine-readable output (errors too)
-"###
-        }
-        "path" => {
-            r###"usage: ytmd path [-h] [--json]
+"###,
+        "path" => r###"usage: ytmd path [-h] [--json]
 
 print library location
 
 options:
   -h, --help  show this help message and exit
   --json      machine-readable output (errors too)
-"###
-        }
+"###,
         _ => "",
     }
 }
