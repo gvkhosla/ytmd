@@ -281,9 +281,15 @@ fn brief_view(video: &Video, cx: &mut Context<Ytmd>) -> impl IntoElement {
 
 fn main() {
     application().with_quit_mode(QuitMode::LastWindowClosed).run(|cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(1200.0), px(800.0)), cx);
+        // iOS gives the app the whole screen; desktops get a sized window.
+        let options = if cfg!(target_os = "ios") {
+            WindowOptions::default()
+        } else {
+            let bounds = Bounds::centered(None, size(px(1200.0), px(800.0)), cx);
+            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() }
+        };
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            options,
             |_, cx| {
                 cx.new(|cx: &mut Context<Ytmd>| {
                     // YTMD_APP_SEEK=SECONDS seeks the player once it has loaded, through
