@@ -6,6 +6,7 @@
 //! compatible; `~/ytmd/VIDEO_ID.md` is a generated view in both tools.
 
 pub mod api;
+pub mod brief;
 pub mod captions;
 pub mod chapters;
 pub mod clock;
