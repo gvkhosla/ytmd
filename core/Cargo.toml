@@ -23,6 +23,7 @@ serde = { version = "1", features = ["derive"] }
 # double as Python's json module, or search windows can drift by one ULP.
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 regex = "1"
+sha2 = "0.10"
 
 [profile.release]
 opt-level = 3

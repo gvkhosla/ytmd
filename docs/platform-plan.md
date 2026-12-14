@@ -42,8 +42,12 @@ the same everywhere.
 - Port every command with the same flags, text output, `--json` output, error codes and exit
   codes. Engine-backed first (add, get, show, search, map, info, list, export, rm, import,
   doctor, path), then read, context, bundle, verify, skill, discover, digest.
-- Proof: run the existing Python test suite against the Rust binary (`YTMD_BIN`), and extend
-  `parity.py` to every command. The Python script retires only when both pass.
+- Proof: the 224 Python tests call the script's functions in-process and mock the network, so
+  they can't test a binary. Instead, add a black-box conformance suite (`tests/conformance/`):
+  each case is a command line run against an offline fixture library (captions brought in with
+  `ytmd import`, no network), and the Rust and Python outputs (stdout, stderr, exit code, files
+  written) must match. Also extend `parity.py` to every command on a real library. The Python
+  script retires only when both pass.
 - Ship: universal macOS binary, Linux x86_64/arm64 binaries, Homebrew tap
   (`gvkhosla/homebrew-ytmd`), `curl | sh` installer with checksums, release CI on tag. yt-dlp
   stays an external dependency the installer and `ytmd doctor` handle.
@@ -78,7 +82,7 @@ the same everywhere.
 
 | Phase | Done when |
 |---|---|
-| 1 | The Python test suite and parity pass against the Rust `ytmd`; `brew install gvkhosla/ytmd/ytmd` and the curl installer work on a clean Mac and Linux; skill unchanged. |
+| 1 | The conformance suite and parity pass against the Rust `ytmd`; `brew install gvkhosla/ytmd/ytmd` and the curl installer work on a clean Mac and Linux; skill unchanged. |
 | 2 | `ytmd brief URL` from a terminal gives the same JSON as the Mac app, and quote checks agree. |
 | 3 | `ytmd publish` puts a new brief live on the site in one command. |
 | 4 | A brief written on the Mac shows up on the phone through iCloud, offline-readable. |
