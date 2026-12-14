@@ -206,7 +206,7 @@ pub fn public_chapters(
     chapters
         .into_iter()
         .map(|chapter| PublicChapter {
-            url: crate::ytdlp::url_for(video_id, Some(chapter.start)),
+            url: crate::youtube::url_for(video_id, Some(chapter.start)),
             start: chapter.start,
             title: chapter.title,
             end: chapter.end,

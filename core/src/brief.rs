@@ -4,7 +4,7 @@
 //! field so every app reads the same files.
 
 use crate::error::{EngineError, Result};
-use crate::ytdlp::video_id_pattern;
+use crate::youtube::video_id_pattern;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

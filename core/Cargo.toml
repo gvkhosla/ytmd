@@ -14,10 +14,16 @@ crate-type = ["staticlib", "rlib"]
 [[bin]]
 name = "ytmd-core"
 path = "src/bin/ytmd_core.rs"
+required-features = ["library"]
+
+[features]
+default = ["library"]
+# The local library: SQLite, yt-dlp, files. Off for the web.
+library = ["dep:rusqlite"]
 
 [dependencies]
 # System SQLite on macOS ships with FTS5, so the app does not bundle a second copy.
-rusqlite = { version = "0.32", default-features = false }
+rusqlite = { version = "0.32", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip is required for parity: cue timings must parse to the same
 # double as Python's json module, or search windows can drift by one ULP.

@@ -56,6 +56,7 @@ impl std::fmt::Display for EngineError {
 
 impl std::error::Error for EngineError {}
 
+#[cfg(feature = "library")]
 impl From<rusqlite::Error> for EngineError {
     fn from(error: rusqlite::Error) -> Self {
         EngineError::new("database_error", error.to_string())
