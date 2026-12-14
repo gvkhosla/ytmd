@@ -1,0 +1,34 @@
+name: GPUI app
+on:
+  push:
+    paths: ['app/**', 'core/**', 'examples/library.json', 'examples/library-briefs.json', '.github/workflows/app.yml']
+  pull_request:
+    paths: ['app/**', 'core/**', 'examples/library.json', 'examples/library-briefs.json', '.github/workflows/app.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    # One runner builds all three targets: macOS, the iOS simulator and the web.
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      # app/rust-toolchain.toml pins Rust and its targets; rustup installs them on first use.
+      - name: Toolchain
+        run: rustc --version
+      - name: Metal Toolchain (GPUI compiles its shaders with it)
+        run: xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Engine tests
+        working-directory: core
+        run: cargo test --release
+      - name: Engine builds for the web (no SQLite, no yt-dlp)
+        working-directory: core
+        run: rustup run "$(sed -n 's/^channel = "\(.*\)"/\1/p' ../app/rust-toolchain.toml)" cargo check --no-default-features --lib --target wasm32-unknown-unknown
+      - name: App tests and macOS build
+        run: cargo test && cargo build
+      - name: iOS simulator build
+        run: IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build --target aarch64-apple-ios-sim
+      - name: Web build
+        run: cargo build --target wasm32-unknown-unknown

@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'app/**'
+      - 'core/**'
+      - 'examples/library.json'
+      - 'examples/library-briefs.json'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -25,6 +29,16 @@ jobs:
       - uses: actions/checkout@v7
       - name: Validate the site
         run: python3 -m unittest discover -s tests -p 'test_site.py' -v
+      # The GPUI app's web build, served at /ytmd/app/. app/rust-toolchain.toml
+      # pins Rust and the wasm target; Trunk fetches the matching wasm-bindgen.
+      - name: Build the web app
+        working-directory: app
+        run: |
+          curl -fsSL https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C /usr/local/bin trunk
+          trunk --version
+          trunk build --release --dist ../site/app
+          rm -f ../site/app/.trunk-lock
+          ls -la ../site/app
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -64,6 +78,12 @@ jobs:
               sleep 20
             done
             if [ "$got" != "$want" ]; then echo "::error::$f served $got bytes, expected $want"; bad=$((bad+1)); fi
+          done
+          # The web app is built in CI, not committed: check it was published whole.
+          for f in app/index.html app/ytmd-app.js app/ytmd-app_bg.wasm; do
+            got=$(curl -s -o /dev/null -w '%{http_code} %{size_download}' "$base$f?v=$GITHUB_SHA")
+            echo "$f: $got"
+            case "$got" in "200 0"|"200 "[0-9]|"200 "[0-9][0-9]) echo "::error::$f is empty"; bad=$((bad+1)) ;; 200*) ;; *) echo "::error::$f: $got"; bad=$((bad+1)) ;; esac
           done
           echo "$bad files wrong"
           test "$bad" = 0

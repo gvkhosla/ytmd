@@ -13,3 +13,4 @@ __pycache__/
 .impeccable/source-review-brief.md
 .impeccable/browser-check.cjs
 /core/target/
+/site/app/
