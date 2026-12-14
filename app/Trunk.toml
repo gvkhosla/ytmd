@@ -1,0 +1,11 @@
+[build]
+target = "index.html"
+dist = "target/web"
+# Relative asset paths, so the build works under any folder (e.g. GitHub Pages /ytmd/app/).
+public_url = "./"
+filehash = false
+
+[serve]
+addresses = ["127.0.0.1"]
+port = 8091
+open = false

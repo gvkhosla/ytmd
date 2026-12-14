@@ -1,17 +1,23 @@
 //! ytmd on GPUI. Reads the library and briefs straight from the Rust engine:
 //! no JSON boundary, so a renamed field breaks the build, not the app.
+//! One codebase for macOS, iOS and the web.
+
+#![cfg_attr(target_family = "wasm", no_main)]
 
 use gpui::{
     div, prelude::*, px, rgb, size, App, Bounds, Context, QuitMode, SharedString, TaskExt, Window,
     WindowBounds, WindowOptions,
 };
+#[cfg(not(target_family = "wasm"))]
 use gpui_platform::application;
 
 #[cfg(target_os = "macos")]
 mod player;
-use ytmd_core::brief::{self, Brief, Verdict};
+mod source;
+
+use source::Video;
+use ytmd_core::brief::{Brief, Verdict};
 use ytmd_core::captions::timestamp;
-use ytmd_core::db::{self, Library, VideoSummary};
 
 const PAPER: u32 = 0xf7f5f0;
 const CARD: u32 = 0xfffdf9;
@@ -22,13 +28,8 @@ const GREEN: u32 = 0x2d5038;
 const TINT: u32 = 0xe6ede7;
 const AMBER: u32 = 0x8a5a12;
 
-struct Video {
-    summary: VideoSummary,
-    brief: Option<Brief>,
-}
-
 struct Ytmd {
-    library: Library,
+    label: String,
     videos: Vec<Video>,
     selected: Option<usize>,
     /// On a narrow screen the list and the brief take turns; this says which shows.
@@ -40,23 +41,23 @@ struct Ytmd {
 
 impl Ytmd {
     fn load() -> Self {
-        let library = Library::new(Library::default_dir());
-        let (videos, error) = match load_videos(&library) {
-            Ok(videos) => (videos, None),
-            Err(error) => (Vec::new(), Some(error.into())),
-        };
+        let source::Loaded {
+            videos,
+            label,
+            error,
+        } = source::load();
         // YTMD_APP_SELECT=VIDEO_ID opens that video first (for screenshots and checks).
         let wanted = std::env::var("YTMD_APP_SELECT").ok();
         let showing_brief = wanted.is_some();
         let selected = wanted
-            .and_then(|id| videos.iter().position(|video| video.summary.id == id))
+            .and_then(|id| videos.iter().position(|video| video.id == id))
             .or((!videos.is_empty()).then_some(0));
         Self {
-            library,
+            label,
             videos,
             selected,
             showing_brief,
-            error,
+            error: error.map(Into::into),
             #[cfg(target_os = "macos")]
             player: None,
         }
@@ -72,7 +73,7 @@ impl Ytmd {
         if self
             .player
             .as_ref()
-            .is_some_and(|player| player.video_id == video.summary.id)
+            .is_some_and(|player| player.video_id == video.id)
         {
             return;
         }
@@ -81,7 +82,7 @@ impl Ytmd {
             .as_ref()
             .and_then(|brief| brief.start_at)
             .unwrap_or(0.0);
-        self.player = match player::Player::new(&video.summary.id, start, window, cx) {
+        self.player = match player::Player::new(&video.id, start, window, cx) {
             Ok(player) => Some(player),
             Err(error) => {
                 self.error = Some(format!("The player could not open: {error}").into());
@@ -99,23 +100,9 @@ impl Ytmd {
             return;
         }
         if let Some(video) = self.selected.and_then(|index| self.videos.get(index)) {
-            cx.open_url(&ytmd_core::ytdlp::url_for(&video.summary.id, Some(seconds)));
+            cx.open_url(&ytmd_core::youtube::url_for(&video.id, Some(seconds)));
         }
     }
-}
-
-fn load_videos(library: &Library) -> Result<Vec<Video>, String> {
-    let Some(conn) = library.open_read().map_err(|error| error.message)? else {
-        return Ok(Vec::new());
-    };
-    let summaries = db::list(&conn, None, 500, 0).map_err(|error| error.message)?;
-    Ok(summaries
-        .into_iter()
-        .map(|summary| {
-            let brief = brief::load(&library.dir, &summary.id).ok().flatten();
-            Video { summary, brief }
-        })
-        .collect())
 }
 
 fn verdict_label(brief: &Brief) -> (String, u32) {
@@ -157,11 +144,7 @@ impl Render for Ytmd {
                     .pb_2()
                     .text_xs()
                     .text_color(rgb(MUTED))
-                    .child(format!(
-                        "{} saved videos · {}",
-                        self.videos.len(),
-                        self.library.dir.display()
-                    )),
+                    .child(self.label.clone()),
             )
             .children(self.videos.iter().enumerate().map(|(index, video)| {
                 let selected = self.selected == Some(index);
@@ -185,7 +168,7 @@ impl Render for Ytmd {
                             .text_sm()
                             .text_color(rgb(INK))
                             .line_clamp(2)
-                            .child(video.summary.title.clone()),
+                            .child(video.title.clone()),
                     )
                     .child(
                         div()
@@ -193,7 +176,7 @@ impl Render for Ytmd {
                             .gap_2()
                             .text_xs()
                             .text_color(rgb(MUTED))
-                            .child(video.summary.channel.clone())
+                            .child(video.channel.clone())
                             .when_some(verdict, |row, (label, color)| {
                                 row.child(div().text_color(rgb(color)).child(label))
                             }),
@@ -276,19 +259,16 @@ impl Render for Ytmd {
 }
 
 fn brief_view(video: &Video, compact: bool, cx: &mut Context<Ytmd>) -> impl IntoElement {
-    let summary = &video.summary;
     let meta = format!(
         "{} · {}",
-        summary.channel,
-        summary
-            .duration_s
-            .map_or("unknown length".into(), timestamp)
+        video.channel,
+        video.duration_s.map_or("unknown length".into(), timestamp)
     );
     let head = div()
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().text_2xl().child(summary.title.clone()))
+        .child(div().text_2xl().child(video.title.clone()))
         .child(div().text_sm().text_color(rgb(MUTED)).child(meta));
     let Some(brief) = &video.brief else {
         return div()
@@ -389,10 +369,11 @@ fn brief_view(video: &Video, compact: bool, cx: &mut Context<Ytmd>) -> impl Into
         }))
 }
 
-fn main() {
-    application()
-        .with_quit_mode(QuitMode::LastWindowClosed)
+fn run(app: gpui::Application) {
+    app.with_quit_mode(QuitMode::LastWindowClosed)
         .run(|cx: &mut App| {
+            #[cfg(target_family = "wasm")]
+            load_web_fonts(cx);
             // iOS gives the app the whole screen; desktops get a sized window.
             let options = if cfg!(target_os = "ios") {
                 WindowOptions::default()
@@ -426,4 +407,32 @@ fn main() {
             .detach_and_log_err(cx);
             cx.activate(true);
         });
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn main() {
+    run(application());
+}
+
+/// The browser has no system fonts GPUI can read. GPUI's web text system
+/// falls back to IBM Plex Sans, so the web build carries it (SIL OFL 1.1).
+#[cfg(target_family = "wasm")]
+fn load_web_fonts(cx: &App) {
+    use std::borrow::Cow;
+    let fonts = vec![
+        Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-Italic.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf").as_slice()),
+    ];
+    if let Err(error) = cx.text_system().add_fonts(fonts) {
+        log::error!("could not load fonts: {error:#}");
+    }
+}
+
+#[cfg(target_family = "wasm")]
+#[wasm_bindgen::prelude::wasm_bindgen(start)]
+pub fn start() {
+    gpui_platform::web_init();
+    // One thread: GitHub Pages can't send the headers shared memory needs.
+    run(gpui_platform::single_threaded_web());
 }

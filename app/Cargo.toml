@@ -11,10 +11,24 @@ name = "ytmd-app"
 path = "src/main.rs"
 
 [dependencies]
-ytmd_core = { path = "../core" }
+# Pure engine everywhere; the native builds add the local library below.
+ytmd_core = { path = "../core", default-features = false }
 gpui = "=0.3.0"
-gpui_platform = { version = "=0.3.0", features = ["font-kit"] }
+# No default "multithreaded": the web build runs on one thread, which needs no
+# nightly Rust and no cross-origin-isolation headers (GitHub Pages can't send them).
+gpui_platform = { version = "=0.3.0", default-features = false }
 anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+ytmd_core = { path = "../core", features = ["library"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+# font-kit draws text on macOS; the web build uses its own text system.
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
