@@ -22,6 +22,8 @@ jobs:
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - name: The share page is current
         run: tools/embed.sh && git diff --exit-code ../site
+      - name: Fetch packages
+        run: blood pkg fetch
       - name: Tests
         run: blood test
       - name: Build

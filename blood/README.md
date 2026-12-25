@@ -3,6 +3,7 @@
 One program: a Mac window around a page, a small local server behind it, and the same engine as commands.
 
 ```sh
+blood pkg fetch                 # the http and bsqlite packages, once
 tools/embed.sh                  # bake web/ into page.blood, and write the site's share page
 blood test
 blood build -o ytmd-app

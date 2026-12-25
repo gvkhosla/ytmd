@@ -7,7 +7,9 @@ repo="$(cd "$here/.." && pwd)"
 cd "$here"
 version="$(sed -n 's/^ *version: "\(.*\)"/\1/p' package.blood)"
 tools/embed.sh
-"${BLOOD:-$HOME/.blood/toolchains/v0.0.23/blood}" build -o ytmd-app
+blood="${BLOOD:-$HOME/.blood/toolchains/v0.0.23/blood}"
+"$blood" pkg fetch
+"$blood" build -o ytmd-app
 
 app="dist/ytmd beta.app"
 rm -rf dist && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
