@@ -1,13 +1,18 @@
 # Website development
 
 One static site in `site/`; GitHub Pages deploys from `main`. No runtime build, model
-endpoint, analytics, or third-party asset requests. Everything is readable without JavaScript.
+endpoint, analytics, or third-party asset requests, except YouTube's player once
+someone goes to press play and thumbnails on shared links. Everything is readable without JavaScript.
 
 ## Structure
 
-- `site/index.html`: the home page. It opens with ytmd for Mac (one download button and a
-  light/dark screenshot of a brief), then three facts about the app, then the briefs library,
-  then the CLI and skill with the setup prompt.
+- `site/index.html`: the home page. It opens with the 1.0 beta (one download button and a
+  light/dark screenshot), then a sentence cut from three library talks, then three facts about
+  the app, then the briefs library, then the CLI and skill with the setup prompt.
+- `site/say/`: plays sentences shared from the app; the clips are in the link's hash, so nothing
+  is stored. `site/say.js` and `site/say.css` also run the home page's demo. All three are
+  written by `blood/tools/embed.sh` from `blood/web/`. YouTube's player loads only when someone
+  goes to press play.
 - `site/v/VIDEO_ID/index.html`: one page per library video. Each has the task, the verdict,
   the gist, the summary, who should watch, where to start, the three-step plan (labelled as our
   adaptation), the key moments with checked quotes, the chapters, and the caveats.

@@ -1,0 +1,28 @@
+name: Blood app
+on:
+  push:
+    paths: ['blood/**', '.github/workflows/blood.yml']
+  pull_request:
+    paths: ['blood/**', '.github/workflows/blood.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: blood
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood
+        run: |
+          curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.23/tools/install/install.sh
+          sh install.sh --version 0.0.23
+          rm install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: The share page is current
+        run: tools/embed.sh && git diff --exit-code ../site
+      - name: Tests
+        run: blood test
+      - name: Build
+        run: blood build -o ytmd-app && ./ytmd-app --help

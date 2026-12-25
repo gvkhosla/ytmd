@@ -1,5 +1,18 @@
 # Changelog
 
+## ytmd 1.0.0-beta.1 — 2026-12-25
+
+A new app, written in [Blood](https://blood-lang.org) (`blood/`). It installs beside ytmd for Mac 0.5.1 and shares its library.
+
+- **The good parts.** A brief's key moments play back to back as one reel, each running on to a natural stop, with the transcript lighting up word by word.
+- **Say it.** Type a sentence and hear it in clips of people in your library, cut from the longest pieces they really said. Swap any one voice. Copy a link that plays for anyone, at `gvkhosla.github.io/ytmd/say/`.
+- **Find it.** Every time a word or phrase was said, across every video, with a supercut. Inflections match, `*` is any word, `|` is or, quotes are exact.
+- **Read along.** Click any word to play from it. "Someone else on this" links passages in other videos that share its rarer words.
+- **Add videos, playlists and channels** by pasting a link. New libraries can start with three popular talks.
+- New saves prefer YouTube's automatic captions, which time every word, over a publisher's own.
+- Briefs keep 0.5.1's prompt rules and safeguards: writers run with no tools, plugins or saved settings, and quotes must match the captions word for word.
+- Not here yet: Ask, API keys, brief styles, and importing followed channels from 0.5.1.
+
 ## ytmd for Mac 0.5.1 — 2026-12-09
 
 A bug-fix and hardening release from a full code audit. No new features.

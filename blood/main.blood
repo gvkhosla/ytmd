@@ -1,0 +1,198 @@
+namespace ytmd
+
+const HELP: str = """
+    ytmd: skip to the good part of YouTube talks
+
+      ytmd-app                       open the window
+      ytmd-app serve                 no window, just http://localhost:4747 in a browser
+      ytmd-app add LINK...           save videos or playlists, or follow a channel
+      ytmd-app brief ID              write a saved video's brief
+      ytmd-app find "taste"          every time it was said, with links
+      ytmd-app say "hello world"     a sentence built out of other people's words
+
+      --port N                       another port (default 4747)
+      --home DIR                     another library folder (default $$YTMD_DIR, or ~/ytmd)
+      --also DIR                     read one more library folder; repeat for more
+
+    In a search, * is any word and | is or. "Quotes" match exactly.
+
+    """
+
+struct Args { verb: str, rest: Vec<str>, port: u16, home: str, more: Vec<str>, owned: bool }
+
+struct BadArgs { why: str }
+
+priv fn parse_args(args: Vec<str>, home: str) -> Args fails { BadArgs } {
+    let out = Args { verb: "window", rest: [], port: 4747, home: home.clone(), more: [], owned: false }
+    let i: u64 = 0
+    let named = false
+    let verbs: Vec<str> = ["serve", "add", "brief", "find", "say", "job"]
+    while i < args.len() {
+        let a = args[i].clone()
+        if a == "--port" || a == "--home" || a == "--also" {
+            i += 1
+            if i == args.len() { fail BadArgs { why: "$a needs a value" } }
+            match a {
+                "--home" => out.home = args[i].clone()
+                "--also" => out.more.push(args[i].clone())
+                _ => {
+                    let port = std.num.parse_u64(args[i]) ?? 0
+                    if port == 0 || port > 65_535 { fail BadArgs { why: "--port needs a number from 1 to 65535" } }
+                    out.port = port.to_u16()
+                }
+            }
+        } else if a == "--window" { out.owned = true }
+        else if a == "-h" || a == "--help" || a == "help" { out.verb = "help" }
+        // Finder adds arguments of its own to apps it starts.
+        else if a.starts_with("-psn") { () }
+        else if !named {
+            if !verbs.contains(a) { fail BadArgs { why: "there's no command $a" } }
+            out.verb = a
+            named = true
+        } else { out.rest.push(a) }
+        i += 1
+    }
+    if verbs.contains(out.verb) && out.verb != "serve" && out.rest.len() == 0 { fail BadArgs { why: "${out.verb} needs something to work on" } }
+    out
+}
+
+priv fn print_takes(lib: Library, args: Args) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let text = std.text.join(args.rest, " ")
+    if args.verb == "find" {
+        let hits = lib.find(text)
+        for h in hits {
+            let t = lib.take(h)
+            std.sys.Stdio.write_out("https://youtu.be/${lib.videos[t.v].id}?t=${t.line_from / 1000}\t${t.before} [${t.text}] ${t.after}\n")?
+        }
+        std.sys.Stdio.eprintln("${hits.len()} times in ${lib.voices(hits)} videos")
+        return
+    }
+    for p in lib.say(text, 1) {
+        match p {
+            .Missing(word) => std.sys.Stdio.write_out("(nobody says)\t$word\n")?
+            .Clip(h) => {
+                let t = lib.take(h)
+                std.sys.Stdio.write_out("https://youtu.be/${lib.videos[t.v].id}?t=${t.from / 1000}\t${t.text}\n")?
+            }
+        }
+    }
+}
+
+/// Prints how each job of a finished command went.
+priv fn report(home: Home) needs { std.sys.Fs, std.sys.Stdio } {
+    for j in jobs(home) { if j.state != "working" { std.sys.Stdio.eprintln("${j.what} ${j.key}: ${j.state} ${j.title} ${j.note}") } }
+}
+
+/// The first of ten ports nobody is using. Another ytmd may be open already.
+priv fn free_port(first: u16) -> u16 needs { std.sys.Net } {
+    for port in first..first.saturating_add(10) {
+        let free = try {
+            std.sys.Net.close(move http.listen(port)?)?
+            true
+        } catch { std.sys.IoError { .. } => false }
+        if free { return port }
+    }
+    first
+}
+
+pub shareable extern service Family { fn parent() -> i32 = "getppid" }
+
+/// Starts the half of the app that answers the window.
+priv fn start_server(me: str, args: Args, port: u16) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    // The yt-dlp inside the app bundle sits beside this program, and is used when there's no other.
+    let cmd = std.sys.command("/bin/sh")
+    cmd.args = ["-c", r#"YTMD_TOOLS="$(dirname "$0")/../Resources/yt-dlp"; export YTMD_TOOLS; exec "$0" "$@""#.clone(), me.clone(), "serve", "--port", "$port", "--home", args.home.clone(), "--window"]
+    for m in args.more {
+        cmd.args.push("--also")
+        cmd.args.push(m.clone())
+    }
+    std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Inherit, own_group: false, reset_sigpipe: false })?
+}
+
+/// Keeps a server running behind the window. If it ever stops, it's started again on the same port and the page carries on.
+priv fn run_window(me: str, args: Args, port: u16) needs { std.sys.Process, Cocoa } fails { std.sys.IoError } {
+    let server = start_server(me, args, port)?
+    defer server.abort()
+    show_window("http://localhost:$port") { =>
+        if (server.try_wait() ?? .None) is .Some(_) {
+            if move (try start_server(me, args, port)) is .Ok(again) {
+                let old = std.mem.replace(mut server, move again)
+                old.abort()
+            }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let user = std.sys.Env.var("HOME") ?? "."
+        try {
+            let args = parse_args(std.os.args(), std.sys.Env.var("YTMD_DIR") ?? "$user/ytmd")?
+            let home = Home { dir: args.home.clone() }
+            if args.verb == "help" {
+                std.sys.Stdio.write_out(HELP)?
+                return 0
+            }
+            home.prepare()?
+            match args.verb {
+                "find" | "say" => {
+                    let lib = Library.new()
+                    lib.add_ytmd(home.dir)?
+                    for m in args.more { lib.add_ytmd(m)? }
+                    print_takes(lib, args)?
+                    return 0
+                }
+                "add" | "brief" => {
+                    forget_jobs(home)
+                    let fine = if args.verb == "add" { add_job(home, args.rest) } else { brief_job(home, args.rest[0], "") }
+                    report(home)
+                    return if fine { 0 } else { 1 }
+                }
+                "job" => {
+                    let rest = args.rest.slice(1, args.rest.len())
+                    let fine = match args.rest[0] {
+                        "add" => add_job(home, rest)
+                        "save" => save_job(home, [rest[0].clone()], true)
+                        "brief" => brief_job(home, rest[0], rest[1])
+                        "refresh" => refresh_job(home)
+                        _ => false
+                    }
+                    return if fine { 0 } else { 1 }
+                }
+                _ => {}
+            }
+            forget_jobs(home)
+            let me = try { provide { std.os.Libc } { std.os.self_path()? } } catch { std.os.Errno { .. } => fail std.sys.IoError { path: "ytmd-app", kind: .NotFound } }
+            let port = if args.owned { args.port } else { free_port(args.port) }
+            if args.verb == "window" && std.os.target() is .MacOs {
+                provide { Cocoa } { run_window(me, args, port)? }
+                return 0
+            }
+            let desk = Desk.open(home, args.more, me, writers())?
+            if !args.owned { std.sys.Stdio.eprintln("http://localhost:$port") }
+            let owned = args.owned
+            provide { Studio.App(move desk), Family } {
+                // Behind a window, stop when the window's process is gone.
+                http.serve_with(port, http.ServeOptions { tick_ms: .Some(1000) }, { _ => if owned && Family.parent() == 1 { .Stop } else { .Continue } })?
+            }
+            0
+        } catch {
+            BadArgs { why } => {
+                std.sys.Stdio.eprintln("ytmd: $why. Try ytmd-app --help")
+                2
+            }
+            Unreadable { path, why } => {
+                std.sys.Stdio.eprintln("ytmd: can't read $path ($why)")
+                1
+            }
+            std.sys.IoError { path, kind } => {
+                std.sys.Stdio.eprintln("ytmd: $kind $path")
+                1
+            }
+            e => {
+                std.sys.Stdio.eprintln("ytmd: the app's routes clash ($e)")
+                1
+            }
+        }
+    }
+}

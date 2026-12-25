@@ -1,0 +1,129 @@
+namespace ytmd
+
+/// An Objective-C object, class or selector that lives as long as the app does.
+@derive(Copy)
+@repr(transparent) pub struct Obj { priv raw: u64 }
+
+@derive(Copy)
+@repr(C) priv struct Rect { x: f64, y: f64, w: f64, h: f64 }
+
+@derive(Copy)
+@repr(C) priv struct Size { w: f64, h: f64 }
+
+pub extern service Cocoa {
+    @objc_class("NSApplication") fn application() -> Obj
+    @objc_class("NSWindow") fn window() -> Obj
+    @objc_class("WKWebView") fn web_view() -> Obj
+    @objc_class("WKWebViewConfiguration") fn configuration() -> Obj
+    @objc_class("NSURL") fn url() -> Obj
+    @objc_class("NSURLRequest") fn request() -> Obj
+    @objc_class("NSString") fn string() -> Obj
+    @objc_class("NSDate") fn date() -> Obj
+    @objc_class("NSMenu") fn menu() -> Obj
+    @objc_class("NSMenuItem") fn menu_item() -> Obj
+    @objc("alloc") fn alloc(c: Obj) -> Obj
+    @objc("new") fn new(c: Obj) -> Obj
+    @objc("stringWithUTF8String:") fn utf8(c: Obj, s: std.ffi.CStr) -> Obj
+    @objc("URLWithString:") fn url_with(c: Obj, s: Obj) -> Obj
+    @objc("requestWithURL:") fn request_with(c: Obj, u: Obj) -> Obj
+    @objc("dateWithTimeIntervalSinceNow:") fn seconds_from_now(c: Obj, s: f64) -> Obj
+    @objc("sharedApplication") fn shared(c: Obj) -> Obj
+    @objc("setActivationPolicy:") fn set_policy(app: Obj, policy: i64) -> bool
+    @objc("activateIgnoringOtherApps:") fn activate(app: Obj, yes: bool)
+    @objc("finishLaunching") fn finish_launching(app: Obj)
+    @objc("isHidden") fn is_hidden(app: Obj) -> bool
+    @objc("nextEventMatchingMask:untilDate:inMode:dequeue:") fn next_event(app: Obj, mask: u64, until: Obj, mode: Obj, dequeue: bool) -> Option<Obj>
+    @objc("sendEvent:") fn send_event(app: Obj, event: Obj)
+    @objc("setMainMenu:") fn set_main_menu(app: Obj, menu: Obj)
+    @objc("initWithContentRect:styleMask:backing:defer:") fn init_window(w: Obj, move r: Rect, style: u64, backing: u64, later: bool) -> Obj
+    @objc("setTitle:") fn set_title(w: Obj, s: Obj)
+    @objc("setContentView:") fn set_content(w: Obj, v: Obj)
+    @objc("setContentMinSize:") fn set_min(w: Obj, move s: Size)
+    @objc("setReleasedWhenClosed:") fn keep_when_closed(w: Obj, released: bool)
+    @objc("center") fn center(w: Obj)
+    @objc("setFrameAutosaveName:") fn remember_frame(w: Obj, name: Obj) -> bool
+    @objc("makeKeyAndOrderFront:") fn show(w: Obj, sender: Option<Obj>)
+    @objc("isVisible") fn is_visible(w: Obj) -> bool
+    @objc("isMiniaturized") fn is_minimized(w: Obj) -> bool
+    @objc("initWithFrame:configuration:") fn init_web(v: Obj, move r: Rect, c: Obj) -> Obj
+    @objc("setMediaTypesRequiringUserActionForPlayback:") fn set_media_policy(c: Obj, types: u64)
+    @objc("loadRequest:") fn load(v: Obj, r: Obj) -> Option<Obj>
+    @objc("initWithTitle:") fn init_menu(m: Obj, title: Obj) -> Obj
+    @objc("initWithTitle:action:keyEquivalent:") fn init_item(m: Obj, title: Obj, action: Obj, key: Obj) -> Obj
+    @objc("addItem:") fn add_item(m: Obj, item: Obj)
+    @objc("setSubmenu:") fn set_submenu(item: Obj, menu: Obj)
+    fn selector(name: std.ffi.CStr) -> Obj = "sel_registerName"
+    fn push_pool() -> Obj = "objc_autoreleasePoolPush"
+    fn pop_pool(pool: Obj) = "objc_autoreleasePoolPop"
+}
+
+/// An NSString; one that can't be passed to C is empty.
+priv fn ns(s: str) -> Obj needs { Cocoa } {
+    provide { std.mem.Arena } { Cocoa.utf8(Cocoa.string(), std.ffi.CStr.from_str(s) ?? c"") }
+}
+
+priv fn add(menu: Obj, title: str, action: std.ffi.CStr, key: str) needs { Cocoa } {
+    Cocoa.add_item(menu, Cocoa.init_item(Cocoa.alloc(Cocoa.menu_item()), ns(title), Cocoa.selector(action), ns(key)))
+}
+
+priv fn add_menu(bar: Obj, title: str) -> Obj needs { Cocoa } {
+    let item = Cocoa.new(Cocoa.menu_item())
+    let menu = Cocoa.init_menu(Cocoa.alloc(Cocoa.menu()), ns(title))
+    Cocoa.set_submenu(item, menu)
+    Cocoa.add_item(bar, item)
+    menu
+}
+
+/// Shows `address` in a window of its own, and returns once that window is closed.
+/// Must run on the main thread. `meanwhile` is called about twice a second.
+pub fn show_window(address: str, meanwhile: () -> ()) needs { Cocoa } {
+    let pool = Cocoa.push_pool()
+    let app = Cocoa.shared(Cocoa.application())
+    let _ = Cocoa.set_policy(app, 0)
+
+    // Copy, paste and quit only reach a web page through a menu.
+    let bar = Cocoa.new(Cocoa.menu())
+    let own = add_menu(bar, "ytmd")
+    add(own, "Hide ytmd", c"hide:", "h")
+    add(own, "Quit ytmd", c"performClose:", "q")
+    let edit = add_menu(bar, "Edit")
+    add(edit, "Undo", c"undo:", "z")
+    add(edit, "Redo", c"redo:", "Z")
+    add(edit, "Cut", c"cut:", "x")
+    add(edit, "Copy", c"copy:", "c")
+    add(edit, "Paste", c"paste:", "v")
+    add(edit, "Select All", c"selectAll:", "a")
+    let view = add_menu(bar, "Window")
+    add(view, "Close", c"performClose:", "w")
+    add(view, "Minimize", c"performMiniaturize:", "m")
+    add(view, "Enter Full Screen", c"toggleFullScreen:", "f")
+    Cocoa.set_main_menu(app, bar)
+
+    let frame = Rect { x: 0.0, y: 0.0, w: 1240.0, h: 840.0 }
+    // Titled, closable, can be minimized and resized.
+    let window = Cocoa.init_window(Cocoa.alloc(Cocoa.window()), frame, 15, 2, false)
+    Cocoa.keep_when_closed(window, false)
+    Cocoa.set_title(window, ns("ytmd"))
+    Cocoa.set_min(window, Size { w: 420.0, h: 480.0 })
+    Cocoa.center(window)
+    let _ = Cocoa.remember_frame(window, ns("ytmd"))
+
+    let settings = Cocoa.new(Cocoa.configuration())
+    // The page starts clips itself, right after a click.
+    Cocoa.set_media_policy(settings, 0)
+    let web = Cocoa.init_web(Cocoa.alloc(Cocoa.web_view()), frame, settings)
+    let _ = Cocoa.load(web, Cocoa.request_with(Cocoa.request(), Cocoa.url_with(Cocoa.url(), ns(address))))
+    Cocoa.set_content(window, web)
+    Cocoa.finish_launching(app)
+    Cocoa.show(window, .None)
+    Cocoa.activate(app, true)
+    Cocoa.pop_pool(pool)
+
+    while Cocoa.is_visible(window) || Cocoa.is_minimized(window) || Cocoa.is_hidden(app) {
+        let turn = Cocoa.push_pool()
+        let next = Cocoa.next_event(app, std.u64.MAX, Cocoa.seconds_from_now(Cocoa.date(), 0.5), ns("kCFRunLoopDefaultMode"), true)
+        if next is .Some(event) { Cocoa.send_event(app, event) }
+        Cocoa.pop_pool(turn)
+        meanwhile()
+    }
+}

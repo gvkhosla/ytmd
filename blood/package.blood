@@ -1,0 +1,65 @@
+Package {
+    name: "ytmd"
+    version: "1.0.0"
+    entry: "ytmd.main"
+    toolchain: "0.0.23"
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "bsqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http", "tls"], caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "NSApplication",
+            "NSDate",
+            "NSMenu",
+            "NSMenuItem",
+            "NSString",
+            "NSURL",
+            "NSURLRequest",
+            "NSWindow",
+            "URLWithString:",
+            "WKWebView",
+            "WKWebViewConfiguration",
+            "activateIgnoringOtherApps:",
+            "addItem:",
+            "alloc",
+            "center",
+            "dateWithTimeIntervalSinceNow:",
+            "finishLaunching",
+            "initWithContentRect:styleMask:backing:defer:",
+            "initWithFrame:configuration:",
+            "initWithTitle:",
+            "initWithTitle:action:keyEquivalent:",
+            "isHidden",
+            "isMiniaturized",
+            "isVisible",
+            "loadRequest:",
+            "makeKeyAndOrderFront:",
+            "new",
+            "nextEventMatchingMask:untilDate:inMode:dequeue:",
+            "objc_autoreleasePoolPop",
+            "objc_autoreleasePoolPush",
+            "requestWithURL:",
+            "sel_registerName",
+            "getppid",
+            "sendEvent:",
+            "setActivationPolicy:",
+            "setContentMinSize:",
+            "setContentView:",
+            "setFrameAutosaveName:",
+            "setMainMenu:",
+            "setMediaTypesRequiringUserActionForPlayback:",
+            "setReleasedWhenClosed:",
+            "setSubmenu:",
+            "setTitle:",
+            "sharedApplication",
+            "stringWithUTF8String:",
+        ]
+        macos: Link { frameworks: ["Cocoa", "WebKit"] }
+    }
+}

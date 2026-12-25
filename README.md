@@ -1,27 +1,31 @@
-# ytmd for Mac
+# ytmd
 
-**Know what's worth watching.**
+**Skip to the good part.**
 
-Follow up to 12 YouTube channels and get a quiet daily digest of their new uploads, each with a verdict and a one-line gist.
+ytmd tells you which YouTube talks are worth watching, plays the parts that matter back to back, and finds every time anyone said anything.
 
-- **A digest, not a feed.** New uploads land in the Inbox marked **Watch**, **Skim from 16:55**, or **Skip**, with a gist and how many minutes are worth your time.
-- **Briefs you can check.** Each brief gives the argument, where to start and the key moments. Every quote is checked word for word against the captions; interpretations aren't.
-- **Watch the part that matters.** Open a video to read its brief and play it from the key moment in the app. The transcript follows along.
-- **Ask about a video.** Ask a question and get an answer from the captions, with a timestamp on every claim.
+- **The good parts.** Each brief picks the moments that carry a talk. Play them as one reel: 39 minutes of Karpathy in 3. Every quote is checked word for word against the captions; interpretations aren't.
+- **Say it.** Type any sentence and hear it in clips of people really saying it. Copy a link and it plays for anyone. [Hear one](https://gvkhosla.github.io/ytmd/#say).
+- **Find it.** Type a word and see every time it was said across your library. Press play for a supercut.
+- **Follow channels.** New uploads from up to 12 channels, each with a verdict and a one-line gist.
 
-See what a brief looks like: the [website](https://gvkhosla.github.io/ytmd/) has one-pagers for 30 popular talks on AI, building and companies, written by the app.
+**[Download the 1.0 beta for Mac](https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.1)** · [Website and 30 example briefs](https://gvkhosla.github.io/ytmd/) · [Source and build](blood/README.md)
 
-**[Download ytmd for Mac](https://github.com/gvkhosla/ytmd/releases/latest)** (`ytmd-mac-arm64.zip`) · [Website and 30 example briefs](https://gvkhosla.github.io/ytmd/) · [Source and build](mac/README.md)
+**Requirements:** macOS 15+ on Apple silicon. Briefs use your own Claude Code, Codex or Pi, signed in with their own login; everything else works without one. yt-dlp is bundled. Videos need captions, and playing them needs a connection: ytmd never downloads audio or video.
 
-**Requirements:** macOS 14+ on Apple silicon. Briefs work with your ChatGPT or Claude subscription (through Codex or Claude Code, signed in with their own login); an Anthropic or OpenAI API key, kept in the macOS Keychain, or Pi also works. yt-dlp is bundled. Videos need captions; ytmd never downloads audio or transcribes.
+The build is ad-hoc signed and **not notarized**. If macOS blocks it, open **System Settings → Privacy & Security** and choose **Open Anyway**.
 
-The build is ad-hoc signed and **not notarized**. If macOS blocks it, right-click the app, choose **Open**, then confirm.
+No account. Captions and briefs stay in `~/ytmd` on your Mac. A brief is a model's reading of the captions: quotes are verified, conclusions are not.
 
-No account and no Google sign-in. Captions and briefs stay in `~/ytmd` on your Mac. A brief is a model's reading of the captions: quotes are verified, conclusions are not.
+### 1.0 is a beta, written in Blood
+
+The 1.0 app is a rewrite in [Blood](https://blood-lang.org), a language that is itself pre-alpha. It installs beside the stable app, shares its library, and only changes that library through the system's own SQLite. It doesn't have these yet: questions about a video (Ask), API keys, brief styles, and channels you follow in the stable app, which you'd follow again.
+
+**[ytmd for Mac 0.5.1](https://github.com/gvkhosla/ytmd/releases/latest)** (macOS 14+) stays the stable release and has them all. [Its source](mac/README.md).
 
 ## Use it from your coding agent (CLI + skill)
 
-The app is built on `ytmd`, a Python CLI and agent skill that give Pi, Codex or Claude Code timestamped evidence from saved videos. The app bundles both and can set them up from **Settings → Advanced**.
+`ytmd` is also a Python CLI and agent skill that give Pi, Codex or Claude Code timestamped evidence from saved videos. They use the same library as the app, and the stable app can set them up from **Settings → Advanced**.
 
 ### Install
 

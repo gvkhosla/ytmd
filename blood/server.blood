@@ -1,0 +1,426 @@
+namespace ytmd
+
+@derive(std.Json)
+struct ShelfChapter { at: u32, title: str }
+
+@derive(std.Json)
+struct ShelfVideo {
+    id: str, title: str, channel: str, ms: u32, exact: bool, words: u64, saved: str, mine: bool, chapters: Vec<ShelfChapter>
+    briefed: bool, verdict: str = "", gist: str = "", minutes: i64 = 0
+}
+
+@derive(std.Json)
+struct Shelf {
+    videos: Vec<ShelfVideo>
+    words: u64
+    sparks: Vec<str>
+    channels: Vec<Channel>
+    uploads: Vec<Upload>
+    checked: i64
+    writers: Vec<str>
+    writer: str
+    digest: bool
+}
+
+@derive(std.Json)
+struct BriefPage { brief: Brief, takes: Vec<Take> }
+
+@derive(std.Json)
+struct Ask { text: str = "", id: str = "", on: bool = false }
+
+@derive(std.Json)
+struct Answer { ok: bool, why: str = "" }
+
+/// A clip: the words said (`w`, `n`), when they start and end, and the sentence around them.
+@derive(std.Json)
+pub struct Take {
+    v: u64
+    w: u32
+    n: u32
+    from: u32
+    to: u32
+    line_from: u32
+    line_to: u32
+    /// The sentence's first word, and the one after its last.
+    line: u32
+    line_end: u32
+    before: str
+    text: str
+    after: str
+    missing: bool = false
+    shared: Vec<str> = []
+}
+
+@derive(std.Json)
+struct Found { q: str, total: u64, voices: u64, us: u64, takes: Vec<Take>, marks: Vec<Vec<u32>> }
+
+@derive(std.Json)
+struct Said { us: u64, takes: Vec<Take> }
+
+/// Words `text[i]` said at `at[i]`; `flags` is 1 when joined to the word before, 2 when a new speaker starts.
+@derive(std.Json)
+struct Script { first: u64, text: Vec<str>, at: Vec<u32>, flags: Vec<u8> }
+
+/// Clips sent for one search. The marks cover every hit; this only bounds the ones listed and played.
+const MOST_TAKES: u64 = 500
+
+const MOST_MARKS: u64 = 12_000
+
+/// Phrases worth trying on any library of talks. Only the ones really said are offered.
+const OPENERS: [str; 22] = [
+    "taste", "laughter", "I was wrong", "nobody knows", "the hardest part", "vibe coding", "what surprised me",
+    "changed my mind", "the bitter lesson", "I don't know", "the future of *", "it turns out", "the biggest mistake",
+    "ten years from now", "that's a great question", "no one talks about", "burn out | burned out", "my favorite",
+    "I would bet", "the secret", "goosebumps", "if I had to start over",
+]
+
+pub fn Library.take(lib: Library, hit: Hit) -> Take { lib.take_within(hit, 5000) }
+
+/// A clip with up to `around` milliseconds of its sentence on either side.
+pub fn Library.take_within(lib: Library, hit: Hit, around: u32) -> Take { lib.take_from(hit, lib.sentence(hit, around)) }
+
+/// A clip of the words `hit`, inside the longer stretch `line`.
+priv fn Library.take_from(lib: Library, hit: Hit, line: Hit) -> Take {
+    let from = hit.at.to_u64()
+    let to = from + hit.len.to_u64()
+    let line_end = (line.at + line.len).to_u64()
+    Take {
+        v: lib.video_of(from)
+        w: hit.at
+        n: hit.len
+        from: lib.words[from].at
+        to: lib.end_of(to - 1)
+        line_from: lib.words[line.at.to_u64()].at
+        line_to: lib.end_of(line_end - 1)
+        line: line.at
+        line_end: line.at + line.len
+        before: lib.phrase(line.at.to_u64(), from)
+        text: lib.phrase(from, to)
+        after: lib.phrase(to, line_end)
+    }
+}
+
+/// The first `most` hits with every video taking turns, so one talkative guest can't fill the reel.
+pub fn Library.in_turn(lib: Library, hits: Vec<Hit>, most: u64) -> Vec<Hit> {
+    let lanes: Vec<Vec<Hit>> = []
+    let current = std.u64.MAX
+    for h in hits {
+        let v = lib.video_of(h.at.to_u64())
+        if v != current {
+            lanes.push([])
+            current = v
+        }
+        let last = lanes.len() - 1
+        lanes[last].push(h)
+    }
+    let out: Vec<Hit> = []
+    let round: u64 = 0
+    while out.len() < most && out.len() < hits.len() {
+        for lane in lanes {
+            if round < lane.len() && out.len() < most { out.push(lane[round]) }
+        }
+        round += 1
+    }
+    out
+}
+
+pub fn Library.voices(lib: Library, hits: Vec<Hit>) -> u64 {
+    let n: u64 = 0
+    let current = std.u64.MAX
+    for h in hits {
+        let v = lib.video_of(h.at.to_u64())
+        if v != current { n += 1 }
+        current = v
+    }
+    n
+}
+
+/// The library in memory, with what's needed to notice that something new was saved.
+pub struct Desk {
+    home: Home
+    /// More ytmd folders to read from. Nothing is ever written to them.
+    more: Vec<str>
+    /// This program's own path, to start jobs with.
+    me: str
+    writers: Vec<str>
+    stamp: i64
+    lib: Library
+}
+
+/// Changes when a library or its briefs do.
+priv fn stamp(home: Home, more: Vec<str>) -> i64 needs { std.sys.Fs } {
+    let sum: i64 = 0
+    let dirs: Vec<str> = [home.dir.clone()]
+    for m in more { dirs.push(m.clone()) }
+    for d in dirs {
+        for p in ["$d/ytmd.db", "$d/briefs"] {
+            let at = try { std.sys.Fs.lstat(p)?.modified.ns / 1000 } catch { std.sys.IoError { .. } => 0 }
+            sum = sum.wrapping_mul(31).wrapping_add(at)
+        }
+    }
+    sum
+}
+
+pub fn Desk.open(home: Home, more: Vec<str>, me: str, move writers: Vec<str>) -> Desk needs { std.sys.Fs } fails { Unreadable } {
+    let seen = stamp(home, more)
+    let lib = Library.new()
+    lib.add_ytmd(home.dir)?
+    for m in more { lib.add_ytmd(m)? }
+    Desk { home: home.clone(), more: more.clone(), me: me.clone(), writers, stamp: seen, lib }
+}
+
+/// Loads again when something changed since. If that fails, what's in memory stays.
+priv fn Desk.refresh(mut desk: Desk) needs { std.sys.Fs } {
+    let seen = stamp(desk.home, desk.more)
+    if seen == desk.stamp { return }
+    let lib = Library.new()
+    let fine = try {
+        lib.add_ytmd(desk.home.dir)?
+        for m in desk.more { lib.add_ytmd(m)? }
+        true
+    } catch { Unreadable { .. } => false }
+    if fine {
+        desk.lib = lib
+        desk.stamp = seen
+    }
+}
+
+priv fn Desk.shelf(desk: Desk) -> Shelf needs { std.sys.Fs } {
+    let lib = desk.lib
+    let videos: Vec<ShelfVideo> = []
+    for v in lib.videos {
+        let row = ShelfVideo {
+            id: v.id.clone()
+            title: v.title.clone()
+            channel: v.channel.clone()
+            ms: v.ms
+            exact: v.exact
+            words: v.end - v.first
+            saved: v.saved.clone()
+            mine: v.dir == desk.home.dir
+            chapters: [ShelfChapter { at: c.at, title: c.title.clone() } for c in v.chapters]
+            briefed: false
+        }
+        if v.brief is .Some(b) {
+            row.briefed = true
+            row.verdict = b.verdict.clone()
+            row.gist = b.gist.clone()
+            row.minutes = b.minutes
+        }
+        videos.push(row)
+    }
+    let sparks: Vec<str> = []
+    if lib.videos.len() > 0 {
+        let some = std.num.min(3, lib.videos.len())
+        for q in OPENERS { if lib.voices(lib.find(q)) >= some { sparks.push(q.clone()) } }
+        for q in lib.sparks(24) { if !sparks.contains(q) { sparks.push(q.clone()) } }
+    }
+    let feed = load_feed(desk.home)
+    let settings = load_settings(desk.home)
+    Shelf {
+        videos, words: lib.words.len(), sparks, channels: feed.channels.clone(), uploads: feed.uploads.clone(), checked: feed.checked
+        writers: desk.writers.clone(), writer: settings.writer.clone(), digest: settings.digest
+    }
+}
+
+/// Words of a video from `from` for about `ms` milliseconds, ending on a sentence if one ends soon enough.
+priv fn Library.stretch(lib: Library, v: u64, from: u32, ms: u32) -> Hit {
+    let i = lib.videos[v].first
+    while i + 1 < lib.videos[v].end && lib.words[i].at < from { i += 1 }
+    let j = i + 1
+    while j < lib.videos[v].end && lib.words[j].at < from + ms { j += 1 }
+    lib.sentence(Hit { at: i.to_u32(), len: (j - i).to_u32() }, 6000)
+}
+
+/// A brief and its good parts: each quoted moment, grown to whole sentences.
+priv fn answer_brief(lib: Library, v: u64) -> http.Response {
+    if v >= lib.videos.len() { return http.Response.text(404, "no such video\n") }
+    let .Some(brief) = lib.videos[v].brief else { return http.Response.text(404, "no brief yet\n") }
+    let takes: Vec<Take> = []
+    for p in brief.points {
+        let at = (p.seconds * 1000.0).to_u32()
+        let quoted = if p.verified { lib.find_quote(v, p.quote, at) } else { Option<Hit>.None }
+        let hit = match quoted { .Some(h) => h, .None => lib.stretch(v, at, 12_000) }
+        // A bare quote is over before it lands, so it starts with its sentence and runs on to a natural stop.
+        let line = lib.sentence(hit, 9000)
+        let begins = lib.words[line.at.to_u64()].at
+        let ends = lib.words[(line.at + line.len - 1).to_u64()].at
+        if ends - begins < 12_000 {
+            let longer = lib.stretch(v, begins, 12_000)
+            line.len = std.num.max(line.at + line.len, longer.at + longer.len) - line.at
+        }
+        takes.push(lib.take_from(hit, line))
+    }
+    http.Response.json(200, BriefPage { brief: brief.clone(), takes })
+}
+
+priv fn elapsed_us(t0: u64) -> u64 { (std.perf.now_ns() - t0) / 1000 }
+
+priv fn answer_find(lib: Library, q: str) -> http.Response {
+    let t0 = std.perf.now_ns()
+    let hits = lib.find(q)
+    let us = elapsed_us(t0)
+    let marks: Vec<Vec<u32>> = [[] for _ in lib.videos]
+    let step = hits.len() / MOST_MARKS + 1
+    let i: u64 = 0
+    while i < hits.len() {
+        let at = hits[i].at.to_u64()
+        marks[lib.video_of(at)].push(lib.words[at].at)
+        i += step
+    }
+    let takes = [lib.take(h) for h in lib.in_turn(hits, MOST_TAKES)]
+    http.Response.json(200, Found { q: q.clone(), total: hits.len(), voices: lib.voices(hits), us, takes, marks })
+}
+
+priv fn answer_say(lib: Library, q: str, seed: u64) -> http.Response {
+    let t0 = std.perf.now_ns()
+    let pieces = lib.say(q, seed)
+    let us = elapsed_us(t0)
+    let takes: Vec<Take> = []
+    for p in pieces {
+        match p {
+            .Clip(hit) => takes.push(lib.take(hit))
+            .Missing(text) => takes.push(Take { v: 0, w: 0, n: 0, from: 0, to: 0, line_from: 0, line_to: 0, line: 0, line_end: 0, before: "", text: text.clone(), after: "", missing: true })
+        }
+    }
+    http.Response.json(200, Said { us, takes })
+}
+
+priv fn answer_script(lib: Library, v: u64) -> http.Response {
+    if v >= lib.videos.len() { return http.Response.text(404, "no such video\n") }
+    let first = lib.videos[v].first
+    let end = lib.videos[v].end
+    let out = Script { first, text: [], at: [], flags: [] }
+    for i in first..end {
+        let w = lib.words[i]
+        out.text.push(lib.word(i))
+        out.at.push(w.at)
+        out.flags.push((if w.glue { 1u8 } else { 0u8 }) + (if w.turn { 2u8 } else { 0u8 }))
+    }
+    http.Response.json(200, out)
+}
+
+priv fn answer_echo(lib: Library, w: u64) -> http.Response {
+    if w >= lib.words.len() { return http.Response.text(404, "no such word\n") }
+    let t0 = std.perf.now_ns()
+    let v = lib.video_of(w)
+    let from = std.num.max(w.saturating_sub(15), lib.videos[v].first)
+    let to = std.num.min(w + 70, lib.videos[v].end)
+    let takes: Vec<Take> = []
+    for e in lib.echoes(from, to, 6) {
+        // Below this the two only share a stray word.
+        if e.score < 2.2 { continue }
+        let line_end = (e.hit.at + e.hit.len).to_u64()
+        takes.push(Take { shared: e.shared.clone(), to: lib.end_of(line_end - 1), ..lib.take(e.hit) })
+    }
+    http.Response.json(200, Said { us: elapsed_us(t0), takes })
+}
+
+/// Pages on other sites can reach a local port by pointing their own name at it, so only local names are answered.
+pub fn is_local(host: str) -> bool {
+    let name = host.split(":")[0].clone()
+    name == "localhost" || name == "127.0.0.1"
+}
+
+priv fn did(why: str) -> http.Response { http.Response.json(if why.len() == 0 { 200 } else { 400 }, Answer { ok: why.len() == 0, why: why.clone() }) }
+
+/// Changes someone asked for. Returns "" or what went wrong.
+priv fn Desk.obey(desk: Desk, what: u32, ask: Ask) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    try {
+        match what {
+            10 => {
+                let args: Vec<str> = []
+                for piece in squeeze(ask.text.replace(",", " ")).split(" ") {
+                    if piece.len() == 0 { continue }
+                    if parse_link(piece) is .Unknown { fail Trouble { why: "ytmd doesn't recognise $piece. Paste a link to a YouTube video, playlist or channel." } }
+                    if args.len() < 25 { args.push(piece.clone()) }
+                }
+                if args.len() == 0 { fail Trouble { why: "Paste a link to a YouTube video, playlist or channel." } }
+                start_job(desk.me, desk.home, "add", args)?
+            }
+            11 => {
+                if !is_video_id(ask.id) { fail Trouble { why: "that isn't a video" } }
+                let title = match desk.lib.videos.find_index({ v => v.id == ask.id }) { .Some(i) => desk.lib.videos[i].title.clone(), .None => "" }
+                start_job(desk.me, desk.home, if title.len() > 0 { "brief" } else { "save" }, [ask.id.clone(), title])?
+            }
+            12 => unfollow(desk.home, ask.id)?
+            13 => start_job(desk.me, desk.home, "refresh", [])?
+            14 => {
+                let s = load_settings(desk.home)
+                if ask.id == "writer" { s.writer = ask.text.clone() } else { s.digest = ask.on }
+                write_json(desk.home.app("settings.json"), std.json.encode(s))?
+            }
+            15 => remove_video(desk.home, ask.id)?
+            _ => {
+                // Links open in the person's own browser, and only to YouTube or ytmd's site.
+                let fine = ask.text.starts_with("https://www.youtube.com/") || ask.text.starts_with("https://youtu.be/") || ask.text.starts_with("https://gvkhosla.github.io/ytmd/")
+                if !fine { fail Trouble { why: "ytmd doesn't open that" } }
+                let _ = run_tool([if std.os.target() is .MacOs { "open" } else { "xdg-open" }, ask.text.clone()], "", "", 10)?
+            }
+        }
+        ""
+    } catch { Trouble { why } => why }
+}
+
+pub layer Studio.App(move desk: Desk): http.App needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let state: Shared<Mutex<Desk>> = Shared.new_mutex(move desk)
+
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", 1)?
+        b.add(.Get, "/api/library", 2)?
+        b.add(.Get, "/api/find", 3)?
+        b.add(.Get, "/api/say", 4)?
+        b.add(.Get, "/api/script", 5)?
+        b.add(.Get, "/api/echo", 6)?
+        b.add(.Get, "/api/brief", 7)?
+        b.add(.Get, "/api/jobs", 8)?
+        b.add(.Post, "/api/add", 10)?
+        b.add(.Post, "/api/write", 11)?
+        b.add(.Post, "/api/unfollow", 12)?
+        b.add(.Post, "/api/refresh", 13)?
+        b.add(.Post, "/api/settings", 14)?
+        b.add(.Post, "/api/remove", 15)?
+        b.add(.Post, "/api/open", 16)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if !is_local(req.header("host") ?? "") { return http.Response.text(403, "ytmd only answers localhost\n") }
+        if http.unmatched_response(req) is .Some(answer) { return answer }
+        let route = req.route_id()
+        if route == 1 {
+            return http.Response.text(200, PAGE.clone())
+                .with_content_type("text/html; charset=utf-8")
+                .with_header("cache-control", "no-cache")
+                .with_header("referrer-policy", "strict-origin-when-cross-origin")
+        }
+        if route >= 10 {
+            // A page on another site can't send this header without asking first, and is never told yes.
+            if (req.header("x-ytmd") ?? "") != "1" { return http.Response.text(403, "not from ytmd\n") }
+            let .Ok(ask) = try std.json.decode<Ask>(std.text.from_utf8_lossy(req.body_bytes())) else { return did("that request can't be read") }
+            return did(Shared.with_mutex(state, { mut desk => desk.obey(route, ask) }))
+        }
+        let raw = std.text.from_utf8_lossy(req.query())
+        let pairs = http.parse_query_pairs(raw) ?? []
+        let q = ""
+        let n: u64 = 0
+        for p in pairs {
+            if p.0 == "q" { q = p.1.clone() }
+            if p.0 == "n" { n = std.num.parse_u64(p.1) ?? 0 }
+        }
+        if q.len() > 400 { return http.Response.text(413, "that's too long to look for\n") }
+        Shared.with_mutex(state, { mut desk =>
+            match route {
+                2 => {
+                    desk.refresh()
+                    http.Response.json(200, desk.shelf())
+                }
+                3 => answer_find(desk.lib, q)
+                4 => answer_say(desk.lib, q, n % 100_000)
+                5 => answer_script(desk.lib, n)
+                6 => answer_echo(desk.lib, n)
+                7 => answer_brief(desk.lib, n)
+                _ => http.Response.json(200, jobs(desk.home))
+            }
+        })
+    }
+}

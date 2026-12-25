@@ -1,0 +1,156 @@
+namespace ytmd
+
+/// Something being done in the background, as one small file that the page polls through the server.
+@derive(std.Json)
+pub struct Job {
+    pub key: str
+    pub what: str
+    pub title: str
+    /// "working", "done" or "failed".
+    pub state: str
+    pub note: str = ""
+    pub at: i64 = 0
+}
+
+priv fn note(home: Home, key: str, what: str, title: str, state: str, why: str = "") needs { std.sys.Fs, std.sys.Clock } {
+    let job = Job { key: key.clone(), what: what.clone(), title: title.clone(), state: state.clone(), note: why.clone(), at: std.sys.Clock.wall().ns / 1_000_000_000 }
+    write_json(home.app("jobs/$what-$key.json"), std.json.encode(job)) ?? ()
+}
+
+pub fn jobs(home: Home) -> Vec<Job> needs { std.sys.Fs } {
+    let out: Vec<Job> = []
+    for e in std.sys.Fs.list(home.app("jobs")) ?? [] {
+        if !e.name.ends_with(".json") { continue }
+        if (try std.json.decode<Job>(read_file(home.app("jobs/${e.name}")))) is .Ok(job) { out.push(job.clone()) }
+    }
+    out.sort_by { a, b => b.at.cmp(a.at) }
+    out
+}
+
+pub fn forget_jobs(home: Home) needs { std.sys.Fs } {
+    for e in std.sys.Fs.list(home.app("jobs")) ?? [] { std.sys.Fs.remove(home.app("jobs/${e.name}")) ?? () }
+}
+
+/// The writer to use: the chosen one if it's here, else the first found.
+priv fn pick_writer(home: Home) -> str needs { std.sys.Fs, std.sys.Process } {
+    let have = writers()
+    let chosen = load_settings(home).writer
+    if have.contains(chosen) { chosen } else if have.len() > 0 { have[0].clone() } else { "" }
+}
+
+pub fn brief_job(home: Home, id: str, title: str) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let writer = pick_writer(home)
+    if writer.len() == 0 {
+        note(home, id, "brief", title, "failed", "Briefs need Claude Code, Codex or Pi, signed in on this Mac.")
+        return false
+    }
+    note(home, id, "brief", title, "working", "${writer_name(writer)} is reading it")
+    try {
+        write_brief(home, id, writer)?
+        note(home, id, "brief", title, "done")
+        true
+    } catch {
+        Trouble { why } => {
+            note(home, id, "brief", title, "failed", why)
+            false
+        }
+    }
+}
+
+/// Saves videos one after another. Stops at a rate limit, since asking more only extends it.
+pub fn save_job(home: Home, ids: Vec<str>, brief: bool) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let fine = true
+    for id in ids { note(home, id, "save", "", "working", "Waiting") }
+    for i in 0..ids.len() {
+        let id = ids[i].clone()
+        note(home, id, "save", "", "working", "Getting captions")
+        let title = try { save_video(home, id)? } catch {
+            Trouble { why } => {
+                fine = false
+                note(home, id, "save", "", "failed", why)
+                if why.contains("limiting") {
+                    for rest in ids.slice(i + 1, ids.len()) { note(home, rest, "save", "", "failed", why) }
+                    return false
+                }
+                continue
+            }
+        }
+        note(home, id, "save", title, "done")
+        if brief && !brief_job(home, id, title) { fine = false }
+    }
+    fine
+}
+
+/// Does whatever was pasted: saves videos and playlists, follows channels.
+pub fn add_job(home: Home, pasted: Vec<str>) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    let ids: Vec<str> = []
+    let fine = true
+    for p in pasted {
+        match parse_link(p) {
+            .Video(id) => if !ids.contains(id) { ids.push(id.clone()) }
+            .List(id) => {
+                note(home, id, "list", "Playlist", "working", "Reading the playlist")
+                try {
+                    let out = yt_dlp(["--flat-playlist", "--playlist-end", "25", "--print", "id", "--", "https://www.youtube.com/playlist?list=$id"], true, "")?
+                    for line in out.lines() { if is_video_id(line.trim()) && !ids.contains(line.trim()) { ids.push(line.trim()) } }
+                    note(home, id, "list", "Playlist", "done")
+                } catch {
+                    Trouble { why } => {
+                        fine = false
+                        note(home, id, "list", "Playlist", "failed", explain(why))
+                    }
+                }
+            }
+            .Channel(path) => {
+                let key = fold(path)
+                note(home, key, "follow", path, "working", "Finding the channel")
+                try {
+                    let name = follow(home, path)?
+                    note(home, key, "follow", name, "done")
+                } catch {
+                    Trouble { why } => {
+                        fine = false
+                        note(home, key, "follow", path, "failed", why)
+                    }
+                }
+            }
+            .Unknown => fine = false
+        }
+    }
+    // Briefing uses someone's subscription, so a whole playlist waits to be asked.
+    save_job(home, ids, ids.len() <= 3 && writers().len() > 0) && fine
+}
+
+/// Checks followed channels, then briefs what's new if that's switched on: at most five a time.
+pub fn refresh_job(home: Home) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    note(home, "all", "refresh", "", "working", "Checking your channels")
+    let fresh = try { refresh(home)? } catch {
+        Trouble { why } => {
+            note(home, "all", "refresh", "", "failed", why)
+            return false
+        }
+    }
+    note(home, "all", "refresh", "", "done")
+    if load_settings(home).digest && fresh.len() > 0 {
+        let ids = [u.id.clone() for u in fresh]
+        ids.truncate(5)
+        return save_job(home, ids, true)
+    }
+    true
+}
+
+/// Starts this program again to do a job, so the window never waits and quitting doesn't lose the work.
+pub fn start_job(me: str, home: Home, verb: str, args: Vec<str>) needs { std.sys.Process } fails { Trouble } {
+    let cmd = std.sys.command(me)
+    cmd.args = ["--home", home.dir.clone(), "job", verb.clone()]
+    for a in args { cmd.args.push(a.clone()) }
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: true, reset_sigpipe: false, detached: true }
+    let child = try { std.sys.spawn_io(cmd, options)? } catch { std.sys.IoError { .. } => fail Trouble { why: "couldn't start the job" } }
+    match move child.detach() {
+        .Ok(_) => {}
+        .Err(e) => {
+            let std.sys.IoDetachError { child, .. } = move e
+            child.abort()
+        }
+    }
+}

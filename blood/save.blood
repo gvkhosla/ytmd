@@ -1,0 +1,221 @@
+namespace ytmd
+
+@derive(std.Json, Eq, Show)
+pub struct Cue { pub start: f64, pub end: f64, pub text: str }
+
+priv struct Fetched { info: std.json.Value, raw: str, lang: str, manual: bool }
+
+/// One line per caption event, the way ytmd stores them.
+pub fn cues_of(raw: [u8]) -> Vec<Cue> fails { std.json.Bad } {
+    let events = std.json.Cursor.new(raw).field("events")?
+    let out: Vec<Cue> = []
+    while events.next_elem()? is .Some(event) {
+        let .Some(segs) = event.get_field("segs")? else { continue }
+        let said = ""
+        while segs.next_elem()? is .Some(seg) { said.push(seg.str_or("utf8", "")?) }
+        let text = squeeze(said)
+        if text.len() == 0 { continue }
+        let start = event.u64_or("tStartMs", 0)?.to_f64() / 1000.0
+        out.push(Cue { start, end: start + event.u64_or("dDurationMs", 0)?.to_f64() / 1000.0, text })
+    }
+    out
+}
+
+/// Runs of whitespace become one space.
+pub fn squeeze(s: str) -> str {
+    let words: Vec<str> = []
+    for line in s.replace("\u{a0}", " ").replace("\t", " ").replace("\r", " ").replace("\n", " ").split(" ") {
+        if line.len() > 0 { words.push(line.clone()) }
+    }
+    std.text.join(words, " ")
+}
+
+priv fn characters(s: str) -> u64 {
+    let n: u64 = 0
+    for _ in s.chars() { n += 1 }
+    n
+}
+
+/// Groups lines into the passages ytmd searches and cites: at most 480 characters or 30 seconds, never across a 3 second pause.
+pub fn passages_of(cues: Vec<Cue>) -> Vec<Cue> {
+    let out: Vec<Cue> = []
+    let size: u64 = 0
+    for c in cues {
+        let n = characters(c.text)
+        let last = out.len()
+        if last > 0 {
+            let p = out[last - 1].clone()
+            if size + n <= 480 && c.start - p.start < 30.0 && c.start - p.end <= 3.0 {
+                out[last - 1].text.push(" ")
+                out[last - 1].text.push(c.text)
+                out[last - 1].end = std.num.max(p.end, c.end)
+                size += n + 1
+                continue
+            }
+        }
+        out.push(c.clone())
+        size = n
+    }
+    out
+}
+
+/// Turns yt-dlp's complaints into something a person can act on.
+pub fn explain(said: str) -> str {
+    let s = said.lower()
+    if s.contains("429") || s.contains("too many requests") { return "YouTube is limiting requests from here. Wait a while, then try again." }
+    if s.contains("sign in") || s.contains("private video") || s.contains("confirm your age") { return "YouTube wants a sign-in for this video, so its captions can't be read." }
+    if s.contains("unavailable") || s.contains("has been removed") { return "This video isn't available." }
+    if s.contains("didn't start") || s.contains("not found") { return "yt-dlp isn't installed. Run brew install yt-dlp, then try again." }
+    let line = ""
+    for l in said.split("\n") { if l.contains("ERROR") || line.len() == 0 { line = l.trim() } }
+    if line.len() > 220 { line = line[..line.floor_char_boundary(220)].clone() }
+    if line.len() == 0 { "yt-dlp stopped without saying why." } else { line }
+}
+
+pub fn yt_dlp(more: Vec<str>, playlist: bool, dir: str) -> str needs { std.sys.Process } fails { Trouble } {
+    let argv: Vec<str> = [
+        "yt-dlp", "--ignore-config", if playlist { "--yes-playlist" } else { "--no-playlist" }, "--skip-download", "--no-progress",
+        "--no-warnings", "--socket-timeout", "15", "--retries", "2", "--extractor-retries", "1", "--ignore-no-formats-error",
+    ]
+    for a in more { argv.push(a.clone()) }
+    run_tool(argv, "", dir, 180)?
+}
+
+priv fn text_at(v: std.json.Value, key: str) -> str {
+    match v.get_view(key) { .Some(x) => x.as_str() ?? "", .None => "" }
+}
+
+priv fn has_track(info: std.json.Value, kind: str, lang: str) -> bool {
+    match info.get_view(kind) { .Some(tracks) => tracks.get_view(lang) is .Some(_), .None => false }
+}
+
+/// Gets one video's details and captions. The automatic track in the spoken language comes first, because it times every word;
+/// the publisher's own captions are next.
+priv fn fetch(id: str, dir: str) -> Fetched needs { std.sys.Fs, std.sys.Process } fails { Trouble } {
+    let url = "https://www.youtube.com/watch?v=$id"
+    let out = yt_dlp(["--dump-single-json", "--no-simulate", "--write-auto-subs", "--sub-langs", "en-orig", "--sub-format", "json3", "-o", "track.%(ext)s", "--", url.clone()], false, dir)?
+    let info = try { std.json.Value.parse(out)? } catch { std.json.Bad { .. } => fail Trouble { why: "YouTube sent details that can't be read." } }
+    if text_at(info, "id") != id { fail Trouble { why: "YouTube answered with a different video." } }
+    let lang = "en-orig"
+    let manual = false
+    let raw = read_file("$dir/track.en-orig.json3")
+    if raw.len() == 0 {
+        let spoken = "${text_at(info, "language")}-orig"
+        lang = ""
+        if has_track(info, "automatic_captions", spoken) { lang = spoken.clone() }
+        if lang.len() == 0 {
+            for l in ["en", "en-US", "en-GB", text_at(info, "language")] {
+                if lang.len() == 0 && has_track(info, "subtitles", l) {
+                    lang = l.clone()
+                    manual = true
+                }
+            }
+        }
+        if lang.len() == 0 { fail Trouble { why: "This video has no captions, or doesn't exist." } }
+        let _ = yt_dlp([if manual { "--write-subs" } else { "--write-auto-subs" }, "--no-simulate", "--sub-langs", lang.clone(), "--sub-format", "json3", "-o", "track.%(ext)s", "--", url], false, dir)?
+        raw = read_file("$dir/track.$lang.json3")
+        if raw.len() == 0 { fail Trouble { why: "This video has no captions, or doesn't exist." } }
+    }
+    Fetched { info, raw, lang, manual }
+}
+
+/// SQL text for a value. Hex can't be broken out of, whatever a title or caption holds.
+priv fn sql_text(s: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("CAST(X'")
+    let bytes: [u8] = s
+    for b in bytes {
+        out.push_byte(std.enc.hex_digit_upper((b >> 4).to_u64()))
+        out.push_byte(std.enc.hex_digit_upper((b & 15).to_u64()))
+    }
+    out.push_str("' AS TEXT)")
+    out.to_str() ?? "NULL"
+}
+
+const SCHEMA: str = """
+    CREATE TABLE IF NOT EXISTS videos (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, channel TEXT, url TEXT NOT NULL, uploaded_at TEXT, duration_s INTEGER, description TEXT,
+      captions TEXT NOT NULL, lang TEXT, ingested_at TEXT NOT NULL, transcript TEXT NOT NULL,
+      cues_json TEXT, raw_captions TEXT, caption_format TEXT, chapters_json TEXT);
+    CREATE TABLE IF NOT EXISTS passages (id INTEGER PRIMARY KEY, video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE, start REAL NOT NULL, end REAL NOT NULL, text TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS passages_video ON passages(video_id,start);
+    CREATE VIRTUAL TABLE IF NOT EXISTS passages_fts USING fts5(text, content='passages', content_rowid='id', tokenize='unicode61');
+    CREATE TRIGGER IF NOT EXISTS passages_ai AFTER INSERT ON passages BEGIN INSERT INTO passages_fts(rowid,text) VALUES(new.id,new.text); END;
+    CREATE TRIGGER IF NOT EXISTS passages_ad AFTER DELETE ON passages BEGIN INSERT INTO passages_fts(passages_fts,rowid,text) VALUES('delete',old.id,old.text); END;
+    PRAGMA user_version=2;
+
+    """
+
+/// Runs SQL on the library as one transaction, through the system's own SQLite. Blood's SQLite only ever reads it.
+priv fn change(home: Home, sql: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { Trouble } {
+    let path = home.app("change-${std.sys.Clock.wall().ns}.sql")
+    let fresh = read_size(home.db()) == 0
+    write_json(path, ".bail on\n.timeout 10000\nPRAGMA foreign_keys=ON;\nBEGIN IMMEDIATE;\n${if fresh { SCHEMA.clone() } else { "" }}$sql\nCOMMIT;\n")?
+    defer std.sys.Fs.remove(path) ?? ()
+    let _ = run_tool(["sqlite3", home.db()], path, "", 60)?
+}
+
+priv fn read_size(path: str) -> u64 needs { std.sys.Fs } {
+    try { std.sys.Fs.stat(path)?.len } catch { std.sys.IoError { .. } => 0 }
+}
+
+pub fn insert_sql(id: str, title: str, channel: str, day: str, secs: i64, about: str, manual: bool, lang: str, now: str, raw: str, chapters: str, cues: Vec<Cue>) -> str {
+    let spoken = std.text.join(["[${clock(p.start)}] ${p.text}" for p in passages_of(cues)], "\n\n")
+    let out = "INSERT INTO videos(id,title,channel,url,uploaded_at,duration_s,description,captions,lang,ingested_at,transcript,cues_json,raw_captions,caption_format,chapters_json) VALUES("
+    for v in [id.clone(), title.clone(), channel.clone(), "https://www.youtube.com/watch?v=$id", day.clone()] { out.push("${sql_text(v)},") }
+    out.push("$secs,${sql_text(about)},${if manual { "'manual'" } else { "'auto'" }},${sql_text(lang)},${sql_text(now)},${sql_text(spoken)},${sql_text(std.json.encode(cues))},${sql_text(raw)},'json3',")
+    out.push(if chapters.len() > 0 { sql_text(chapters) } else { "NULL" })
+    // Saving again replaces the row in place, so its passages go first.
+    out.push(") ON CONFLICT(id) DO UPDATE SET title=excluded.title,channel=excluded.channel,uploaded_at=excluded.uploaded_at,duration_s=excluded.duration_s,description=excluded.description,captions=excluded.captions,lang=excluded.lang,transcript=excluded.transcript,cues_json=excluded.cues_json,raw_captions=excluded.raw_captions,caption_format=excluded.caption_format,chapters_json=excluded.chapters_json;\n")
+    out.push("DELETE FROM passages WHERE video_id=${sql_text(id)};\n")
+    for p in passages_of(cues) {
+        out.push("INSERT INTO passages(video_id,start,end,text) VALUES(${sql_text(id)},${p.start},${p.end},${sql_text(p.text)});\n")
+    }
+    out
+}
+
+/// Saves one video's captions into the ytmd library and returns its title.
+pub fn save_video(home: Home, id: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { Trouble } {
+    let dir = home.app("fetch-$id-${std.sys.Clock.wall().ns}")
+    try { std.sys.Fs.make_dir_all(dir)? } catch { std.sys.IoError { .. } => fail Trouble { why: "couldn't write to ${home.dir}" } }
+    defer std.sys.Fs.remove_tree(dir) ?? ()
+    let got = try { fetch(id, dir)? } catch { Trouble { why } => fail Trouble { why: explain(why) } }
+    let cues = cues_of(got.raw) ?? []
+    if cues.len() == 0 { fail Trouble { why: "This video's captions are empty." } }
+    let secs = match got.info.get_view("duration") { .Some(d) => (d.as_f64() ?? 0.0).to_i64(), .None => 0 }
+    let day = text_at(got.info, "upload_date")
+    if day.len() == 8 { day = "${day[..4]}-${day[4..6]}-${day[6..]}" }
+    let title = text_at(got.info, "title")
+    let channel = text_at(got.info, "channel")
+    if channel.len() == 0 { channel = text_at(got.info, "uploader") }
+    change(home, insert_sql(id, title, channel, day, secs, text_at(got.info, "description"), got.manual, got.lang, now_text(), got.raw, chapter_json(got.info), cues))?
+    title
+}
+
+@derive(std.Json)
+priv struct SavedChapter { start: f64, title: str, end: f64 }
+
+priv fn chapter_json(info: std.json.Value) -> str {
+    let .Some(list) = info.get_view("chapters") else { return "" }
+    let out: Vec<SavedChapter> = []
+    for i in 0..list.len() {
+        let .Some(c) = list.at_view(i) else { continue }
+        let start = match c.get_view("start_time") { .Some(x) => x.as_f64() ?? 0.0, .None => 0.0 }
+        let end = match c.get_view("end_time") { .Some(x) => x.as_f64() ?? start, .None => start }
+        out.push(SavedChapter { start, title: text_at(c, "title"), end })
+    }
+    if out.len() > 0 { std.json.encode(out) } else { "" }
+}
+
+pub fn now_text() -> str needs { std.sys.Clock } {
+    let ns = std.sys.Clock.wall().ns
+    std.time.format_rfc3339(std.time.Timestamp { ns: ns - ns % 1_000_000_000 })
+}
+
+/// Deletes a video, its passages and its brief.
+pub fn remove_video(home: Home, id: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { Trouble } {
+    if !is_video_id(id) { fail Trouble { why: "that isn't a video" } }
+    change(home, "DELETE FROM videos WHERE id=${sql_text(id)};")?
+    std.sys.Fs.remove(home.brief(id)) ?? ()
+    std.sys.Fs.remove("${home.dir}/$id.md") ?? ()
+}

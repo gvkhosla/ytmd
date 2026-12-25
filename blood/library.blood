@@ -1,0 +1,213 @@
+namespace ytmd
+
+/// One spoken word. `text` lives in `Library.text[off..off + len]`, exactly as captioned.
+@derive(Copy)
+pub struct Word {
+    pub at: u32
+    pub term: u32
+    pub off: u32
+    pub len: u16
+    /// Joined to the word before it, like the second half of "one-pager".
+    pub glue: bool
+    /// A new speaker starts here (`>>` in the captions).
+    pub turn: bool
+}
+
+pub struct Chapter {
+    pub at: u32
+    pub title: str
+}
+
+pub struct Video {
+    pub id: str
+    pub title: str
+    pub channel: str
+    pub ms: u32
+    /// The captions time every word; otherwise times inside a line are estimated.
+    pub exact: bool
+    pub first: u64
+    pub end: u64
+    pub chapters: Vec<Chapter>
+    /// The folder of the library it was read from.
+    pub dir: str
+    /// When it was saved, such as 2026-12-07T21:03:11Z.
+    pub saved: str
+    pub brief: Option<Brief>
+}
+
+/// Every word of every saved video, in speaking order, with an index from term to positions.
+pub struct Library {
+    pub videos: Vec<Video>
+    pub words: Vec<Word>
+    pub text: std.bytes.Bytes
+    pub terms: Map<str, u32>
+    pub spots: Vec<Vec<u32>>
+    /// How many videos say each term.
+    pub spread: Vec<u32>
+}
+
+/// Words per passage when comparing what two people said.
+pub const PASSAGE: u64 = 64
+
+/// The term of `[music]`-style tags and bare punctuation: shown, never matched.
+pub const SILENT: u32 = 0
+
+pub fn Library.new() -> Library {
+    let lib = Library {
+        videos: []
+        words: []
+        text: std.bytes.Bytes.new()
+        terms: Map.new()
+        spots: []
+        spread: []
+    }
+    let _ = lib.intern("")
+    lib
+}
+
+pub fn Library.intern(mut lib: Library, term: str) -> u32 {
+    if lib.terms.get_view_str(term) is .Some(id) { return id.to_owned() }
+    let id = lib.spots.len().to_u32()
+    lib.terms.insert(term.clone(), id)
+    lib.spots.push([])
+    lib.spread.push(0)
+    id
+}
+
+pub fn Library.word(lib: Library, i: u64) -> str {
+    let w = lib.words[i]
+    lib.text.to_str_range(w.off.to_u64(), w.off.to_u64() + w.len.to_u64()) ?? ""
+}
+
+/// The words `from..to` as they'd be written, with spaces where the captions have them.
+pub fn Library.phrase(lib: Library, from: u64, to: u64) -> str {
+    let out = ""
+    for i in from..to {
+        if i > from && !lib.words[i].glue { out.push(" ") }
+        out.push(lib.word(i))
+    }
+    out
+}
+
+/// Which video word `i` belongs to.
+pub fn Library.video_of(lib: Library, i: u64) -> u64 {
+    let lo: u64 = 0
+    let hi = lib.videos.len()
+    while hi - lo > 1 {
+        let mid = (lo + hi) / 2
+        if lib.videos[mid].first <= i { lo = mid } else { hi = mid }
+    }
+    lo
+}
+
+/// When word `i` is over: the next word's start, unless a pause follows.
+pub fn Library.end_of(lib: Library, i: u64) -> u32 {
+    let w = lib.words[i]
+    let longest = w.at + 260 + w.len.to_u32() * 75
+    let v = lib.video_of(i)
+    if i + 1 < lib.videos[v].end { std.num.min(longest, std.num.max(lib.words[i + 1].at, w.at + 60)) } else { longest }
+}
+
+/// Lowercase letters and digits only, so "It's," and "its" are one term. Other scripts pass through.
+pub fn fold(raw: str) -> str {
+    let out = ""
+    for c in raw.lower().chars() {
+        if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') { out.push_scalar(c) }
+        else if c > 0x2fff || (c >= 0xc0 && c < 0x2000) { out.push_scalar(c) }
+    }
+    out
+}
+
+/// Adds the text of one caption segment, spreading `from..to` over it by length when it holds several words.
+pub fn Library.hear(mut lib: Library, said: str, from: u32, to: u32, mut turn: bool) {
+    // Captions pad lines with zero-width and no-break spaces.
+    let raw = said.replace("\u{200b}", " ").replace("\u{a0}", " ")
+    let bytes: [u8] = raw
+    let n = bytes.len()
+    let i: u64 = 0
+    while i < n && is_space(bytes[i]) { i += 1 }
+    // The space before a word takes no time to say.
+    let lead = i
+    while i < n {
+        while i < n && is_space(bytes[i]) { i += 1 }
+        let start = i
+        // A hyphen or slash ends a word but stays on it: "one-pager" is "one-" then "pager".
+        while i < n && !is_space(bytes[i]) {
+            i += 1
+            if (bytes[i - 1] == '-' || bytes[i - 1] == '/') && i < n && i - start > 1 { break }
+        }
+        if i == start { break }
+        let piece = raw[start..i].clone()
+        if piece == ">>" || piece == ">>>" {
+            turn = true
+            continue
+        }
+        let term = lib.intern(fold(piece))
+        let off = lib.text.len().to_u32()
+        lib.text.push_str(piece)
+        let span = to.to_u64().saturating_sub(from.to_u64())
+        let spot = lib.words.len().to_u32()
+        lib.words.push(Word {
+            at: (from.to_u64() + span * (start - lead) / (n - lead)).to_u32()
+            term
+            off
+            len: (i - start).to_u16()
+            glue: start > 0 && !is_space(bytes[start - 1])
+            turn
+        })
+        if term != SILENT { lib.spots[term.to_u64()].push(spot) }
+        turn = false
+    }
+}
+
+priv fn is_space(b: u8) -> bool { b == ' ' || b == '\n' || b == '\t' || b == '\r' }
+
+/// Reads YouTube's json3 captions. True when most lines carry a time for every word.
+pub fn Library.hear_json3(mut lib: Library, raw: [u8]) -> bool fails { std.json.Bad } {
+    let events = std.json.Cursor.new(raw).field("events")?
+    let timed: u64 = 0
+    let lines: u64 = 0
+    let turn = false
+    while events.next_elem()? is .Some(event) {
+        let .Some(segs) = event.get_field("segs")? else { continue }
+        let start = event.u64_or("tStartMs", 0)?.to_u32()
+        let last = start + event.u64_or("dDurationMs", 0)?.to_u32()
+        let parts: Vec<(str, u32)> = []
+        while segs.next_elem()? is .Some(seg) {
+            parts.push((seg.str_or("utf8", "")?, start + seg.u64_or("tOffsetMs", 0)?.to_u32()))
+        }
+        if parts.len() > 1 { timed += 1 }
+        if parts.len() > 0 && parts[0].0.trim_view().len() > 0 { lines += 1 }
+        for i in 0..parts.len() {
+            let to = if i + 1 < parts.len() { parts[i + 1].1 } else { last }
+            lib.hear(parts[i].0, parts[i].1, to, mut turn)
+        }
+    }
+    timed * 2 > lines
+}
+
+/// Reads ytmd's own `[{start, end, text}]` lines, for captions imported from other formats.
+pub fn Library.hear_cues(mut lib: Library, raw: [u8]) fails { std.json.Bad } {
+    let cues = std.json.Cursor.new(raw)
+    let turn = false
+    while cues.next_elem()? is .Some(cue) {
+        let from = (cue.f64_or("start", 0.0)? * 1000.0).to_u32()
+        let to = (cue.f64_or("end", 0.0)? * 1000.0).to_u32()
+        lib.hear(cue.str_or("text", "")?, from, to, mut turn)
+    }
+}
+
+/// Closes a video: everything heard since `first` belongs to it. Captions can overlap, so times are made to only go forward.
+pub fn Library.finish(mut lib: Library, move video: Video) {
+    let end = lib.words.len()
+    for i in (video.first + 1)..end {
+        if lib.words[i].at < lib.words[i - 1].at { lib.words[i].at = lib.words[i - 1].at }
+    }
+    let seen: Set<u32> = Set.new()
+    for i in video.first..end {
+        let term = lib.words[i].term
+        if term != SILENT && seen.insert(term) { lib.spread[term.to_u64()] += 1 }
+    }
+    video.end = end
+    lib.videos.push(move video)
+}

@@ -1,0 +1,97 @@
+namespace ytmd
+
+@derive(std.Json)
+pub struct Channel { pub id: str, pub name: str }
+
+@derive(std.Json)
+pub struct Upload { pub id: str, pub title: str, pub channel: str, pub at: i64 }
+
+/// The channels someone follows and what they uploaded lately. `seen` is when each upload was first noticed by a digest.
+@derive(std.Json)
+pub struct Feed { pub channels: Vec<Channel> = [], pub uploads: Vec<Upload> = [], pub checked: i64 = 0 }
+
+@derive(std.Json)
+pub struct Settings {
+    /// Which coding agent writes briefs; "" is the first one found.
+    pub writer: str = ""
+    /// Save and brief new uploads without being asked.
+    pub digest: bool = false
+}
+
+pub const MOST_CHANNELS: u64 = 12
+
+pub fn load_feed(home: Home) -> Feed needs { std.sys.Fs } { std.json.decode<Feed>(read_file(home.app("feed.json"))) ?? Feed {} }
+
+pub fn load_settings(home: Home) -> Settings needs { std.sys.Fs } { std.json.decode<Settings>(read_file(home.app("settings.json"))) ?? Settings {} }
+
+priv struct Listing { id: str, name: str, uploads: Vec<Upload> }
+
+/// A channel's latest uploads, from its public videos page. Dates are to the day.
+priv fn list_channel(path: str) -> Listing needs { std.sys.Process } fails { Trouble } {
+    let out = yt_dlp(["--flat-playlist", "--playlist-items", "1:15", "--extractor-args", "youtubetab:approximate_date", "--dump-single-json", "--", "https://www.youtube.com/$path/videos"], true, "")?
+    let root = try { std.json.Value.parse(out)? } catch { std.json.Bad { .. } => fail Trouble { why: "YouTube sent a list that can't be read." } }
+    let id = text_at(root, "channel_id")
+    let name = text_at(root, "channel")
+    if name.len() == 0 { name = text_at(root, "uploader") }
+    if id.len() != 24 || name.len() == 0 { fail Trouble { why: "That doesn't look like a YouTube channel." } }
+    let uploads: Vec<Upload> = []
+    if root.get_view("entries") is .Some(list) {
+        for i in 0..list.len() {
+            let .Some(e) = list.at_view(i) else { continue }
+            let video = text_at(e, "id")
+            let at = number_at(e, "timestamp").to_i64()
+            if is_video_id(video) && at > 0 { uploads.push(Upload { id: video, title: text_at(e, "title"), channel: name.clone(), at }) }
+        }
+    }
+    Listing { id, name, uploads }
+}
+
+priv fn Feed.take(mut feed: Feed, got: Listing) {
+    for u in got.uploads { if !feed.uploads.any({ x => x.id == u.id }) { feed.uploads.push(u.clone()) } }
+    feed.uploads.sort_by { a, b => b.at.cmp(a.at) }
+    feed.uploads.truncate(200)
+}
+
+pub fn follow(home: Home, path: str) -> str needs { std.sys.Fs, std.sys.Process } fails { Trouble } {
+    let feed = load_feed(home)
+    if feed.channels.len() >= MOST_CHANNELS { fail Trouble { why: "You can follow $MOST_CHANNELS channels. Unfollow one first." } }
+    let got = try { list_channel(path)? } catch { Trouble { why } => fail Trouble { why: explain(why) } }
+    // Read again: another job may have finished meanwhile.
+    feed = load_feed(home)
+    if !feed.channels.any({ c => c.id == got.id }) { feed.channels.push(Channel { id: got.id.clone(), name: got.name.clone() }) }
+    feed.take(got)
+    write_json(home.app("feed.json"), std.json.encode(feed))?
+    got.name.clone()
+}
+
+pub fn unfollow(home: Home, id: str) needs { std.sys.Fs } fails { Trouble } {
+    let feed = load_feed(home)
+    let name = ""
+    for c in feed.channels { if c.id == id { name = c.name.clone() } }
+    feed.channels.retain({ c => c.id != id })
+    feed.uploads.retain({ u => u.channel != name })
+    write_json(home.app("feed.json"), std.json.encode(feed))?
+}
+
+/// Looks at every followed channel once. Returns the uploads that weren't known before.
+pub fn refresh(home: Home) -> Vec<Upload> needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { Trouble } {
+    let before = load_feed(home)
+    let fresh: Vec<Upload> = []
+    let trouble = ""
+    for c in before.channels {
+        let got = try { list_channel("channel/${c.id}")? } catch {
+            Trouble { why } => {
+                trouble = explain(why)
+                if trouble.contains("limiting") { break }
+                continue
+            }
+        }
+        for u in got.uploads { if !before.uploads.any({ x => x.id == u.id }) { fresh.push(u.clone()) } }
+        let feed = load_feed(home)
+        if feed.channels.any({ x => x.id == c.id }) { feed.take(got) }
+        feed.checked = std.sys.Clock.wall().ns / 1_000_000_000
+        write_json(home.app("feed.json"), std.json.encode(feed))?
+    }
+    if fresh.len() == 0 && trouble.len() > 0 { fail Trouble { why: trouble } }
+    fresh
+}

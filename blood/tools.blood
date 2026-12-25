@@ -1,0 +1,52 @@
+namespace ytmd
+
+/// Why something a person asked for didn't work, in words for them.
+pub struct Trouble { pub why: str }
+
+/// Runs `argv` with `input` as its stdin (a file path, or "" for none) and returns what it printed.
+/// Apps opened from the Finder get a bare PATH, so the usual homes of yt-dlp and the coding agents are added,
+/// with the yt-dlp inside the app bundle last.
+pub fn run_tool(argv: Vec<str>, input: str, dir: str, seconds: u64) -> str needs { std.sys.Process } fails { Trouble } {
+    let script = r#"PATH="$PATH:$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/.bun/bin:$HOME/.local/share/mise/shims:$HOME/.volta/bin:$HOME/.asdf/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$YTMD_TOOLS"; export PATH; NO_COLOR=1; export NO_COLOR; in="$1"; shift; exec "$@" < "$in""#
+    let cmd = std.sys.command("/bin/sh")
+    cmd.args = ["-c", script.clone(), "sh", if input.len() > 0 { input.clone() } else { "/dev/null" }]
+    for a in argv { cmd.args.push(a.clone()) }
+    cmd.cwd = dir.clone()
+    cmd.timeout_ns = seconds * 1_000_000_000
+    let out = try { std.sys.Process.run(cmd)? } catch {
+        std.sys.Nonzero { output } => {
+            let said = if output.stderr.trim_view().len() > 0 { output.stderr.trim() } else { output.stdout.trim() }
+            fail Trouble { why: said }
+        }
+        std.sys.IoError { kind, .. } => {
+            if kind is .TimedOut { fail Trouble { why: "${argv[0]} took too long" } }
+            fail Trouble { why: "${argv[0]} didn't start" }
+        }
+    }
+    out.stdout.clone()
+}
+
+/// Whether a program can be found where `run_tool` looks.
+pub fn has_tool(name: str) -> bool needs { std.sys.Process } {
+    let found = try { run_tool(["/bin/sh", "-c", "command -v \"$$0\"", name.clone()], "", "", 5)? } catch { Trouble { .. } => "" }
+    found.trim_view().len() > 0
+}
+
+pub fn write_json(path: str, text: str) needs { std.sys.Fs } fails { Trouble } {
+    try { std.sys.Fs.write_atomic(path, text)? } catch { std.sys.IoError { .. } => fail Trouble { why: "couldn't write $path" } }
+}
+
+pub fn read_file(path: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(path) ?? "" }
+
+/// Folders of this library: ytmd's own files, and the ones only this app uses.
+@derive(Eq)
+pub struct Home { pub dir: str }
+
+pub fn Home.db(h: Home) -> str { "${h.dir}/ytmd.db" }
+pub fn Home.app(h: Home, leaf: str) -> str { "${h.dir}/app/$leaf" }
+pub fn Home.brief(h: Home, id: str) -> str { "${h.dir}/briefs/$id.json" }
+
+pub fn Home.prepare(h: Home) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("${h.dir}/app/jobs")?
+    std.sys.Fs.make_dir_all("${h.dir}/briefs")?
+}

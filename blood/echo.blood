@@ -1,0 +1,123 @@
+namespace ytmd
+
+/// A passage in another video about the same thing, and the words that tie them together.
+pub struct Echo {
+    pub hit: Hit
+    pub score: f64
+    pub shared: Vec<str>
+}
+
+/// Sorts bigger scores first.
+priv fn falling(a: f64, b: f64) -> Ordering { if a > b { .Less } else if a < b { .Greater } else { .Equal } }
+
+priv fn Library.rarity(lib: Library, term: u32) -> f64 {
+    let n = lib.videos.len().to_f64()
+    let said = lib.spread[term.to_u64()].to_f64()
+    std.f64.ln((n + 1.0) / (said + 0.5))
+}
+
+/// Passages in other videos closest to words `from..to`, best first, at most one per video.
+/// Scoring is BM25 over fixed passages of `PASSAGE` words.
+pub fn Library.echoes(lib: Library, from: u64, to: u64, most: u64) -> Vec<Echo> {
+    let home = lib.video_of(from)
+    let asked: Map<u32, f64> = Map.new()
+    for i in from..to {
+        let term = lib.words[i].term
+        if term == SILENT || lib.spread[term.to_u64()] < 2 { continue }
+        let weight = lib.rarity(term)
+        // Words most people say carry no meaning here.
+        if weight < 0.45 { continue }
+        asked.insert(term, weight)
+    }
+    let scores = Vec.filled<f64>(lib.words.len() / PASSAGE + 1, 0.0)
+    let count = Vec.filled<u8>(lib.words.len() / PASSAGE + 1, 0)
+    for term in asked.keys_view() {
+        let weight = asked.lookup(term) ?? 0.0
+        let before = std.u64.MAX
+        for spot in lib.spots[term.to_u64()] {
+            let p = spot.to_u64() / PASSAGE
+            // Saying it again in the same passage adds a little, not another full match.
+            if p == before { scores[p] += weight * 0.25 } else {
+                scores[p] += weight
+                count[p] = count[p].saturating_add(1)
+            }
+            before = p
+        }
+    }
+    let best = Vec.filled<u64>(lib.videos.len(), std.u64.MAX)
+    for p in 0..scores.len() {
+        if count[p] < 2 { continue }
+        let v = lib.video_of(std.num.min(p * PASSAGE + PASSAGE / 2, lib.words.len() - 1))
+        if v == home { continue }
+        if best[v] == std.u64.MAX || scores[p] > scores[best[v]] { best[v] = p }
+    }
+    let ranked = best.filter { p => p != std.u64.MAX }
+    ranked.sort_by { a, b => falling(scores[a], scores[b]) }
+    ranked.truncate(most)
+    let out: Vec<Echo> = []
+    for p in ranked {
+        out.push(lib.echo_at(asked, p, scores[p]))
+    }
+    out
+}
+
+/// Centres the echo on the densest dozen words of its passage, then grows it to the sentence.
+priv fn Library.echo_at(lib: Library, asked: Map<u32, f64>, p: u64, score: f64) -> Echo {
+    let v = lib.video_of(std.num.min(p * PASSAGE + PASSAGE / 2, lib.words.len() - 1))
+    let start = std.num.max(p * PASSAGE, lib.videos[v].first)
+    let stop = std.num.min((p + 1) * PASSAGE, lib.videos[v].end)
+    let at = start
+    let top = -1.0
+    for i in start..stop {
+        let sum = 0.0
+        for j in i..std.num.min(i + 14, stop) { sum += asked.lookup(lib.words[j].term) ?? 0.0 }
+        if sum > top {
+            top = sum
+            at = i
+        }
+    }
+    let hit = lib.sentence(Hit { at: at.to_u32(), len: std.num.min(14, stop - at).to_u32() }, 5000)
+    let found: Vec<(str, f64)> = []
+    for i in start..stop {
+        let term = lib.words[i].term
+        if asked.lookup(term) is .Some(weight) {
+            let name = fold(lib.word(i))
+            if !found.any({ f => f.0 == name }) { found.push((name, weight)) }
+        }
+    }
+    found.sort_by { a, b => falling(a.1, b.1) }
+    let shared: Vec<str> = []
+    for f in found { if shared.len() < 5 { shared.push(f.0.clone()) } }
+    Echo { hit, score, shared }
+}
+
+/// Words worth hearing: said by many people, but by some of them far more than others.
+pub fn Library.sparks(lib: Library, most: u64) -> Vec<str> {
+    let names = lib.terms.keys_view()
+    let many = lib.videos.len()
+    let found: Vec<(str, f64)> = []
+    for name in names {
+        if name.len() < 5 { continue }
+        let term = lib.terms.lookup_str(name) ?? SILENT
+        let said = lib.spread[term.to_u64()].to_u64()
+        if said * 6 < many || said * 20 > many * 11 || said < 3 { continue }
+        let total = lib.spots[term.to_u64()].len()
+        // Variance over the mean of how often each video says it.
+        let sum = 0.0
+        let mean = total.to_f64() / many.to_f64()
+        let i: u64 = 0
+        for v in lib.videos {
+            let n: u64 = 0
+            while i < total && lib.spots[term.to_u64()][i].to_u64() < v.end {
+                n += 1
+                i += 1
+            }
+            sum += (n.to_f64() - mean) * (n.to_f64() - mean)
+        }
+        found.push((name.clone(), sum / many.to_f64() / mean * said.to_f64().sqrt()))
+    }
+    found.sort_by { a, b => falling(a.1, b.1) }
+    let out: Vec<str> = []
+    for f in found { if out.len() < most { out.push(f.0.clone()) } }
+    out
+}

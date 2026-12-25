@@ -90,7 +90,8 @@ class LandingPage(unittest.TestCase):
     def test_one_site_leads_with_the_mac_app(self):
         main = self.doc.text["main"]
         self.assertEqual(sum(tag == "h1" for tag, _ in self.doc.elements), 1)
-        self.assertIn("worth watching", self.doc.text["hero-title"])
+        self.assertIn("good part", self.doc.text["hero-title"])
+        self.assertIn("https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.1", [a.get("href") for tag, a in self.doc.elements if tag == "a"])
         hrefs = [a.get("href") for tag, a in self.doc.elements if tag == "a"]
         self.assertIn("https://github.com/gvkhosla/ytmd/releases/latest", hrefs)
         self.assertIn("Not notarized", main)
@@ -102,6 +103,14 @@ class LandingPage(unittest.TestCase):
             self.assertTrue(attrs.get("width") and attrs.get("height"))
         solid = [a for tag, a in self.doc.elements if "button" in a.get("class", "").split()]
         self.assertEqual(len(solid), 1, "One primary action per page")
+
+    def test_the_sentence_demo_uses_only_library_videos(self):
+        demo = next(a for _, a in self.doc.elements if a.get("class") == "sayit")
+        ids = {part.split(".")[0] for part in demo["data-clips"].split("~")}
+        self.assertLessEqual(ids, {v["id"] for v in self.videos})
+        self.assertTrue((SITE / demo["data-poster"]).exists())
+        self.assertNotIn("youtube.com/iframe_api\"", (SITE / "index.html").read_text(), "The player loads only when asked")
+        self.assertIn("noindex", (SITE / "say/index.html").read_text())
 
     def test_old_mac_page_redirects_home(self):
         text = (SITE / "mac/index.html").read_text()

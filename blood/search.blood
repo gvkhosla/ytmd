@@ -1,0 +1,180 @@
+namespace ytmd
+
+/// One place the query was said: words `at..at + len` of the library.
+@derive(Copy, Eq, Show)
+pub struct Hit {
+    pub at: u32
+    pub len: u32
+}
+
+/// What one word of a query accepts. `*` accepts any word.
+pub struct Slot {
+    pub any: bool
+    pub terms: Vec<u32>
+}
+
+@derive(Copy)
+pub enum Match { Exact, Loose }
+
+/// The query as alternatives (`taste | vibes`), each a run of slots.
+/// Words match their simple inflections (ship, ships, shipped, shipping) unless the query is in quotes.
+/// The last word also completes, so results arrive while it's being typed.
+pub fn Library.parse(lib: Library, query: str) -> Vec<Vec<Slot>> {
+    let out: Vec<Vec<Slot>> = []
+    for part in query.split("|") {
+        let text = part.trim()
+        let mode: Match = if text.len() > 1 && text.starts_with("\"") { .Exact } else { .Loose }
+        let slots: Vec<Slot> = []
+        let pieces = text.replace("-", " ").replace("/", " ").split(" ")
+        let last = pieces.len()
+        for i in 0..last {
+            let piece = pieces[i].trim()
+            if piece == "*" {
+                slots.push(Slot { any: true, terms: [] })
+                continue
+            }
+            let term = fold(piece)
+            if term.len() == 0 { continue }
+            slots.push(Slot { any: false, terms: lib.accept(term, mode, i + 1 == last) })
+        }
+        if slots.any({ s => !s.any }) { out.push(move slots) }
+    }
+    out
+}
+
+priv fn Library.accept(lib: Library, term: str, mode: Match, completes: bool) -> Vec<u32> {
+    let forms: Vec<str> = [term.clone()]
+    if mode is .Loose && term.len() > 2 { inflect(term, mut forms) }
+    let out: Vec<u32> = []
+    for f in forms {
+        if lib.terms.get_view_str(f) is .Some(id) {
+            let t = id.to_owned()
+            if lib.spots[t.to_u64()].len() > 0 && !out.contains(t) { out.push(t) }
+        }
+    }
+    // Only an unknown word completes: "cat" shouldn't drag in "category".
+    if out.len() == 0 && completes && mode is .Loose && term.len() > 1 {
+        for name in lib.terms.keys_view() {
+            if name.starts_with(term) { out.push(lib.terms.get_str(name) ?? SILENT) }
+        }
+    }
+    out
+}
+
+priv fn inflect(term: str, mut out: Vec<str>) {
+    let n = term.len()
+    let stem = term.clone()
+    if term.ends_with("ies") && n > 4 { stem = "${term[..n - 3]}y" }
+    else if term.ends_with("ing") && n > 5 { stem = undouble(term[..n - 3].clone()) }
+    else if term.ends_with("ed") && n > 4 { stem = undouble(term[..n - 2].clone()) }
+    else if term.ends_with("s") && !term.ends_with("ss") && !term.ends_with("us") && !term.ends_with("is") { stem = term[..n - 1].clone() }
+    let m = stem.len()
+    let final_byte = stem.byte(m - 1)
+    out.push(stem.clone())
+    out.push("${stem}s")
+    out.push("${stem}es")
+    out.push("${stem}ed")
+    out.push("${stem}ing")
+    if final_byte == 'e' {
+        out.push("${stem}d")
+        out.push("${stem[..m - 1]}ing")
+    } else {
+        // "hiring" and "hired" both lost an e; "shipping" gained a p.
+        if stem != term { out.push("${stem}e") }
+        if final_byte == 'y' {
+            out.push("${stem[..m - 1]}ies")
+            out.push("${stem[..m - 1]}ied")
+        }
+        if m < 6 {
+            let twice = stem[m - 1..m].clone()
+            out.push("$stem${twice}ing")
+            out.push("$stem${twice}ed")
+        }
+    }
+}
+
+priv fn undouble(move s: str) -> str {
+    let n = s.len()
+    if n > 3 && s.byte(n - 1) == s.byte(n - 2) && s.byte(n - 1) != 'l' && s.byte(n - 1) != 's' { s[..n - 1].clone() } else { s }
+}
+
+/// Every place the query is said, in library order.
+pub fn Library.find(lib: Library, query: str) -> Vec<Hit> {
+    let out: Vec<Hit> = []
+    for slots in lib.parse(query) { lib.find_run(slots, mut out) }
+    out.sort_by { a, b => a.at.cmp(b.at) }
+    out.dedup_by { a, b => a.at == b.at }
+    out
+}
+
+priv fn Library.find_run(lib: Library, slots: Vec<Slot>, mut out: Vec<Hit>) {
+    // Walk the rarest word's positions and check its neighbours.
+    let pivot: u64 = 0
+    let fewest = std.u64.MAX
+    for i in 0..slots.len() {
+        if slots[i].any { continue }
+        let n: u64 = 0
+        for t in slots[i].terms { n += lib.spots[t.to_u64()].len() }
+        if n < fewest {
+            fewest = n
+            pivot = i
+        }
+    }
+    for t in slots[pivot].terms {
+        for spot in lib.spots[t.to_u64()] {
+            let p = spot.to_u64()
+            if lib.fits(slots, p, pivot) is .Some(hit) { out.push(hit) }
+        }
+    }
+}
+
+/// Matches `slots` around word `p`, which already fits slot `pivot`. Silent words in between don't count.
+priv fn Library.fits(lib: Library, slots: Vec<Slot>, p: u64, pivot: u64) -> Option<Hit> {
+    let v = lib.video_of(p)
+    let from = p
+    for back in 0..pivot {
+        let slot = pivot - 1 - back
+        loop {
+            if from == lib.videos[v].first { return .None }
+            from -= 1
+            if lib.words[from].term != SILENT { break }
+        }
+        if !slots[slot].takes(lib.words[from].term) { return .None }
+    }
+    let to = p
+    for slot in (pivot + 1)..slots.len() {
+        loop {
+            to += 1
+            if to >= lib.videos[v].end { return .None }
+            if lib.words[to].term != SILENT { break }
+        }
+        if !slots[slot].takes(lib.words[to].term) { return .None }
+    }
+    .Some(Hit { at: from.to_u32(), len: (to + 1 - from).to_u32() })
+}
+
+priv fn Slot.takes(s: Slot, term: u32) -> bool { s.any || s.terms.contains(term) }
+
+priv fn ends_sentence(text: str) -> bool {
+    text.ends_with(".") || text.ends_with("?") || text.ends_with("!") || text.ends_with(".\"") || text.ends_with("?\"")
+}
+
+/// Grows a hit to the sentence around it, at most `longest` milliseconds to each side.
+pub fn Library.sentence(lib: Library, hit: Hit, longest: u32) -> Hit {
+    let v = lib.video_of(hit.at.to_u64())
+    let from = hit.at.to_u64()
+    let to = from + hit.len.to_u64()
+    let begins = lib.words[from].at
+    while from > lib.videos[v].first {
+        if lib.words[from].turn || ends_sentence(lib.word(from - 1)) { break }
+        if begins - lib.words[from - 1].at > longest { break }
+        from -= 1
+    }
+    let ends = lib.words[to - 1].at
+    while to < lib.videos[v].end {
+        if lib.words[to].turn || ends_sentence(lib.word(to - 1)) { break }
+        if lib.words[to].at - ends > longest { break }
+        to += 1
+    }
+    Hit { at: from.to_u32(), len: (to - from).to_u32() }
+}

@@ -16,8 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / 'site'
 BASE = 'https://gvkhosla.github.io/ytmd/'
 DOWNLOAD = 'https://github.com/gvkhosla/ytmd/releases/latest'
+BETA = 'https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.1'
+# Three clips from talks in the library below, packed the way the app's Copy link does; see blood/web/decks.js.
+SENTENCE = 'YS9In813jJ0.17ady.ua.this%20meeting%2C~We7BZVKbCVw.299e6.qt.could%20have%20been%2E~87Pm0SGTtN8.1g8sl.rt.an%20email%2E'
 REPO = 'https://github.com/gvkhosla/ytmd'
-ASSET_V = '1.0'
+ASSET_V = '2.0'
 AGENT_PROMPT = ('Install ytmd using https://gvkhosla.github.io/ytmd/llms.txt. Read the instructions and installer first. '
                 'Check dependencies, ask before making system changes, and install the CLI and skill for my agent. '
                 'Verify with ytmd doctor.')
@@ -101,6 +104,7 @@ def head(title, description, url, root, image=None, extra=''):
   <header class="site-header wrap">
     <a class="brand" href="{root}" aria-label="Homepage"><img class="brand-light" src="{root}assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="{root}assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
     <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="{root}#say">Say it</a>
       <a class="nav-optional" href="{root}#library">Briefs</a>
       <a class="nav-optional" href="{root}#agents">For agents</a>
       <a href="{REPO}">GitHub</a>
@@ -147,37 +151,46 @@ def card(v, root, featured=False):
 def render_index(lib, videos):
     root = './'
     featured = [v for v in videos if v.get('featured')]
-    out = [head('ytmd — Know what’s worth watching',
-                'ytmd for Mac briefs every new upload from the YouTube channels you follow: watch, skim from a timestamp, or skip. '
-                'Every quote is checked against the captions. Free, for macOS.',
+    out = [head('ytmd — Skip to the good part',
+                'ytmd tells you which YouTube talks are worth your time, plays the parts that matter back to back, and finds every time '
+                'anyone said anything. Free, for macOS.',
                 BASE, root,
-                extra='\n  <script type="application/ld+json">' + json.dumps({
+                extra=f'\n  <link rel="stylesheet" href="./say.css?v={ASSET_V}">\n  <script src="./say.js?v={ASSET_V}" defer></script>'
+                      '\n  <script type="application/ld+json">' + json.dumps({
                     '@context': 'https://schema.org', '@type': 'SoftwareApplication', 'name': 'ytmd', 'url': BASE,
-                    'description': 'A quiet daily digest of the YouTube channels you learn from, with checked briefs.',
-                    'applicationCategory': 'Productivity', 'operatingSystem': 'macOS 14+',
+                    'description': 'Briefs of YouTube talks you can check, and the good parts played back to back.',
+                    'applicationCategory': 'Productivity', 'operatingSystem': 'macOS 15+',
                     'softwareVersion': re.search(r'^VERSION = "([^"]+)"', (ROOT / 'ytmd').read_text(), re.M).group(1),
                     'license': REPO + '/blob/main/LICENSE',
                     'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'}}, separators=(',', ':')) + '</script>')]
     out.append(f'''  <main id="main">
     <section class="hero wrap" aria-labelledby="hero-title">
-      <h1 id="hero-title">Know what’s <em>worth watching</em>.</h1>
-      <p class="lede">ytmd follows the YouTube channels you learn from and briefs every new upload: watch it, skim from a timestamp, or skip it. Every quote in a brief is checked word for word against the captions.</p>
+      <h1 id="hero-title">Skip to the <em>good part</em>.</h1>
+      <p class="lede">ytmd tells you which YouTube talks are worth watching, then plays the parts that matter back to back: 39 minutes of Karpathy in 3. Every quote is checked word for word against the captions.</p>
       <div class="actions">
-        <a class="button" href="{DOWNLOAD}"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a.75.75 0 0 1 .75.75v6.69l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 0 1 1.06-1.06l2.22 2.22V2.25A.75.75 0 0 1 8 1.5ZM2.75 12.5a.75.75 0 0 0 0 1.5h10.5a.75.75 0 0 0 0-1.5H2.75Z"/></svg>Download for Mac</a>
-        <a class="link-button" href="#library">Read 30 example briefs →</a>
+        <a class="button" href="{BETA}"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a.75.75 0 0 1 .75.75v6.69l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 0 1 1.06-1.06l2.22 2.22V2.25A.75.75 0 0 1 8 1.5ZM2.75 12.5a.75.75 0 0 0 0 1.5h10.5a.75.75 0 0 0 0-1.5H2.75Z"/></svg>Download the beta for Mac</a>
+        <a class="link-button" href="#say">Hear what it can do →</a>
       </div>
-      <p class="fineprint">Free · macOS 14+ on Apple silicon · Uses your ChatGPT or Claude subscription · Not notarized yet</p>
+      <p class="fineprint">Free · macOS 15+ on Apple silicon · Uses your ChatGPT or Claude subscription · Not notarized yet · <a href="{DOWNLOAD}">Stable 0.5.1</a></p>
       <figure class="shot">
-        <img class="shot-light" src="./mac/shots/brief-light.webp" width="1600" height="1110" alt="ytmd for Mac showing a brief: the video plays in the app, with the verdict ‘Skim from 16:55, worth 13 min’, a one-line gist and summary, and a column of key moments and the transcript.">
-        <img class="shot-dark" src="./mac/shots/brief-dark.webp" width="1600" height="1110" alt="ytmd for Mac in dark mode showing a brief, with the in-app player, a verdict, a gist, and timestamped key moments.">
-        <figcaption>A brief in ytmd for Mac. Click a moment to play from it; the transcript follows along.</figcaption>
+        <img class="shot-light" src="./mac/shots/good-light.webp" width="1600" height="1110" alt="A talk open in ytmd: the video plays its second key moment while the words light up below it, next to the verdict ‘Worth 11 minutes’, a one-line gist, and the moments the good parts are cut from.">
+        <img class="shot-dark" src="./mac/shots/good-dark.webp" width="1600" height="1110" alt="The same talk in dark mode: the good parts playing, 3:02 of a 39:31 video.">
+        <figcaption>The good parts of a talk, playing. Click any moment, or any word, to jump there.</figcaption>
       </figure>
     </section>
 
+    <section class="section wrap" id="say" aria-labelledby="say-title">
+      <div class="section-head">
+        <h2 id="say-title">Put words in their mouths</h2>
+        <p>ytmd knows when every word was said. Type any sentence and hear it in clips of people really saying it, then send the link to someone.</p>
+      </div>
+      <div class="sayit" data-clips="{e(SENTENCE)}" data-poster="./assets/videos/YS9In813jJ0.jpg"><noscript><p>“This meeting could have been an email”, cut from three talks. Playing it needs JavaScript.</p></noscript></div>
+    </section>
+
     <dl class="facts wrap">
-      <div><dt>A digest, not a feed</dt><dd>Follow up to 12 channels. New uploads arrive marked Watch, Skim from a time, or Skip, with a gist and the minutes worth your time.</dd></div>
-      <div><dt>Briefs you can check</dt><dd>Key moments come with short quotes, checked against the captions. Ask follow-up questions; answers cite timestamps too.</dd></div>
-      <div><dt>Your own subscription</dt><dd>Briefs run through Codex or Claude Code with their own sign-in, or an API key in your Keychain. No ytmd account. Everything stays in ~/ytmd.</dd></div>
+      <div><dt>The good parts</dt><dd>Each brief picks the moments that carry the talk. Play them as one reel, with the transcript lighting up as they speak.</dd></div>
+      <div><dt>Find it</dt><dd>Type a word and see every time it was said across your library. Press play for a supercut, or copy the links.</dd></div>
+      <div><dt>Follow channels</dt><dd>New uploads from up to 12 channels, briefed by your own Claude Code or Codex. No ytmd account. Everything stays in ~/ytmd.</dd></div>
     </dl>
 
     <section class="section wrap" id="library" aria-labelledby="library-title">
@@ -203,8 +216,8 @@ def render_index(lib, videos):
         <div>
           <p class="eyebrow">CLI and agent skill</p>
           <h2 id="agents-title" class="display-2">Use it from your coding agent</h2>
-          <p class="muted">The app is built on <code>ytmd</code>, a small CLI and skill that give Pi, Codex or Claude Code timestamped evidence from saved videos. Give your agent a video and a task; it reads the parts that matter and cites them.</p>
-          <p class="muted">The Mac app bundles both: Settings → Advanced. Or paste this prompt into your agent.</p>
+          <p class="muted"><code>ytmd</code> is also a small CLI and skill that give Pi, Codex or Claude Code timestamped evidence from saved videos. Give your agent a video and a task; it reads the parts that matter and cites them.</p>
+          <p class="muted">They share the app’s library. Paste this prompt into your agent to set them up.</p>
           <p><a class="link-button" href="{REPO}#install">Prefer the terminal? Install steps →</a></p>
         </div>
         <div class="prompt-box">

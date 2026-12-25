@@ -1,0 +1,73 @@
+namespace ytmd
+
+/// What someone pasted. Only YouTube is understood, and only its ID or path is kept.
+@derive(Eq, Show)
+pub enum Link {
+    Video { id: str }
+    /// A playlist, by its ID.
+    List { id: str }
+    /// A channel page, such as `@fireship` or `channel/UC...`.
+    Channel { path: str }
+    Unknown
+}
+
+priv fn id_char(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' }
+
+priv fn all_id(s: str) -> bool {
+    for i in 0..s.len() { if !id_char(s.byte(i)) { return false } }
+    s.len() > 0
+}
+
+pub fn is_video_id(s: str) -> bool { s.len() == 11 && all_id(s) }
+
+priv fn before(s: str, stops: str) -> str {
+    for i in 0..s.len() {
+        for j in 0..stops.len() { if s.byte(i) == stops.byte(j) { return s[..i].clone() } }
+    }
+    s.clone()
+}
+
+priv fn param(query: str, name: str) -> str {
+    for pair in query.split("&") {
+        if pair.starts_with("$name=") { return before(pair[name.len() + 1..].clone(), "&#") }
+    }
+    ""
+}
+
+pub fn parse_link(pasted: str) -> Link {
+    let text = pasted.trim()
+    if is_video_id(text) { return .Video(text) }
+    if text.starts_with("@") {
+        let handle = before(text[1..].clone(), "/?# ")
+        return if handle_ok(handle) { .Channel("@$handle") } else { .Unknown }
+    }
+    let rest = text.clone()
+    for p in ["https://", "http://"] { if rest.starts_with(p) { rest = rest[p.len()..].clone() } }
+    for p in ["www.", "m.", "music."] { if rest.starts_with(p) { rest = rest[p.len()..].clone() } }
+    let short = rest.starts_with("youtu.be/")
+    if !short && !rest.starts_with("youtube.com/") { return .Unknown }
+    let tail = rest[(if short { 9u64 } else { 12u64 })..].clone()
+    let path = before(tail, "?#")
+    let query = if path.len() < tail.len() { tail[path.len() + 1..].clone() } else { "" }
+    let parts = path.split("/")
+    let first = parts[0].clone()
+    let second = if parts.len() > 1 { parts[1].clone() } else { "" }
+    if short { return if is_video_id(first) { .Video(first) } else { .Unknown } }
+    let v = param(query, "v")
+    if first == "watch" && is_video_id(v) { return .Video(v) }
+    if (first == "shorts" || first == "live" || first == "embed") && is_video_id(second) { return .Video(second) }
+    let list = param(query, "list")
+    if first == "playlist" && all_id(list) { return .List(list) }
+    if first.starts_with("@") && handle_ok(first[1..]) { return .Channel(first) }
+    if (first == "channel" || first == "c" || first == "user") && handle_ok(second) { return .Channel("$first/$second") }
+    .Unknown
+}
+
+/// Handles can hold letters of any script, but nothing that means something in a URL.
+priv fn handle_ok(s: str) -> bool {
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if !(id_char(c) || c == '.' || c == '%' || c >= 128) { return false }
+    }
+    s.len() > 0 && s.len() < 200
+}

@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ytmd</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 32'%3E%3Cpath d='M10 2h8l-8 20H2zM20 10h8l-8 20h-8z' fill='%232d5038'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: "Instrument Serif"; src: url(data:font/woff2;base64,@@SERIF@@) format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-style: italic; src: url(data:font/woff2;base64,@@ITALIC@@) format("woff2"); }
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f7f5f0, #141312); --card: light-dark(#fffdf9, #1c1b19); --ink: light-dark(#1c1b19, #f2efe9);
+  --muted: light-dark(#57534e, #b5afa6); --faint: light-dark(#6b645e, #a39d95);
+  --green: light-dark(#2d5038, #8fc29e); --deep: light-dark(#213c2a, #b1d8bb); --on-green: light-dark(#fff, #0f2116);
+  --tint: light-dark(#e0eae2, #24382a); --tape: light-dark(#c9d8cd, #2b4132); --off: light-dark(#e6e2da, #262421);
+  --line: light-dark(rgb(28 27 25/12%), rgb(242 239 233/12%)); --skim: light-dark(#8a5a12, #e0b26a);
+  --serif: "Instrument Serif", Georgia, serif; --ease: cubic-bezier(.16, 1, .3, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { scrollbar-color: var(--tape) transparent; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.55 system-ui, sans-serif; min-height: 100dvh; caret-color: var(--green); }
+::selection { background: var(--tint); }
+button, input, textarea, select { font: inherit; color: inherit; background: none; border: 0; padding: 0; border-radius: 0; }
+button { cursor: pointer; touch-action: manipulation; text-align: left; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-weight: 400; text-wrap: balance; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+.link { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.link:hover { color: var(--green); text-decoration-color: currentColor; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 40px; padding: 0 18px; border-radius: 99px; font-weight: 600; background: var(--off); transition: scale .15s; }
+.btn:hover { background: var(--tint); }
+.btn:active { scale: .97; }
+.btn.go { background: var(--green); color: var(--on-green); }
+.btn.go:hover { background: var(--deep); }
+.btn:disabled { opacity: .45; pointer-events: none; }
+
+header { display: flex; align-items: center; gap: 26px; padding: 14px 32px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 5; }
+header .mark { color: var(--green); margin-right: 6px; display: flex; align-items: center; gap: 9px; font: 400 25px/1 var(--serif); }
+header .mark b { font-weight: 400; color: var(--ink); }
+nav { display: flex; gap: 22px; margin-right: auto; }
+nav button { padding: 8px 0; font-weight: 550; color: var(--muted); }
+nav button[aria-current] { color: var(--ink); box-shadow: inset 0 -2px var(--green); }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 32px 64px; }
+
+#adder { background: var(--card); border-bottom: 1px solid var(--line); }
+#adder form { max-width: 1320px; margin: 0 auto; padding: 18px 32px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.field { flex: 1; min-width: 240px; height: 44px; padding: 0 16px; border-radius: 99px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.field::placeholder, #q::placeholder { color: var(--faint); opacity: 1; }
+#jobs { max-width: 1320px; margin: 0 auto; padding: 0 32px; }
+#jobs p { display: flex; gap: 10px; align-items: baseline; padding: 10px 0 0; color: var(--muted); }
+#jobs p b { color: var(--ink); font-weight: 600; }
+#jobs .bad { color: var(--skim); }
+.spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--tape); border-top-color: var(--green); animation: turn .8s linear infinite; flex: none; }
+@keyframes turn { to { rotate: 1turn; } }
+
+/* Library */
+.lib h2 { font: 400 30px/1.15 var(--serif); margin: 26px 0 4px; }
+.lib .row2 { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 6px; }
+.lib .row2 .field { flex: 0 1 260px; margin-left: auto; height: 38px; }
+.vid { display: grid; grid-template-columns: 168px 1fr auto; gap: 20px; width: 100%; padding: 15px 0; border-top: 1px solid var(--line); align-items: center; }
+.vid img { width: 168px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; display: block; background: var(--off); }
+.vid h3 { font-size: 16px; font-weight: 600; line-height: 1.35; }
+.vid:hover h3 { color: var(--green); }
+.vid .gist { font: 400 20px/1.25 var(--serif); margin-top: 4px; max-width: 62ch; text-wrap: pretty; }
+.vid small { display: block; font-size: 13.500px; color: var(--muted); margin-top: 5px; }
+.call { font-weight: 650; color: var(--green); white-space: nowrap; }
+.call.skim { color: var(--skim); } .call.skip { color: var(--faint); }
+.new { display: grid; grid-template-columns: 1fr auto; gap: 18px; padding: 11px 0; border-top: 1px solid var(--line); align-items: center; }
+.new small { color: var(--muted); font-size: 13.500px; }
+.set { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; gap: 10px 26px; flex-wrap: wrap; align-items: center; color: var(--muted); }
+.set select { padding: 6px 10px; border-radius: 8px; background: var(--off); color: var(--ink); }
+.set label { display: flex; gap: 8px; align-items: center; }
+.set input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
+.hello { max-width: 720px; padding: 6vh 0 0; }
+.hello h1 { font: 400 clamp(3rem, 7vw, 5.250rem)/1 var(--serif); letter-spacing: -.015em; }
+.hello p { font-size: 18px; color: var(--muted); margin: 20px 0 26px; max-width: 56ch; text-wrap: pretty; }
+.hello .btn { margin: 0 8px 10px 0; }
+
+/* Search and sentences */
+.ask { display: flex; align-items: center; box-shadow: inset 0 -1.500px var(--line); transition: box-shadow .2s; }
+.ask:focus-within { box-shadow: inset 0 -2px var(--green); }
+#q { flex: 1; min-width: 0; width: 100%; height: clamp(3.400rem, 7vw, 5.750rem); font: 400 clamp(2.250rem, 5.400vw, 4.500rem)/1.2 var(--serif); letter-spacing: -.01em; outline: 0; }
+.sum { display: flex; gap: 4px 20px; flex-wrap: wrap; align-items: center; margin: 10px 0 2px; min-height: 32px; }
+.sum p { margin-right: auto; color: var(--muted); }
+.sum p b { color: var(--ink); font-weight: 650; }
+.sum button { font-weight: 550; padding: 5px 0; }
+.try { display: flex; gap: 2px 20px; flex-wrap: wrap; height: 30px; overflow: hidden; color: var(--muted); }
+.try button { height: 30px; }
+
+.two { display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; gap: 36px; padding-top: 18px; align-items: start; }
+.two > * { min-width: 0; }
+.stage { position: sticky; top: 82px; }
+.screen { position: relative; aspect-ratio: 16/9; background: #0d0c0b; overflow: hidden; border-radius: 10px; }
+.deck { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.deck.on { opacity: 1; }
+.deck iframe { width: 100%; height: 100%; border: 0; display: block; }
+#poster { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; background: #0d0c0b center/cover; }
+#poster span { display: flex; align-items: center; gap: 11px; min-height: 52px; padding: 0 26px 0 22px; border-radius: 99px; background: #2d5038; color: #fff; font-weight: 650; font-size: 17px; transition: scale .25s var(--ease); }
+#poster:hover span { scale: 1.04; }
+.bar { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.key { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--off); }
+.key:hover { background: var(--tint); }
+.key:disabled { opacity: .4; pointer-events: none; }
+.cut { display: flex; margin-left: auto; background: var(--off); border-radius: 99px; padding: 3px; }
+.cut button { height: 36px; padding: 0 13px; border-radius: 99px; color: var(--muted); font-weight: 550; }
+.cut button[aria-pressed=true] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0/14%); }
+#who { margin-top: 15px; color: var(--muted); display: flex; gap: 2px 14px; flex-wrap: wrap; }
+#who b { color: var(--ink); font-weight: 650; }
+#line { margin-top: 10px; font: 400 clamp(1.450rem, 2.200vw, 1.900rem)/1.24 var(--serif); text-wrap: pretty; }
+#line mark { background: var(--green); color: var(--on-green); padding: 0 .18em .04em; margin: 0 -.04em; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+#line i { font-style: normal; color: var(--faint); }
+#line i.past { color: var(--ink); } #line i.now { color: var(--green); }
+
+.reel { display: grid; grid-template-columns: minmax(130px, 34%) minmax(0, 1fr); column-gap: 16px; align-items: center; }
+.reel .label { display: flex; gap: 10px; height: 27px; align-items: center; width: 100%; min-width: 0; font-size: 14px; }
+.reel .label span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reel .label .num { margin-left: auto; flex: none; font-weight: 650; }
+.reel .label:hover { color: var(--green); }
+.reel canvas { height: 17px; width: 100%; display: block; cursor: pointer; border-radius: 3px; }
+.reel.live .label { font-weight: 650; color: var(--green); }
+.lines { grid-column: 1/-1; list-style: none; padding: 4px 0 14px; }
+.lines button { width: 100%; display: grid; grid-template-columns: 5.500ch 1fr; gap: 12px; padding: 7px 10px; border-radius: 8px; color: var(--muted); }
+.lines button:hover { background: var(--off); }
+.lines b { color: var(--ink); font-weight: 650; }
+summary { cursor: pointer; padding: 14px 0 8px; color: var(--muted); }
+.none { font: 400 25px/1.3 var(--serif); max-width: 30ch; color: var(--muted); }
+
+.note { display: flex; flex-wrap: wrap; gap: 20px 8px; align-items: flex-start; }
+.scrap { max-width: 100%; }
+.scrap .bit { display: block; background: var(--green); color: var(--on-green); padding: 7px 15px 10px; font: 400 clamp(1.750rem, 3.300vw, 2.900rem)/1.08 var(--serif); border-radius: 5px; overflow-wrap: anywhere; transition: background .15s, color .15s; }
+.scrap .bit:hover { background: var(--deep); }
+.scrap.live .bit { background: var(--ink); color: var(--paper); }
+.scrap.gone .bit { background: none; color: var(--faint); box-shadow: inset 0 0 0 1.500px var(--line); text-decoration: line-through; text-decoration-thickness: 2px; }
+.scrap div { display: flex; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 5px; max-width: 230px; }
+.scrap div span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scrap div button { flex: none; }
+.foot { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--muted); }
+
+/* One video */
+.back { padding: 6px 0; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
+.back:hover { color: var(--green); }
+.talk { max-width: 74ch; }
+.talk h2 { font: 400 clamp(1.900rem, 3.300vw, 2.600rem)/1.1 var(--serif); letter-spacing: -.01em; }
+.talk .gist { font: 400 clamp(1.450rem, 2.200vw, 1.750rem)/1.28 var(--serif); margin: 12px 0; text-wrap: pretty; }
+.talk .body { color: var(--muted); text-wrap: pretty; margin-bottom: 14px; }
+.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 14px 0 18px; }
+.tabs button { padding: 9px 0; font-weight: 600; color: var(--muted); }
+.tabs button[aria-selected=true] { color: var(--ink); box-shadow: inset 0 -2px var(--green); }
+.good { display: flex; gap: 14px; align-items: center; margin: 18px 0; flex-wrap: wrap; color: var(--muted); }
+.moment { display: grid; grid-template-columns: 6ch 1fr; gap: 14px; width: 100%; padding: 14px 12px; margin: 0 -12px; border-radius: 10px; }
+.moment:hover { background: var(--off); }
+.moment .num { color: var(--green); font-weight: 600; }
+.moment h3 { font-size: 16px; font-weight: 650; }
+.moment p { color: var(--muted); }
+.moment q { display: block; font: italic 400 19px/1.3 var(--serif); color: var(--ink); margin-top: 5px; }
+.moment.live { background: var(--tint); }
+.script p { font-size: 16.500px; line-height: 1.65; margin-bottom: 14px; }
+.script h3 { font-size: 17px; font-weight: 650; margin: 26px 0 6px; }
+.script span { cursor: pointer; border-radius: 3px; }
+.script span:hover { background: var(--off); }
+.script span.now { background: var(--green); color: var(--on-green); box-shadow: 0 0 0 2px var(--green); }
+#echoes { background: var(--off); border-radius: 12px; padding: 14px 18px 8px; margin-top: 16px; }
+#echoes h3 { font-size: 15px; font-weight: 650; }
+#echoes div { padding: 8px 0; }
+#echoes small { display: block; font-size: 13px; color: var(--muted); }
+#toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; background: var(--ink); color: var(--paper); padding: 11px 20px; border-radius: 99px; font-weight: 550; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100vw - 32px); z-index: 9; }
+#toast.show { opacity: 1; }
+@media (max-width: 860px) {
+  header { padding: 10px 16px; gap: 16px; } nav { gap: 16px; } header .mark b { display: none; }
+  .wrap { padding: 14px 16px 48px; } #adder form { padding: 14px 16px; } #jobs { padding: 0 16px; }
+  .two { grid-template-columns: minmax(0, 1fr); gap: 22px; } .stage { position: static; }
+  .vid { grid-template-columns: 104px 1fr; gap: 14px; } .vid img { width: 104px; } .vid .call { grid-column: 2; }
+  .reel { grid-template-columns: minmax(0, 1fr); margin-bottom: 8px; } .reel canvas { height: 22px; }
+  .cut { width: 100%; } .cut button { flex: 1; text-align: center; } .try { height: 60px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .spin { animation-duration: 3s; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="mark"><svg width="21" height="23" viewBox="2 2 26 28" aria-hidden="true"><path d="M10 2h8l-8 20H2zM20 10h8l-8 20h-8z" fill="currentColor"/></svg><b>ytmd</b></span>
+  <nav aria-label="Views">
+    <button data-view="library">Library</button><button data-view="say">Say it</button><button data-view="find">Find it</button>
+  </nav>
+  <button class="btn" id="add" aria-expanded="false">Add videos</button>
+</header>
+<section id="adder" hidden>
+  <form id="addForm">
+    <input class="field" id="links" aria-label="YouTube links" placeholder="Paste a YouTube video, playlist or channel" autocomplete="off" spellcheck="false">
+    <button class="btn go">Add</button>
+  </form>
+</section>
+<section id="jobs" aria-live="polite"></section>
+<main class="wrap">
+  <section id="library" class="lib" hidden></section>
+  <section id="studio" hidden>
+    <div id="asking">
+      <label class="ask"><span class="vh" id="qLabel"></span><input id="q" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="400"></label>
+      <div class="sum"><p id="tally" role="status"></p><button class="link" id="shuffle">Shuffle</button><button class="link" id="share">Copy link</button><button class="link" id="copy">Copy as text</button></div>
+      <div class="try" id="try"></div>
+    </div>
+    <button class="back" id="back" hidden><svg width="15" height="13" viewBox="0 0 18 16" aria-hidden="true"><path d="M8 0L0 8l8 8 2-2-4.600-4.600H18V6.600H5.400L10 2z" fill="currentColor"/></svg><span></span></button>
+    <div class="two">
+      <section class="stage" aria-label="Player">
+        <div class="screen" id="screen"><button id="poster"><span><svg width="15" height="17" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 0l15 9-15 9z" fill="currentColor"/></svg><em style="font-style:normal" id="posterText">Play</em></span></button></div>
+        <div class="bar">
+          <button class="key" id="prev" aria-label="Previous clip"><svg width="16" height="14" viewBox="0 0 18 16" aria-hidden="true"><path d="M0 0h3v16H0zM17 0v16L4 8z" fill="currentColor"/></svg></button>
+          <button class="key" id="play" aria-label="Play"></button>
+          <button class="key" id="next" aria-label="Next clip"><svg width="16" height="14" viewBox="0 0 18 16" aria-hidden="true"><path d="M15 0h3v16h-3zM1 0v16l13-8z" fill="currentColor"/></svg></button>
+          <div class="cut" role="group" aria-label="How much to play"><button data-cut="word">Word</button><button data-cut="line">Sentence</button><button data-cut="on">Keep going</button></div>
+        </div>
+        <div id="who"></div>
+        <p id="line"></p>
+        <section id="echoes" hidden></section>
+      </section>
+      <section id="side" aria-label="Results"></section>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script>
+@@DECKS@@
+const SITE = "https://gvkhosla.github.io/ytmd/say/"
+const STARTERS = ["D7_ipDqhtwk", "Th8JoIan4dg", "LCEmiRjPEtQ"]
+const LINES = ["this meeting could have been an email", "I have no idea what I am doing and that is the secret", "please stop asking the model to make a logo", "my mother still thinks I work in insurance", "I would like to buy your startup for eleven dollars"]
+const $ = id => document.getElementById(id)
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n }
+const clock = ms => { const s = ms / 1000 | 0, h = s / 3600 | 0, m = (s % 3600) / 60 | 0, z = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${z}` : `${m}:${z}` }
+const count = (n, one, many = one + "s") => `${n.toLocaleString("en")} ${n === 1 ? one : many}`
+const get = async (path, args = {}, signal) => {
+  const r = await fetch(`/api/${path}?${new URLSearchParams(args)}`, { signal })
+  if (!r.ok) throw new Error((await r.text()).trim())
+  return r.json()
+}
+const tell = async (path, body = {}) => {
+  try {
+    const r = await fetch(`/api/${path}`, { method: "POST", headers: { "x-ytmd": "1", "content-type": "application/json" }, body: JSON.stringify(body) })
+    const a = await r.json()
+    if (!a.ok) toast(a.why)
+    return a.ok
+  } catch { toast("ytmd isn't answering. Give it a second, then try again."); return false }
+}
+let shelf, view = "library", cut = "line", takes = [], marks = [], at = -1, seed = 1, open = null, talk = null, from = "library"
+
+/* ---------- Playing ---------- */
+const span = t => t.free ? [t.from, Infinity]
+  : view === "say" ? [Math.max(0, t.from - 90), t.to + 40]
+  : view === "talk" ? [Math.max(0, t.line_from - 150), t.line_to + 300]
+  : cut === "word" ? [Math.max(0, t.from - 90), t.to + 160]
+  : cut === "line" ? [Math.max(0, t.line_from - 120), t.line_to + 220]
+  : [Math.max(0, t.line_from - 120), Infinity]
+const decks = new Decks($("screen"), {
+  clips: () => takes, at: () => at, span, show, sing, trouble: toast,
+  state: on => { $("play").innerHTML = on ? PAUSE : PLAY; $("play").setAttribute("aria-label", on ? "Pause" : "Play"); if (on) $("poster").hidden = true; good() },
+})
+$("play").innerHTML = PLAY
+const scripts = new Map()
+const script = v => { if (!scripts.has(v)) scripts.set(v, get("script", { n: v }).catch(e => { scripts.delete(v); throw e })); return scripts.get(v) }
+const clips = list => list.map(t => Object.assign(t, { id: shelf.videos[t.v]?.id }))
+let sung = [], sungAt = -1
+function show(i) {
+  at = i
+  const t = takes[i]
+  line(t)
+  document.querySelectorAll(".live").forEach(n => n.classList.remove("live"))
+  document.querySelector(`[data-take="${i}"]`)?.classList.add("live")
+  document.querySelector(`.reel[data-v="${t.v}"]`)?.classList.add("live")
+  paint()
+  if (!decks.wanted) { poster(t.id); decks.warm() }
+}
+function poster(id) { $("poster").hidden = false; $("poster").style.backgroundImage = `url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)` }
+function who(v, ms, act) {
+  const video = shelf.videos[v]
+  $("who").replaceChildren(...(view === "talk" ? [] : [el("b", { textContent: video.title })]), el("span", { textContent: video.channel }), el("span", { className: "num", id: "when", textContent: clock(ms) }), ...(act ? [el("button", { className: "link", textContent: "Open video", onclick: act })] : []))
+}
+function line(t) {
+  const box = $("line")
+  box.hidden = false
+  $("echoes").hidden = view !== "talk" || !$("echoes").childElementCount
+  who(t.v, t.from, view === "talk" ? null : () => openTalk(t.v, t.w))
+  const words = s => s ? s.split(" ").map(w => el("i", { textContent: w })) : []
+  box.replaceChildren(...[...words(t.before), el("mark", { textContent: t.text }), ...words(t.after)].flatMap(p => [p, " "]))
+  sung = []; sungAt = -1
+  script(t.v).then(s => { // swap in timed words, so they light up as they're spoken
+    if (takes[at] !== t) return
+    const first = t.w - s.first, out = [], mark = el("mark")
+    for (let i = t.line - s.first; i < t.line_end - s.first; i++) {
+      const w = el("i", { textContent: s.text[i] }), inside = i >= first && i < first + t.n
+      if (inside && i === first) out.push(" ", mark)
+      if (inside) { w.style.color = "inherit"; mark.append(i > first && !(s.flags[i] & 1) ? " " : "", w) }
+      else out.push(s.flags[i] & 1 ? "" : " ", w)
+      sung.push([s.at[i], w])
+    }
+    box.replaceChildren(...out)
+  }).catch(() => {})
+}
+function sing(t) {
+  if (view === "talk" && $("when")) $("when").textContent = clock(t)
+  if (view === "talk" && talk?.words) follow(t)
+  let i = -1
+  while (i + 1 < sung.length && sung[i + 1][0] <= t) i++
+  if (i === sungAt) return
+  sungAt = i
+  sung.forEach(([, w], k) => { w.className = k === i ? "now" : k < i ? "past" : "" })
+}
+
+/* ---------- Library ---------- */
+const CALL = v => v.verdict === "watch" ? "Watch" : v.verdict === "skim" ? `Skim, ${v.minutes} min` : v.verdict === "skip" ? "Just the good parts" : ""
+const ago = at => { const d = Math.floor((Date.now() / 1000 - at) / 86400); return d < 1 ? "today" : d < 2 ? "yesterday" : d < 14 ? `${d} days ago` : new Date(at * 1000).toLocaleDateString("en", { day: "numeric", month: "short" }) }
+const thumb = id => el("img", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy", width: 168, height: 94 })
+function row(v) {
+  const x = shelf.videos[v]
+  return el("button", { className: "vid", onclick: () => openTalk(v) }, thumb(x.id),
+    el("div", {}, el("h3", { textContent: x.title }), x.gist ? el("p", { className: "gist", textContent: x.gist }) : null, el("small", { textContent: `${x.channel} · ${clock(x.ms)}` })),
+    el("span", { className: `call ${x.verdict}`, textContent: CALL(x) }))
+}
+function hello(box) {
+  box.replaceChildren(el("div", { className: "hello" }, el("h1", { textContent: "Skip to the good part." }),
+    el("p", { textContent: "Add talks from YouTube. ytmd tells you which are worth your time, plays the parts that matter back to back, and finds every time anyone said anything." }),
+    el("button", { className: "btn go", textContent: "Start with three popular talks", onclick: async e => { e.target.disabled = true; if (await tell("add", { text: STARTERS.join(" ") })) poll(); else e.target.disabled = false } }),
+    el("button", { className: "btn", textContent: "Add your own", onclick: () => adder(true) })))
+}
+function library() {
+  const box = $("library")
+  if (!shelf.videos.length && !shelf.channels.length) return hello(box)
+  const saved = new Map(shelf.videos.map((v, i) => [v.id, i])), kids = []
+  if (shelf.channels.length) {
+    const since = Date.now() / 1000 - 14 * 86400, fresh = shelf.uploads.filter(u => u.at > since).slice(0, 12)
+    kids.push(el("div", { className: "row2" }, el("h2", { textContent: "New from your channels" }), el("button", { className: "link", textContent: "Check now", onclick: async () => { if (await tell("refresh")) poll() } })))
+    if (!fresh.length) kids.push(el("p", { className: "none", textContent: "Nothing new in two weeks." }))
+    for (const u of fresh) {
+      if (saved.has(u.id)) { kids.push(row(saved.get(u.id))); continue }
+      const b = el("button", { className: "btn", textContent: "Brief it", onclick: async () => { b.disabled = true; if (await tell("write", { id: u.id })) poll(); else b.disabled = false } })
+      kids.push(el("div", { className: "new" }, el("div", {}, el("button", { className: "link", textContent: u.title, onclick: () => tell("open", { text: `https://www.youtube.com/watch?v=${u.id}` }) }), el("br"), el("small", { textContent: `${u.channel} · ${ago(u.at)}` })), b))
+    }
+  }
+  const list = el("div"), filter = el("input", { className: "field", type: "search", placeholder: "Filter by title or channel", oninput: () => fill() })
+  filter.setAttribute("aria-label", "Filter saved videos")
+  const order = shelf.videos.map((_, i) => i).sort((a, b) => shelf.videos[b].saved.localeCompare(shelf.videos[a].saved))
+  const fill = () => { const q = filter.value.trim().toLowerCase(); list.replaceChildren(...order.filter(v => !q || `${shelf.videos[v].title} ${shelf.videos[v].channel}`.toLowerCase().includes(q)).map(row)) }
+  fill()
+  kids.push(el("div", { className: "row2" }, el("h2", { textContent: "Saved" }), el("small", { textContent: `${count(shelf.videos.length, "video")}, ${count(shelf.words, "word")}` }), filter), list, settings())
+  box.replaceChildren(...kids)
+}
+function settings() {
+  const names = { claude: "Claude Code", codex: "Codex", pi: "Pi" }, box = el("div", { className: "set" })
+  if (shelf.writers.length) {
+    const pick = el("select", { onchange: () => tell("settings", { id: "writer", text: pick.value }) }, ...shelf.writers.map(w => el("option", { value: w, textContent: names[w], selected: w === shelf.writer })))
+    box.append(el("label", {}, "Briefs written by", pick))
+    const on = el("input", { type: "checkbox", checked: shelf.digest, onchange: () => tell("settings", { id: "digest", on: on.checked }) })
+    if (shelf.channels.length) box.append(el("label", {}, on, "Brief new uploads by themselves"))
+  } else box.append(el("span", { textContent: "To get briefs, install Claude Code or Codex and sign in. Everything else works without." }))
+  for (const c of shelf.channels) box.append(el("span", {}, `${c.name} `, el("button", { className: "link", textContent: "Unfollow", onclick: async () => { if (await tell("unfollow", { id: c.id })) reload() } })))
+  return box
+}
+
+/* ---------- Find it ---------- */
+const rows = new Map()
+let longest = 1
+function wall() {
+  rows.clear()
+  const order = shelf.videos.map((_, v) => v).sort((a, b) => marks[b].length - marks[a].length || shelf.videos[b].ms - shelf.videos[a].ms)
+  const heard = order.filter(v => marks[v].length), quiet = order.filter(v => !marks[v].length), side = $("side"), q = $("q").value.trim()
+  longest = Math.max(1, ...(heard.length ? heard : quiet).map(v => shelf.videos[v].ms))
+  side.replaceChildren()
+  if (!heard.length && q) side.append(el("p", { className: "none", textContent: `Nobody in your library says “${q}”. Try fewer words, or put * where any word will do.` }))
+  heard.forEach(v => side.append(strip(v)))
+  if (quiet.length) {
+    const fold = el("details", { open: !heard.length }, el("summary", { textContent: heard.length ? `${count(quiet.length, "video")} without it` : count(quiet.length, "video") }), ...quiet.map(strip))
+    fold.ontoggle = paint
+    side.append(fold)
+  }
+  paint()
+}
+function strip(v) {
+  const video = shelf.videos[v], n = marks[v].length
+  const label = el("button", { className: "label", title: `${video.title} (${video.channel})` }, el("span", { textContent: video.title }), n ? el("span", { className: "num", textContent: n }) : null)
+  const canvas = el("canvas"), box = el("div", { className: "reel" }, label, canvas)
+  canvas.setAttribute("aria-hidden", "true")
+  box.dataset.v = v
+  if (n) label.setAttribute("aria-expanded", open === v)
+  label.onclick = () => {
+    if (!n) return openTalk(v)
+    open = open === v ? null : v
+    document.querySelectorAll(".lines").forEach(l => l.remove())
+    document.querySelectorAll(".label[aria-expanded]").forEach(l => l.setAttribute("aria-expanded", "false"))
+    if (open === v) { label.setAttribute("aria-expanded", "true"); box.append(lines(v)) }
+  }
+  canvas.onclick = e => {
+    const ms = e.offsetX / canvas.clientWidth * longest
+    if (ms > video.ms + 20000) return
+    let best = -1
+    takes.forEach((t, i) => { if (t.v === v && (best < 0 || Math.abs(t.from - ms) < Math.abs(takes[best].from - ms))) best = i })
+    if (best >= 0 && Math.abs(takes[best].from - ms) < longest * 9 / canvas.clientWidth) decks.go(best)
+    else openTalk(v, null, ms)
+  }
+  if (open === v && n) box.append(lines(v))
+  rows.set(v, canvas)
+  return box
+}
+function lines(v) {
+  const list = el("ul", { className: "lines" })
+  takes.forEach((t, i) => {
+    if (t.v !== v) return
+    const said = el("span", {}, t.before ? t.before + " " : "", el("b", { textContent: t.text }), t.after ? " " + t.after : "")
+    list.append(el("li", {}, el("button", { onclick: () => decks.go(i) }, el("span", { className: "num", textContent: clock(t.from) }), said)))
+  })
+  return list
+}
+function paint() {
+  if (!rows.size) return
+  const probe = el("i", { style: "display:none" }); document.body.append(probe)
+  const [tape, off, green, ink] = ["--tape", "--off", "--green", "--ink"].map(n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color })
+  probe.remove()
+  const live = view === "find" ? takes[at] : null
+  for (const [v, c] of rows) {
+    const w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1
+    if (!w) continue
+    c.width = w * r; c.height = h * r
+    const g = c.getContext("2d"); g.scale(r, r)
+    g.fillStyle = marks[v].length ? tape : off
+    g.fillRect(0, 0, Math.max(6, shelf.videos[v].ms / longest * w), h)
+    g.fillStyle = green
+    for (const ms of marks[v]) g.fillRect(ms / longest * w - 1, 0, 2.5, h)
+    if (live?.v === v) { g.fillStyle = ink; g.fillRect(live.from / longest * w - 3, 0, 6, h) }
+  }
+}
+
+/* ---------- Say it ---------- */
+function note() {
+  rows.clear()
+  const side = $("side"), text = $("q").value.trim()
+  if (!text) return side.replaceChildren(el("p", { className: "none", textContent: "Type any sentence. You'll hear it in clips of people in your library really saying it." }))
+  const box = el("div", { className: "note" })
+  takes.forEach((t, i) => {
+    if (t.missing) return box.append(el("div", { className: "scrap gone" }, el("span", { className: "bit", textContent: t.text }), el("div", {}, el("span", { textContent: "nobody says this" }))))
+    const s = el("div", { className: `scrap${i === at ? " live" : ""}` }, el("button", { className: "bit", textContent: t.text, onclick: () => decks.go(i) }),
+      el("div", {}, el("span", { textContent: shelf.videos[t.v].title, title: shelf.videos[t.v].title }), el("button", { className: "link", textContent: "Swap", ariaLabel: `Another voice for ${t.text}`, onclick: () => swap(i) })))
+    s.dataset.take = i
+    box.append(s)
+  })
+  side.replaceChildren(box, el("div", { className: "foot" }, el("button", { className: "btn", textContent: "All different voices", onclick: () => { seed++; ask(true) } }), el("span", { textContent: "Cut from real talks. They never said it like this." })))
+}
+/* Another take of one piece, by someone else if there is one. */
+async function swap(i) {
+  const t = takes[i], found = await get("find", { q: `"${t.text.replaceAll('"', "").replace(/[*|]/g, " ")}"` }).catch(() => null)
+  if (takes[i] !== t || !found) return
+  const others = found.takes.filter(x => x.w !== t.w), away = others.filter(x => x.v !== t.v), pool = away.length ? away : others
+  if (!pool.length) return toast("Nobody else in your library says exactly that.")
+  decks.stop()
+  takes[i] = clips([pool[Math.random() * pool.length | 0]])[0]
+  note()
+  decks.go(i)
+}
+
+/* ---------- One video ---------- */
+async function openTalk(v, w = null, ms = null) {
+  if (view !== "talk") from = view
+  decks.stop()
+  const kept = from === "library" ? null : { takes, marks, at }
+  view = "talk"; talk = { v, kept, tab: "" }; takes = []; at = -1
+  rows.clear(); frame()
+  const x = shelf.videos[v]
+  $("back").querySelector("span").textContent = { library: "Library", find: "Back to results", say: "Back to your sentence" }[from]
+  $("line").hidden = true; $("echoes").hidden = true; $("echoes").replaceChildren()
+  who(v, ms ?? 0); poster(x.id); $("posterText").textContent = "Play"
+  scrollTo(0, 0)
+  const body = el("div"), tabs = el("div", { className: "tabs", role: "tablist" })
+  talk.body = body
+  for (const [id, name] of [["brief", "Brief"], ["script", "Transcript"]]) { const b = el("button", { role: "tab", textContent: name, onclick: () => tab(id) }); b.dataset.tab = id; tabs.append(b) }
+  $("side").replaceChildren(el("article", { className: "talk" }, el("h2", { textContent: x.title }), tabs, body))
+  const mine = talk
+  try { [mine.script, mine.page] = await Promise.all([script(v), x.briefed ? get("brief", { n: v }) : null]) } catch { return toast("That video didn't load. Go back and try again.") }
+  if (talk !== mine) return
+  if (mine.page) { takes = clips(mine.page.takes); at = takes.length ? 0 : -1 }
+  controls()
+  if (w != null || ms != null) { await tab("script"); const s = mine.script, k = w != null ? w - s.first : Math.max(0, s.at.findIndex(a => a >= ms)); mark(k, true); ms != null ? jump(k) : echo(k) }
+  else { tab(x.briefed ? "brief" : "script"); echo(Math.min(60, mine.script.at.length - 1)); if (takes.length) { $("posterText").textContent = "Play the good parts"; decks.warm() } }
+}
+function tab(id) {
+  const x = shelf.videos[talk.v]
+  talk.tab = id; talk.words = null
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === id))
+  id === "brief" ? briefTab(x) : scriptTab(x)
+}
+function briefTab(x) {
+  if (!talk.page) {
+    const b = el("button", { className: "btn go", textContent: "Write a brief", onclick: async () => { b.disabled = true; if (await tell("write", { id: x.id })) poll(); else b.disabled = false } })
+    return talk.body.replaceChildren(el("p", { className: "none", textContent: shelf.writers.length ? "No brief yet. It takes about half a minute." : "Briefs need Claude Code or Codex on this Mac, signed in." }), el("div", { className: "good" }, shelf.writers.length ? b : null))
+  }
+  const { brief, takes: parts } = talk.page, ok = brief.points.filter(p => p.verified).length
+  const start = brief.startAt != null && brief.verdict !== "skip" ? el("button", { className: "link", textContent: `Start at ${clock(brief.startAt * 1000)}`, title: brief.startReason, onclick: () => jumpTo(brief.startAt * 1000) }) : null
+  talk.body.replaceChildren(
+    el("div", { className: "good" }, el("span", { className: `call ${x.verdict}`, textContent: { watch: "Worth watching in full", skim: `Worth ${x.minutes} minutes`, skip: "Skip it, the good parts are enough" }[x.verdict] ?? "" }), start),
+    el("p", { className: "gist", textContent: brief.gist }), el("p", { className: "body", textContent: brief.summary }),
+    parts.length ? el("div", { className: "good" }, el("button", { className: "btn go", id: "goodBtn", onclick: () => { decks.wanted && !decks.deck.clip?.free ? decks.stop() : decks.go(at >= 0 && decks.deck.clip === takes[at] ? at : 0) } }), el("span", { textContent: `${clock(parts.reduce((n, t) => n + span(t)[1] - span(t)[0], 0))} of ${clock(x.ms)}` })) : null,
+    ...brief.points.map((p, i) => { const b = el("button", { className: "moment", onclick: () => decks.go(i) }, el("span", { className: "num", textContent: clock(p.seconds * 1000) }), el("div", {}, el("h3", { textContent: p.title }), el("p", { textContent: p.detail }), p.verified && p.quote ? el("q", { textContent: p.quote }) : null)); b.dataset.take = i; return b }),
+    ...(brief.caveats.length ? [el("h3", { textContent: "Keep in mind", style: "font-weight:650;margin:22px 0 4px" }), ...brief.caveats.map(c => el("p", { className: "body", style: "margin-bottom:4px", textContent: c }))] : []),
+    el("div", { className: "foot" }, el("span", { textContent: `${brief.audience} Written by ${brief.agent}; ${ok} of ${brief.points.length} quotes match the captions word for word.` })),
+    tools(x))
+  good()
+}
+function tools(x) {
+  const box = el("div", { className: "foot" }, el("button", { className: "link", textContent: "Watch on YouTube", onclick: () => tell("open", { text: `https://www.youtube.com/watch?v=${x.id}` }) }))
+  if (x.mine) {
+    if (talk.page && shelf.writers.length) box.append(el("button", { className: "link", textContent: "Write it again", onclick: async () => { if (await tell("write", { id: x.id })) poll() } }))
+    let sure = false
+    const b = el("button", { className: "link", textContent: "Remove from library", onclick: async () => { if (!sure) { sure = true; b.textContent = "Remove it and its brief?"; return } if (await tell("remove", { id: x.id })) { await reload(); go("library") } } })
+    box.append(b)
+  }
+  return box
+}
+function good() { const b = $("goodBtn"); if (b) b.innerHTML = decks.wanted && !decks.deck.clip?.free ? `${PAUSE}Pause` : `${PLAY}Play the good parts` }
+function scriptTab(x) {
+  const s = talk.script, page = el("div", { className: "script" })
+  talk.words = []; talk.now = -1
+  let p = null, run = 0, chapter = 0
+  s.text.forEach((text, k) => {
+    while (chapter < x.chapters.length && s.at[k] >= x.chapters[chapter].at) { page.append(el("h3", { textContent: x.chapters[chapter++].title })); p = null }
+    if (!p || s.flags[k] & 2 || (run > 70 && /[.?!]"?$/.test(s.text[k - 1])) || run > 160) { p = el("p"); page.append(p); run = 0 }
+    if (run && !(s.flags[k] & 1)) p.append(" ")
+    const n = el("span", { textContent: text }); n.k = k
+    p.append(n); talk.words.push(n); run++
+  })
+  page.onclick = e => { if (e.target.k != null) jump(e.target.k) }
+  talk.body.replaceChildren(page, tools(x))
+}
+/* Plays on from a word, until stopped. */
+function jump(k) {
+  const s = talk.script
+  mark(k, false)
+  $("line").hidden = true
+  decks.play({ id: shelf.videos[talk.v].id, v: talk.v, from: Math.max(0, s.at[k] - 80), free: true })
+  echo(k)
+}
+function jumpTo(ms) { const k = talk.script.at.findIndex(a => a >= ms); tab("script"); mark(Math.max(0, k), true); jump(Math.max(0, k)) }
+function mark(k, scroll) {
+  const words = talk?.words
+  if (!words?.[k] || k === talk.now) return
+  words[talk.now]?.classList.remove("now")
+  words[talk.now = k].classList.add("now")
+  const r = words[k].getBoundingClientRect()
+  if (scroll === true || (scroll === "follow" && r.top > innerHeight * .75 && r.top < innerHeight * 1.3)) scrollTo({ top: scrollY + r.top - innerHeight * .35, behavior: scroll === true || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+}
+function follow(t) {
+  if (decks.deck.clip?.id !== shelf.videos[talk.v].id) return
+  const a = talk.script.at
+  let lo = 0, hi = a.length
+  while (hi - lo > 1) { const m = lo + hi >> 1; a[m] <= t ? lo = m : hi = m }
+  mark(lo, "follow")
+  if (Math.abs(lo - (talk.echo ?? 0)) > 60) echo(lo)
+}
+async function echo(k) {
+  const mine = talk
+  mine.echo = k
+  const found = await get("echo", { n: mine.script.first + k }).catch(() => null)
+  if (talk !== mine || !found || mine.echo !== k) return
+  $("echoes").hidden = !found.takes.length
+  $("echoes").replaceChildren(...(found.takes.length ? [el("h3", { textContent: "Someone else on this" })] : []), ...found.takes.slice(0, 3).map(t =>
+    el("div", {}, el("button", { className: "link", textContent: [t.before, t.text, t.after].filter(Boolean).join(" "), onclick: () => openTalk(t.v, null, t.line_from) }), el("small", { textContent: `${shelf.videos[t.v].title}, ${clock(t.line_from)}. Both say ${t.shared.slice(0, 3).join(", ")}.` }))))
+}
+function leave() {
+  const { kept } = talk
+  decks.stop(); talk = null; view = from
+  if (kept) { ({ takes, marks, at } = kept); frame(); draw(); controls(); if (at >= 0) show(at) }
+  else go("library")
+}
+
+/* ---------- Asking ---------- */
+function fit() { // long sentences shrink to fit; below a readable size they scroll
+  const q = $("q")
+  q.style.fontSize = ""
+  const full = parseFloat(getComputedStyle(q).fontSize)
+  if (q.scrollWidth > q.clientWidth) q.style.fontSize = Math.max(26, full * q.clientWidth / q.scrollWidth * .98) + "px"
+}
+const draw = () => view === "find" ? wall() : note()
+let pending = null, timer = 0
+async function ask(playIt) {
+  const q = $("q").value.trim()
+  fit()
+  pending?.abort(); pending = new AbortController()
+  decks.stop()
+  at = -1; open = null
+  remember()
+  try {
+    if (!q) { takes = []; marks = shelf.videos.map(() => []); $("tally").textContent = "" }
+    else if (view === "find") {
+      const r = await get("find", { q }, pending.signal)
+      takes = clips(r.takes); marks = r.marks
+      $("tally").replaceChildren(...(r.total ? ["Said ", el("b", { textContent: count(r.total, "time") }), " in ", el("b", { textContent: count(r.voices, "video") }), r.total > takes.length ? `. Playing the first ${takes.length}, every video taking turns.` : "."] : []))
+    } else {
+      const r = await get("say", { q, n: seed }, pending.signal)
+      takes = clips(r.takes)
+      const real = takes.filter(t => !t.missing), gone = takes.length - real.length
+      $("tally").replaceChildren(el("b", { textContent: count(real.length, "clip") }), ` from ${count(new Set(real.map(t => t.v)).size, "video")}.${gone ? ` Nobody says ${gone === 1 ? "one word" : gone + " words"}.` : ""}`)
+    }
+  } catch (e) { if (e.name !== "AbortError") toast("ytmd isn't answering. Give it a second, then try again."); return }
+  draw(); controls()
+  const n = decks.follow(-1, 1)
+  if (n >= 0) { show(n); if (playIt) decks.go(n) } else { $("line").textContent = ""; $("who").replaceChildren(); $("echoes").hidden = true; $("poster").hidden = true }
+  $("posterText").textContent = view === "say" ? "Say it" : takes.length > 1 ? `Play all ${takes.length}` : "Play"
+}
+function controls() {
+  const none = decks.follow(-1, 1) < 0
+  for (const id of ["prev", "next"]) $(id).disabled = none
+  $("play").disabled = none && view !== "talk"
+  $("shuffle").hidden = view !== "find" || none
+  $("share").hidden = view !== "say" || none
+  $("copy").hidden = none
+  document.querySelector(".cut").hidden = view !== "find"
+}
+function frame() {
+  $("library").hidden = view !== "library"
+  $("studio").hidden = view === "library"
+  $("asking").hidden = view === "talk"
+  $("back").hidden = view !== "talk"
+  document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === (view === "talk" ? from : view) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"))
+}
+const asked = { say: "", find: "" }
+function remember() { const q = $("q").value.trim(); asked[view] = q; history.replaceState(null, "", view === "library" ? "#" : `#${view}=${encodeURIComponent(q)}`) }
+function go(to, q) {
+  decks.stop(); talk = null; view = to; frame()
+  if (to === "library") { history.replaceState(null, "", "#"); return library() }
+  $("q").placeholder = to === "find" ? "a word or phrase" : "any sentence"
+  $("qLabel").textContent = to === "find" ? "Find a word or phrase" : "Type a sentence to have it spoken"
+  const list = to === "say" ? LINES : shelf.sparks
+  $("try").replaceChildren(...(shelf.videos.length ? list : []).map(s => el("button", { className: "link", textContent: s, onclick: () => { $("q").value = s; seed = 1; ask(true) } })))
+  $("q").value = q ?? (asked[to] || list[0] || "")
+  ask(false)
+  if (q == null && matchMedia("(pointer: fine)").matches) $("q").select()
+}
+
+/* ---------- Adding, and work in the background ---------- */
+function adder(on) { $("adder").hidden = !on; $("add").setAttribute("aria-expanded", on); if (on) $("links").focus() }
+$("add").onclick = () => adder($("adder").hidden)
+$("addForm").onsubmit = async e => { e.preventDefault(); if (await tell("add", { text: $("links").value })) { $("links").value = ""; adder(false); poll() } }
+let polling = 0, told = new Set()
+async function poll() {
+  clearTimeout(polling)
+  let jobs
+  try { jobs = await get("jobs") } catch { polling = setTimeout(poll, 2000); return }
+  const busy = jobs.filter(j => j.state === "working"), bad = jobs.filter(j => j.state === "failed" && !hushed.has(j.what + j.key + j.at))
+  const name = j => j.title || shelf.uploads.find(u => u.id === j.key)?.title || shelf.videos.find(v => v.id === j.key)?.title || { list: "Playlist", refresh: "Your channels" }[j.what] || "A video"
+  $("jobs").replaceChildren(...busy.slice(0, 4).map(j => el("p", {}, el("span", { className: "spin" }), el("span", {}, el("b", { textContent: name(j) }), ` ${j.note}`))),
+    ...(busy.length > 4 ? [el("p", { textContent: `and ${busy.length - 4} more` })] : []),
+    ...bad.slice(0, 3).map(j => el("p", {}, el("span", { className: "bad" }, el("b", { textContent: name(j) }), ` ${j.note}`), el("button", { className: "link", textContent: "Dismiss", onclick: () => { hushed.add(j.what + j.key + j.at); poll() } }))))
+  const done = jobs.filter(j => j.state === "done" && !told.has(j.what + j.key + j.at))
+  done.forEach(j => told.add(j.what + j.key + j.at))
+  if (done.length) await reload()
+  // A job file appears a moment after it's asked for.
+  if (busy.length || poll.left-- > 0) polling = setTimeout(poll, 1200)
+  if (busy.length) poll.left = 4
+}
+poll.left = 4
+const hushed = new Set()
+async function reload() {
+  const id = view === "talk" ? shelf.videos[talk.v].id : null, briefed = id && shelf.videos[talk.v].briefed
+  shelf = await get("library")
+  scripts.clear()
+  if (view === "library") library()
+  else if (id && !decks.wanted) { const v = shelf.videos.findIndex(x => x.id === id); if (v >= 0 && (!briefed || !shelf.videos[v].briefed)) openTalk(v) }
+}
+let toastTimer = 0
+function toast(text) { $("toast").textContent = text; $("toast").classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 5000) }
+async function clip(text, said) { try { await navigator.clipboard.writeText(text); toast(said) } catch { toast("Copying was blocked. Click the page, then try again.") } }
+
+$("q").oninput = () => { clearTimeout(timer); timer = setTimeout(() => { seed = 1; ask(false) }, 60) }
+$("q").onkeydown = e => { if (e.key === "Enter") { clearTimeout(timer); e.target.blur(); seed = 1; ask(true) } }
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => go(b.dataset.view))
+$("back").onclick = leave
+const playPause = () => view === "talk" && !decks.wanted && !decks.deck.clip && !takes.length ? jump(Math.max(0, talk.now ?? 0)) : decks.toggle()
+$("poster").onclick = $("play").onclick = playPause
+$("prev").onclick = () => decks.step(-1)
+$("next").onclick = () => decks.step(1)
+$("shuffle").onclick = () => { for (let i = takes.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [takes[i], takes[j]] = [takes[j], takes[i]] } draw(); decks.stop(); decks.go(0) }
+$("share").onclick = () => clip(SITE + "#" + packClips(takes, span), "Link copied. It plays for anyone.")
+$("copy").onclick = () => clip(takes.filter(t => !t.missing).map(t => view === "say" ? `- ${t.text}: https://youtu.be/${t.id}?t=${t.from / 1000 | 0}` : `- ${[t.before, `**${t.text}**`, t.after].filter(Boolean).join(" ")} (${shelf.videos[t.v].title}, https://youtu.be/${t.id}?t=${t.line_from / 1000 | 0})`).join("\n"), "Copied, with a link to every moment.")
+const cuts = () => document.querySelectorAll("[data-cut]").forEach(b => b.setAttribute("aria-pressed", b.dataset.cut === cut))
+document.querySelectorAll("[data-cut]").forEach(b => b.onclick = () => { cut = b.dataset.cut; cuts(); const on = decks.wanted; decks.stop(); decks.respan(); on && at >= 0 ? decks.go(at) : decks.warm() })
+cuts()
+addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (!$("adder").hidden) return adder(false); if (view === "talk") return leave() }
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, select")) return
+  if (e.key === "/") { e.preventDefault(); if (view === "library" || view === "talk") go("find"); scrollTo(0, 0); $("q").select() }
+  else if (view === "library") return
+  else if (e.key === " " && !e.target.closest("button, summary")) { e.preventDefault(); playPause() }
+  else if (e.key === "ArrowRight") decks.step(1)
+  else if (e.key === "ArrowLeft") decks.step(-1)
+})
+addEventListener("resize", () => { if (view !== "library") fit(); paint() })
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint)
+/* Coming back to the window picks up anything saved elsewhere, and looks at the channels every few hours. */
+addEventListener("focus", () => { if (shelf && view === "library") reload().catch(() => {}) })
+;(async () => {
+  for (let n = 0; ; n++) { // the window can open a moment before the server does
+    try { shelf = await get("library"); break } catch { if (n > 20) return toast("ytmd couldn't read your library. Quit and open it again.") }
+    await new Promise(ok => setTimeout(ok, 250))
+  }
+  marks = shelf.videos.map(() => [])
+  let m = null
+  try { m = decodeURIComponent(location.hash).match(/^#(find|say)=(.*)$/s) } catch {}
+  m ? go(m[1], m[2]) : go("library")
+  const stale = shelf.channels.length && Date.now() / 1000 - shelf.checked > 4 * 3600
+  if (stale) await tell("refresh")
+  poll()
+})()
+</script>
+</body>
+</html>

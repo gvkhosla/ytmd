@@ -1,0 +1,196 @@
+namespace ytmd
+
+/// Three short talks, four words a second.
+fn shelf() -> Library {
+    let lib = Library.new()
+    talk(mut lib, "a", "I think taste is the one-pager of AI. We ship it. [laughter]")
+    talk(mut lib, "b", "She thinks shipping is hard. >> It's the future of robots, and taste matters.")
+    talk(mut lib, "c", "Nobody ships the future of pasta.")
+    lib
+}
+
+fn talk(mut lib: Library, id: str, text: str) {
+    let first = lib.words.len()
+    let turn = false
+    let at: u32 = 0
+    for w in text.split(" ") {
+        lib.hear(w, at, at + 250, mut turn)
+        at += 250
+    }
+    lib.finish(Video { id: id.clone(), title: id.clone(), channel: "test", ms: at, exact: true, first, end: first, chapters: [], dir: "", saved: "", brief: .None })
+}
+
+fn said(lib: Library, q: str) -> Vec<str> { [lib.phrase(h.at.to_u64(), (h.at + h.len).to_u64()) for h in lib.find(q)] }
+
+test "a word finds its inflections, and quotes switch that off" {
+    let lib = shelf()
+    assert said(lib, "ship") == ["ship", "shipping", "ships"]
+    assert said(lib, "shipping") == ["ship", "shipping", "ships"]
+    assert said(lib, "\"ship\"") == ["ship"]
+}
+
+test "phrases, wildcards and alternatives" {
+    let lib = shelf()
+    assert said(lib, "the future of") == ["the future of", "the future of"]
+    assert said(lib, "the future of *") == ["the future of robots,", "the future of pasta."]
+    assert said(lib, "pasta | taste") == ["taste", "taste", "pasta."]
+    assert said(lib, "one pager") == ["one-pager"]
+    assert said(lib, "ONE-PAGER") == ["one-pager"]
+}
+
+test "an unfinished word completes and an unknown one finds nothing" {
+    let lib = shelf()
+    assert said(lib, "robo") == ["robots,"]
+    assert said(lib, "zebra").len() == 0
+    assert said(lib, "").len() == 0
+    assert said(lib, "* *").len() == 0
+}
+
+test "a phrase never runs from one video into the next" {
+    let lib = shelf()
+    assert said(lib, "laughter she").len() == 0
+    assert said(lib, "matters nobody").len() == 0
+}
+
+test "a sentence stops at punctuation and at a new speaker" {
+    let lib = shelf()
+    let s = lib.sentence(lib.find("future")[0], 60_000)
+    assert lib.phrase(s.at.to_u64(), (s.at + s.len).to_u64()) == "It's the future of robots, and taste matters."
+}
+
+test "saying a sentence uses the longest real pieces and names what's missing" {
+    let lib = shelf()
+    let out: Vec<str> = []
+    for p in lib.say("nobody ships taste, zebra", 1) {
+        match p {
+            .Clip(h) => out.push(lib.phrase(h.at.to_u64(), (h.at + h.len).to_u64()))
+            .Missing(text) => out.push("?$text")
+        }
+    }
+    assert out[0] == "Nobody ships"
+    assert out[2] == "?zebra"
+}
+
+test "json3 captions keep a time for every word" {
+    let lib = Library.new()
+    let raw = r#"{"events":[{"tStartMs":0,"dDurationMs":9000,"id":1},{"tStartMs":1000,"dDurationMs":2000,"segs":[{"utf8":"So,"},{"utf8":" we're","tOffsetMs":320},{"utf8":" here","tOffsetMs":520}]},{"tStartMs":2310,"dDurationMs":10,"segs":[{"utf8":"\n"}]}]}"#
+    assert lib.hear_json3(raw)?
+    let times = [w.at for w in lib.words]
+    assert times == [1000, 1320, 1520]
+    assert lib.phrase(0, 3) == "So, we're here"
+}
+
+test "every video gets a turn before anyone gets a second" {
+    let lib = shelf()
+    let turns = [lib.video_of(h.at.to_u64()) for h in lib.in_turn(lib.find("the | taste"), 4)]
+    assert turns == [0, 1, 2, 0]
+}
+
+/// Whatever is asked, `say` accounts for every word in order and `find` stays inside one video.
+test "any sentence is fully covered" (seed: u64, mut random: std.Tape) {
+    let lib = shelf()
+    let pool: Vec<str> = ["taste", "the", "future", "of", "ship", "zebra", "is", "robots", "I", "nobody", "*", "one-pager", "...", "é"]
+    let asked = ""
+    for _ in 0..random.pick(12) { asked.push("${pool[random.pick(pool.len())]} ") }
+    let spoken: Vec<str> = []
+    for p in lib.say(asked, seed) {
+        match p {
+            .Missing(text) => spoken.push(fold(text))
+            .Clip(h) => for i in h.at.to_u64()..(h.at + h.len).to_u64() { spoken.push(fold(lib.word(i))) }
+        }
+    }
+    let wanted: Vec<str> = []
+    for w in asked.replace("-", " ").split(" ") { if fold(w).len() > 0 { wanted.push(fold(w)) } }
+    assert spoken == wanted
+    for h in lib.find(asked) { assert lib.video_of(h.at.to_u64()) == lib.video_of((h.at + h.len - 1).to_u64()) }
+}
+
+test "the server answers localhost only and survives bad input" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Process.Test, Studio.App(Desk { home: Home { dir: "/y" }, more: [], me: "ytmd", writers: [], stamp: 0, lib: shelf() }) } {
+        assert http.call(.Get, "/api/find?q=taste", "Host: evil.example").status == 403
+        assert http.call(.Get, "/api/find?q=taste", "Host: localhost:4747").status == 200
+        assert http.call(.Get, "/api/script?n=99999999999999999999999", "Host: localhost").status == 200
+        assert http.call(.Get, "/api/script?n=3", "Host: localhost").status == 404
+        assert http.call(.Get, "/api/echo?n=900000", "Host: localhost").status == 404
+        assert http.call(.Get, "/api/say?q=%zz", "Host: localhost").status == 400
+        assert http.call(.Get, "/api/say?q=%FF%E2%98&n=18446744073709551615", "Host: localhost").status == 200
+        assert http.call(.Get, "/nope", "Host: localhost").status == 404
+    }
+}
+
+test "pasted links are recognised, and nothing else gets through" {
+    assert parse_link("https://www.youtube.com/watch?v=aircAruvnKk&t=30s") == .Video("aircAruvnKk")
+    assert parse_link("https://youtu.be/aircAruvnKk?si=x") == .Video("aircAruvnKk")
+    assert parse_link(" https://m.youtube.com/shorts/aircAruvnKk ") == .Video("aircAruvnKk")
+    assert parse_link("aircAruvnKk") == .Video("aircAruvnKk")
+    assert parse_link("https://www.youtube.com/watch?list=PL123&v=aircAruvnKk") == .Video("aircAruvnKk")
+    assert parse_link("https://www.youtube.com/playlist?list=PLabc-123") == .List("PLabc-123")
+    assert parse_link("@3blue1brown") == .Channel("@3blue1brown")
+    assert parse_link("https://www.youtube.com/@AndrejKarpathy/videos") == .Channel("@AndrejKarpathy")
+    assert parse_link("https://www.youtube.com/channel/UCYO_jab_esuFRV4b17AJtAw") == .Channel("channel/UCYO_jab_esuFRV4b17AJtAw")
+    for bad in ["", "hello", "--exec=rm", "https://evil.com/watch?v=aircAruvnKk", "https://youtube.com.evil.com/@x", "@a;rm -rf", "https://www.youtube.com/", "@", "https://www.youtube.com/@a/../../x y"] {
+        let got = parse_link(bad)
+        assert got == .Unknown || got == .Channel("@a")
+    }
+}
+
+test "times are read however a model writes them" {
+    assert seconds_of("4:05") == .Some(245.0)
+    assert seconds_of("[1:02:03]") == .Some(3723.0)
+    assert seconds_of("1:15-2:00") == .Some(75.0)
+    assert seconds_of("12 min") == .Some(12.0)
+    assert seconds_of("soon") is .None
+    assert clock(3723.4) == "1:02:03" && clock(65.0) == "1:05"
+}
+
+test "a quote only counts when every word is there" {
+    let lib = shelf()
+    assert lib.find_quote(0, "taste is the one-pager", 0) is .Some(_)
+    assert lib.find_quote(0, "Taste is: the ONE pager!", 0) is .Some(_)
+    assert lib.find_quote(0, "taste is [not] the one-pager", 0) is .None
+    assert lib.find_quote(0, "taste is", 0) is .None
+    // The words are in the library, but in another video.
+    assert lib.find_quote(1, "taste is the one-pager", 0) is .None
+}
+
+test "a reply is checked before it becomes a brief" {
+    let lib = shelf()
+    let reply = """
+        Sure! {"summary":"S.","gist":"G","verdict":"Watch it","minutes":1e30,"audience":"A","caveats":["", "c"],
+        "points":[{"at":"0:03","title":"Second","detail":"d","quote":"we never said this"},{"at":"0:00","title":"First","detail":"d","quote":"I think taste is"}],
+        "start_at":{"at":"99:00","reason":"r"}} Hope that helps
+        """
+    let b = read_reply(lib, 0, reply, .None, "Test", "now")?
+    assert b.points[0].title == "First" && b.points[0].verified
+    assert !b.points[1].verified
+    assert b.verdict == "watch" && b.minutes == 1
+    assert b.start_at == .Some(3.0)
+    assert b.caveats == ["c"]
+    assert (try read_reply(lib, 0, "no json here", .None, "Test", "now")) is .Err(_)
+    // What's written can be read back, by this app and by ytmd for Mac.
+    let again = read_brief(std.json.encode(b))
+    assert again is .Some(x) && x == b
+}
+
+test "SQL can't be escaped from" {
+    let cues: Vec<Cue> = [Cue { start: 0.0, end: 1.0, text: "it's '); DROP TABLE videos;--" }]
+    let sql = insert_sql("aircAruvnKk", "a'b\"c", "", "", 1, "", false, "en", "now", "{}", "", cues)
+    assert !sql.contains("DROP") && !sql.contains("a'b")
+}
+
+test "writers get no tools" {
+    let claude = std.text.join(writer_args("claude"), " ")
+    assert claude.contains("--tools  ") && claude.contains("--strict-mcp-config")
+    let codex = std.text.join(writer_args("codex"), " ")
+    assert codex.contains("--sandbox read-only") && codex.contains("features.shell_tool=false") && codex.contains("features.unified_exec=false")
+    assert std.text.join(writer_args("pi"), " ").contains("--no-tools")
+}
+
+test "changes need ytmd's own header" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Process.Test, Studio.App(Desk { home: Home { dir: "/y" }, more: [], me: "ytmd", writers: [], stamp: 0, lib: shelf() }) } {
+        assert http.call(.Post, "/api/remove", "Host: localhost", "{\"id\":\"aircAruvnKk\"}").status == 403
+        assert http.call(.Post, "/api/open", "Host: localhost\r\nx-ytmd: 1", "{\"text\":\"file:///etc/passwd\"}").status == 400
+        assert http.call(.Post, "/api/add", "Host: localhost\r\nx-ytmd: 1", "{\"text\":\"https://evil.com\"}").status == 400
+        assert http.call(.Post, "/api/settings", "Host: localhost\r\nx-ytmd: 1", "nope").status == 400
+    }
+}

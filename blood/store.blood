@@ -1,0 +1,80 @@
+namespace ytmd
+
+pub struct Unreadable {
+    path: str
+    why: str
+}
+
+priv fn column(rows: bsqlite.RowSet, row: u64, col: u64) -> str {
+    match rows.cell(row, col) {
+        .Some(value) => value.as_str() ?? ""
+        .None => ""
+    }
+}
+
+/// Adds every video saved in the ytmd library in the folder `dir`, with its brief. Videos already added are skipped.
+/// A folder without a library is an empty one.
+pub fn Library.add_ytmd(mut lib: Library, dir: str) needs { std.sys.Fs } fails { Unreadable } {
+    let path = "$dir/ytmd.db"
+    if !(std.sys.Fs.exists(path) ?? false) { return }
+    let db = try { bsqlite.Database.open(path)? } catch { e => fail Unreadable { path: path.clone(), why: "$e" } }
+    defer bsqlite.Database.close(move db)
+    let sql = "SELECT id, title, channel, duration_s, caption_format, raw_captions, cues_json, chapters_json, ingested_at FROM videos ORDER BY ingested_at"
+    let rows = try { db.query(sql)? } catch { e => fail Unreadable { path: path.clone(), why: "$e" } }
+    for r in 0..rows.len() {
+        let id = column(rows, r, 0)
+        if lib.videos.any({ v => v.id == id }) { continue }
+        let secs = match rows.cell(r, 3) {
+            .Some(value) => value.as_i64() ?? 0
+            .None => 0
+        }
+        let first = lib.words.len()
+        let raw = column(rows, r, 5)
+        let exact = false
+        if column(rows, r, 4) == "json3" && raw.len() > 0 { exact = lib.hear_json3(raw) ?? false }
+        if lib.words.len() == first { lib.hear_cues(column(rows, r, 6)) ?? () }
+        if lib.words.len() == first { continue }
+        lib.finish(Video {
+            id: id.clone()
+            title: column(rows, r, 1)
+            channel: column(rows, r, 2)
+            ms: std.num.max(secs, 0).to_u32() * 1000
+            exact
+            first
+            end: first
+            chapters: chapters(column(rows, r, 7)) ?? []
+            brief: read_brief(read_file("$dir/briefs/$id.json"))
+            dir: dir.clone()
+            saved: column(rows, r, 8)
+        })
+    }
+}
+
+priv fn chapters(raw: str) -> Vec<Chapter> fails { std.json.Bad } {
+    let out = []
+    if raw.len() == 0 { return out }
+    let list = std.json.Cursor.new(raw)
+    while list.next_elem()? is .Some(c) {
+        out.push(Chapter { at: (c.f64_or("start", 0.0)? * 1000.0).to_u32(), title: c.str_or("title", "")? })
+    }
+    out
+}
+
+/// A saved video's passages, in order.
+pub fn passages_in(home: Home, id: str) -> Vec<Cue> needs { std.sys.Fs } fails { Unreadable } {
+    let path = home.db()
+    let db = try { bsqlite.Database.open(path)? } catch { e => fail Unreadable { path: path.clone(), why: "$e" } }
+    defer bsqlite.Database.close(move db)
+    let params: Vec<bsqlite.OwnedVal> = [bsqlite.OwnedVal.text(id)]
+    let rows = try { db.query_params("SELECT start, end, text FROM passages WHERE video_id = ? ORDER BY id", params)? } catch { e => fail Unreadable { path, why: "$e" } }
+    let out: Vec<Cue> = []
+    for r in 0..rows.len() { out.push(Cue { start: real(rows, r, 0), end: real(rows, r, 1), text: column(rows, r, 2) }) }
+    out
+}
+
+priv fn real(rows: bsqlite.RowSet, row: u64, col: u64) -> f64 {
+    match rows.cell(row, col) {
+        .Some(value) => value.as_f64() ?? (value.as_i64() ?? 0).to_f64()
+        .None => 0.0
+    }
+}

@@ -1,0 +1,122 @@
+namespace ytmd
+
+/// A word of the requested sentence nobody has said, or the clip that says some of it.
+pub enum Piece {
+    Missing { text: str }
+    Clip(Hit)
+}
+
+/// Covers `sentence` with as few clips as it can, each the longest run of words someone really said.
+/// Among equal clips it prefers one that's cleanly paced and by someone who hasn't just spoken; `seed` picks between the rest.
+pub fn Library.say(lib: Library, sentence: str, seed: u64) -> Vec<Piece> {
+    let shown: Vec<str> = []
+    let asked: Vec<Option<u32>> = []
+    for raw in sentence.replace("-", " ").replace("/", " ").replace("\n", " ").split(" ") {
+        let term = fold(raw)
+        if term.len() == 0 { continue }
+        shown.push(raw.clone())
+        asked.push(lib.word_for(term))
+    }
+    let out: Vec<Piece> = []
+    let dice = seed * 2_654_435_761 + 1
+    let last_video = std.u64.MAX
+    let i: u64 = 0
+    while i < asked.len() {
+        let runs = lib.runs_from(asked, i)
+        if runs.len() == 0 {
+            out.push(.Missing(shown[i].clone()))
+            i += 1
+            continue
+        }
+        let best = runs[0]
+        let best_score: i64 = std.i64.MIN
+        // Common words have thousands of takes; a sample is plenty.
+        let step = std.num.max(runs.len() / 400, 1)
+        let k = dice % step
+        while k < runs.len() {
+            dice = (dice * 48_271 + 11) % 2_147_483_647
+            let run = runs[k]
+            let v = lib.video_of(run.at.to_u64())
+            let score = lib.pace(run) + (dice % 400).to_i64()
+            if v == last_video { score -= 1500 }
+            if !lib.videos[v].exact { score -= 4000 }
+            if score > best_score {
+                best_score = score
+                best = run
+            }
+            k += step
+        }
+        last_video = lib.video_of(best.at.to_u64())
+        out.push(.Clip(best))
+        i += lib.spoken(best)
+    }
+    out
+}
+
+/// How many of a hit's words can be matched, leaving silent ones out.
+priv fn Library.spoken(lib: Library, run: Hit) -> u64 {
+    let n: u64 = 0
+    for i in run.at.to_u64()..(run.at + run.len).to_u64() {
+        if lib.words[i].term != SILENT { n += 1 }
+    }
+    n
+}
+
+/// All the longest runs that say `asked[from..]` from its first word on.
+priv fn Library.runs_from(lib: Library, asked: Vec<Option<u32>>, from: u64) -> Vec<Hit> {
+    let out: Vec<Hit> = []
+    let .Some(first) = asked[from] else { return out }
+    let longest: u64 = 0
+    for spot in lib.spots[first.to_u64()] {
+        let p = spot.to_u64()
+        let end = lib.videos[lib.video_of(p)].end
+        let q = p + 1
+        let n: u64 = 1
+        while from + n < asked.len() && q < end {
+            let term = lib.words[q].term
+            if term == SILENT { break }
+            let same = match asked[from + n] { .Some(want) => want == term, .None => false }
+            if !same { break }
+            q += 1
+            n += 1
+        }
+        if n > longest {
+            longest = n
+            out.clear()
+        }
+        if n == longest { out.push(Hit { at: spot, len: n.to_u32() }) }
+    }
+    out
+}
+
+/// Higher for clips that sound clean cut: a small gap on both sides, and not too rushed.
+priv fn Library.pace(lib: Library, run: Hit) -> i64 {
+    let a = run.at.to_u64()
+    let b = a + run.len.to_u64()
+    let score: i64 = 0
+    if b < lib.words.len() {
+        let long = lib.words[b].at.to_i64() - lib.words[a].at.to_i64()
+        let each = long / run.len.to_i64()
+        score += std.num.min(each, 550) * 3
+        if each > 1400 { score -= 900 }
+        // A sentence that ends here has silence after it.
+        if ends_sentence(lib.word(b - 1)) { score += 350 }
+    }
+    if a > 0 && ends_sentence(lib.word(a - 1)) { score += 250 }
+    score
+}
+
+const NUMBERS: [str; 21] = [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
+    "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+]
+
+/// The term a word is said as. Captions write some numbers as digits and some as words, so either finds the other.
+priv fn Library.word_for(lib: Library, term: str) -> Option<u32> {
+    if lib.terms.lookup_str(term) is .Some(id) { if lib.spots[id.to_u64()].len() > 0 { return .Some(id) } }
+    for i in 0..21u64 {
+        if NUMBERS[i] == term { return lib.terms.lookup_str("$i") }
+        if term == "$i" { return lib.terms.lookup_str(NUMBERS[i]) }
+    }
+    .None
+}
