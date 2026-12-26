@@ -1,5 +1,15 @@
 # Changelog
 
+## ytmd 1.0.0-beta.2 — unreleased
+
+- **One look everywhere.** The app, shared links and the website take their colours, type, weights and corners from one file, `blood/web/tokens.css`, and share their buttons, player, verdicts and times. The app now uses Inter and ytmd's own logo.
+- Verdicts read the same in the app as on the site: Watch, Skim, Skip.
+- Reels: clips someone put together, played back to back (`#reel=`). The Pi Roam plugin makes them.
+- Fixed: starting the good parts from the video's own button showed no caption or highlight for the first one.
+- "Someone else on this" needs three shared rarer words now, so it shows less and misses less.
+- **Security.** Other sites can no longer show ytmd in a frame. `--frame` names pages that may.
+- Shared links have the site's header, footer and theme switch.
+
 ## ytmd 1.0.0-beta.1 — 2026-12-25
 
 A new app, written in [Blood](https://blood-lang.org) (`blood/`). It installs beside ytmd for Mac 0.5.1 and shares its library.

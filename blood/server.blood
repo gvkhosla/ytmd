@@ -28,6 +28,12 @@ struct BriefPage { brief: Brief, takes: Vec<Take> }
 @derive(std.Json)
 struct Ask { text: str = "", id: str = "", on: bool = false }
 
+/// What answers on this port, so something else that starts ytmd can tell it's already here.
+@derive(std.Json)
+struct About { app: str, version: str, home: str }
+
+const VERSION: str = "1.0.0-beta.2"
+
 @derive(std.Json)
 struct Answer { ok: bool, why: str = "" }
 
@@ -142,6 +148,8 @@ pub struct Desk {
     more: Vec<str>
     /// This program's own path, to start jobs with.
     me: str
+    /// Pages that may show ytmd in a frame, as CSP sources; "" is none.
+    framers: str
     writers: Vec<str>
     stamp: i64
     lib: Library
@@ -161,12 +169,12 @@ priv fn stamp(home: Home, more: Vec<str>) -> i64 needs { std.sys.Fs } {
     sum
 }
 
-pub fn Desk.open(home: Home, more: Vec<str>, me: str, move writers: Vec<str>) -> Desk needs { std.sys.Fs } fails { Unreadable } {
+pub fn Desk.open(home: Home, more: Vec<str>, me: str, framers: str, move writers: Vec<str>) -> Desk needs { std.sys.Fs } fails { Unreadable } {
     let seen = stamp(home, more)
     let lib = Library.new()
     lib.add_ytmd(home.dir)?
     for m in more { lib.add_ytmd(m)? }
-    Desk { home: home.clone(), more: more.clone(), me: me.clone(), writers, stamp: seen, lib }
+    Desk { home: home.clone(), more: more.clone(), me: me.clone(), framers: framers.clone(), writers, stamp: seen, lib }
 }
 
 /// Loads again when something changed since. If that fails, what's in memory stays.
@@ -309,7 +317,7 @@ priv fn answer_echo(lib: Library, w: u64) -> http.Response {
     let takes: Vec<Take> = []
     for e in lib.echoes(from, to, 6) {
         // Below this the two only share a stray word.
-        if e.score < 2.2 { continue }
+        if e.score < 3.0 || e.shared.len() < 3 { continue }
         let line_end = (e.hit.at + e.hit.len).to_u64()
         takes.push(Take { shared: e.shared.clone(), to: lib.end_of(line_end - 1), ..lib.take(e.hit) })
     }
@@ -362,6 +370,12 @@ priv fn Desk.obey(desk: Desk, what: u32, ask: Ask) -> str needs { std.sys.Fs, st
     } catch { Trouble { why } => why }
 }
 
+/// Which pages may show ytmd in a frame: none unless named, or any site could lay it under buttons of its own and collect a
+/// click on "Remove".
+priv fn framing(framers: str) -> str {
+    if framers.len() > 0 { "frame-ancestors $framers" } else { "frame-ancestors 'none'" }
+}
+
 pub layer Studio.App(move desk: Desk): http.App needs { std.sys.Fs, std.sys.Process, std.sys.Clock } {
     let state: Shared<Mutex<Desk>> = Shared.new_mutex(move desk)
 
@@ -374,6 +388,7 @@ pub layer Studio.App(move desk: Desk): http.App needs { std.sys.Fs, std.sys.Proc
         b.add(.Get, "/api/echo", 6)?
         b.add(.Get, "/api/brief", 7)?
         b.add(.Get, "/api/jobs", 8)?
+        b.add(.Get, "/api/about", 9)?
         b.add(.Post, "/api/add", 10)?
         b.add(.Post, "/api/write", 11)?
         b.add(.Post, "/api/unfollow", 12)?
@@ -392,6 +407,7 @@ pub layer Studio.App(move desk: Desk): http.App needs { std.sys.Fs, std.sys.Proc
                 .with_content_type("text/html; charset=utf-8")
                 .with_header("cache-control", "no-cache")
                 .with_header("referrer-policy", "strict-origin-when-cross-origin")
+                .with_header("content-security-policy", Shared.with_mutex(state, { desk => framing(desk.framers) }))
         }
         if route >= 10 {
             // A page on another site can't send this header without asking first, and is never told yes.
@@ -419,6 +435,7 @@ pub layer Studio.App(move desk: Desk): http.App needs { std.sys.Fs, std.sys.Proc
                 5 => answer_script(desk.lib, n)
                 6 => answer_echo(desk.lib, n)
                 7 => answer_brief(desk.lib, n)
+                9 => http.Response.json(200, About { app: "ytmd", version: VERSION.clone(), home: desk.home.dir.clone() })
                 _ => http.Response.json(200, jobs(desk.home))
             }
         })

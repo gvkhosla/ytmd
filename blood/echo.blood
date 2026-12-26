@@ -25,8 +25,10 @@ pub fn Library.echoes(lib: Library, from: u64, to: u64, most: u64) -> Vec<Echo> 
         let term = lib.words[i].term
         if term == SILENT || lib.spread[term.to_u64()] < 2 { continue }
         let weight = lib.rarity(term)
-        // Words most people say carry no meaning here.
+        // Words most people say carry no meaning here, and neither do numbers and sound tags.
         if weight < 0.45 { continue }
+        let raw = lib.word(i)
+        if raw.starts_with("[") || raw.ends_with("]") || fold(raw).len() < 3 { continue }
         asked.insert(term, weight)
     }
     let scores = Vec.filled<f64>(lib.words.len() / PASSAGE + 1, 0.0)

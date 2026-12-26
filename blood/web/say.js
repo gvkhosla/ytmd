@@ -5,16 +5,16 @@ document.querySelectorAll(".sayit").forEach(root => {
   let clips = [], at = -1
   const span = c => [c.from, c.to]
   const note = el("div", { className: "note" }), status = el("p", { className: "say-status", role: "status" })
-  const button = el("button", { className: "say-play", type: "button" })
+  const button = el("button", { className: "start-play", type: "button" })
   const screen = el("div", { className: "screen" }, button)
   root.append(screen, el("div", {}, note, status))
   const decks = new Decks(screen, {
     clips: () => clips, at: () => at, span, sing() {},
     show(i) { at = i; note.querySelectorAll(".live").forEach(n => n.classList.remove("live")); note.children[i]?.classList.add("live") },
-    state(on) { button.classList.toggle("on", on); label(on) },
+    state(on) { label(on) },
     trouble(text) { status.textContent = text },
   })
-  const label = on => { button.innerHTML = on ? `<span class="vh">Pause</span>` : `<span>${PLAY}${decks.over ? "Again" : "Play"}</span>` }
+  const label = on => { button.innerHTML = on ? `<span class="vh">Pause</span>` : `<span class="button">${PLAY}${decks.over ? "Again" : "Play"}</span>` }
   button.onclick = () => { status.textContent = ""; decks.toggle() }
   const read = () => {
     decks.stop(); decks.over = false

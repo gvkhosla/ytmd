@@ -1,28 +1,63 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Said with ytmd</title>
-<meta name="description" content="A sentence cut together from clips of real talks.">
-<meta property="og:title" content="Press play. It’s cut from real talks.">
-<meta property="og:description" content="Someone typed a sentence, and ytmd had it said by people on YouTube.">
-<meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/social.png?v=1.0">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
-<link rel="stylesheet" href="../style.css?v=2.0">
-<link rel="stylesheet" href="../say.css?v=2.0">
-<script src="../theme.js?v=1.0"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
+  <script src="../theme.js?v=2.1"></script>
+  <title>Said with ytmd</title>
+  <meta name="description" content="A sentence cut together from clips of real talks.">
+  <link rel="canonical" href="https://gvkhosla.github.io/ytmd/say/">
+  <link rel="alternate" type="text/plain" title="Agent instructions" href="../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Said with ytmd">
+  <meta property="og:description" content="A sentence cut together from clips of real talks.">
+  <meta property="og:url" content="https://gvkhosla.github.io/ytmd/say/">
+  <meta property="og:image" content="https://gvkhosla.github.io/ytmd/assets/social.png?v=2.1">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Said with ytmd">
+  <meta name="twitter:description" content="A sentence cut together from clips of real talks.">
+  <meta name="twitter:image" content="https://gvkhosla.github.io/ytmd/assets/social.png?v=2.1">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="preload" href="../assets/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=2.1">
+  <script src="../app.js?v=2.1" defer></script>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="../say.css?v=2.1">
+  <script src="../say.js?v=2.1" defer></script>
 </head>
 <body>
-<header class="site-header wrap">
-  <a class="brand" href="../" aria-label="ytmd homepage"><img class="brand-light" src="../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
-</header>
-<main class="wrap">
-  <div class="sayit" data-hash></div>
-  <p class="actions"><a class="button" href="../">Make your own with ytmd</a></p>
-</main>
-<script src="../say.js?v=2.0"></script>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header wrap">
+    <a class="brand" href="../" aria-label="Homepage"><img class="brand-light" src="../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../#say">Say it</a>
+      <a class="nav-optional" href="../#library">Briefs</a>
+      <a class="nav-optional" href="../#agents">For agents</a>
+      <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      </button>
+    </nav>
+  </header>
+  <main id="main" class="wrap">
+    <h1 class="vh">A sentence said with ytmd</h1>
+    <div class="sayit"></div>
+    <p class="actions"><a class="button" href="../">Make your own with ytmd</a></p>
+  </main>
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../llms.txt">Agent guide</a>
+      <a href="../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
+  <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
 </body>
 </html>

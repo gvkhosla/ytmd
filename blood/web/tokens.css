@@ -1,0 +1,38 @@
+:root {
+  color-scheme: light dark;
+  /* Warm paper, ink, and the logo's forest green: one accent, for actions, timestamps and what's being said. */
+  --paper: light-dark(#f7f5f0, #141312);
+  --card: light-dark(#fffdf9, #1c1b19);
+  --ink: light-dark(#1c1b19, #f2efe9);
+  --muted: light-dark(#57534e, #b5afa6);
+  --faint: light-dark(#6b645e, #a39d95);
+  --green: light-dark(#2d5038, #8fc29e);
+  --green-hover: light-dark(#213c2a, #b1d8bb);
+  --on-green: light-dark(#ffffff, #0f2116);
+  --tint: light-dark(#e6ede7, #1f2e23);
+  --line: light-dark(rgb(28 27 25 / 10%), rgb(242 239 233 / 10%));
+  --line-strong: light-dark(rgb(28 27 25 / 18%), rgb(242 239 233 / 18%));
+  --stage: #0d0c0b;
+  --watch: var(--green);
+  --skim: light-dark(#8a5a12, #e0b26a);
+  --skip: light-dark(#6b6560, #a39d95);
+  /* Inter for the interface, Instrument Serif for titles and speech, mono for times and verdicts. */
+  --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --sans: InterVariable, system-ui, sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --text-xs: .75rem;
+  --text-s: .875rem;
+  --text-m: .9375rem;
+  --text-b: 1rem;
+  --text-l: 1.1875rem;
+  --serif-s: 1.25rem;
+  --serif-m: 1.75rem;
+  --serif-l: clamp(2.25rem, 4.4vw, 3rem);
+  --serif-xl: clamp(3rem, 7.4vw, 5.75rem);
+  /* Three weights: 400 to read, 500 to press, 600 to name. Three corners: words, panels, pills. */
+  --radius-s: 4px;
+  --radius: 12px;
+  --radius-pill: 999px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

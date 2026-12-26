@@ -6,196 +6,31 @@
 <title>ytmd</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 32'%3E%3Cpath d='M10 2h8l-8 20H2zM20 10h8l-8 20h-8z' fill='%232d5038'/%3E%3C/svg%3E">
 <style>
+@font-face { font-family: InterVariable; font-weight: 100 900; src: url(data:font/woff2;base64,@@INTER@@) format("woff2"); }
 @font-face { font-family: "Instrument Serif"; src: url(data:font/woff2;base64,@@SERIF@@) format("woff2"); }
 @font-face { font-family: "Instrument Serif"; font-style: italic; src: url(data:font/woff2;base64,@@ITALIC@@) format("woff2"); }
-:root {
-  color-scheme: light dark;
-  --paper: light-dark(#f7f5f0, #141312); --card: light-dark(#fffdf9, #1c1b19); --ink: light-dark(#1c1b19, #f2efe9);
-  --muted: light-dark(#57534e, #b5afa6); --faint: light-dark(#6b645e, #a39d95);
-  --green: light-dark(#2d5038, #8fc29e); --deep: light-dark(#213c2a, #b1d8bb); --on-green: light-dark(#fff, #0f2116);
-  --tint: light-dark(#e0eae2, #24382a); --tape: light-dark(#c9d8cd, #2b4132); --off: light-dark(#e6e2da, #262421);
-  --line: light-dark(rgb(28 27 25/12%), rgb(242 239 233/12%)); --skim: light-dark(#8a5a12, #e0b26a);
-  --serif: "Instrument Serif", Georgia, serif; --ease: cubic-bezier(.16, 1, .3, 1);
-}
-* { box-sizing: border-box; margin: 0; }
-[hidden] { display: none !important; }
-html { scrollbar-color: var(--tape) transparent; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
-body { background: var(--paper); color: var(--ink); font: 15px/1.55 system-ui, sans-serif; min-height: 100dvh; caret-color: var(--green); }
-::selection { background: var(--tint); }
-button, input, textarea, select { font: inherit; color: inherit; background: none; border: 0; padding: 0; border-radius: 0; }
-button { cursor: pointer; touch-action: manipulation; text-align: left; }
-:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 4px; }
-h1, h2, h3 { font-weight: 400; text-wrap: balance; }
-.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.num { font-variant-numeric: tabular-nums; }
-.link { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
-.link:hover { color: var(--green); text-decoration-color: currentColor; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 40px; padding: 0 18px; border-radius: 99px; font-weight: 600; background: var(--off); transition: scale .15s; }
-.btn:hover { background: var(--tint); }
-.btn:active { scale: .97; }
-.btn.go { background: var(--green); color: var(--on-green); }
-.btn.go:hover { background: var(--deep); }
-.btn:disabled { opacity: .45; pointer-events: none; }
-
-header { display: flex; align-items: center; gap: 26px; padding: 14px 32px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 5; }
-header .mark { color: var(--green); margin-right: 6px; display: flex; align-items: center; gap: 9px; font: 400 25px/1 var(--serif); }
-header .mark b { font-weight: 400; color: var(--ink); }
-nav { display: flex; gap: 22px; margin-right: auto; }
-nav button { padding: 8px 0; font-weight: 550; color: var(--muted); }
-nav button[aria-current] { color: var(--ink); box-shadow: inset 0 -2px var(--green); }
-.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 32px 64px; }
-
-#adder { background: var(--card); border-bottom: 1px solid var(--line); }
-#adder form { max-width: 1320px; margin: 0 auto; padding: 18px 32px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.field { flex: 1; min-width: 240px; height: 44px; padding: 0 16px; border-radius: 99px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
-.field::placeholder, #q::placeholder { color: var(--faint); opacity: 1; }
-#jobs { max-width: 1320px; margin: 0 auto; padding: 0 32px; }
-#jobs p { display: flex; gap: 10px; align-items: baseline; padding: 10px 0 0; color: var(--muted); }
-#jobs p b { color: var(--ink); font-weight: 600; }
-#jobs .bad { color: var(--skim); }
-.spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--tape); border-top-color: var(--green); animation: turn .8s linear infinite; flex: none; }
-@keyframes turn { to { rotate: 1turn; } }
-
-/* Library */
-.lib h2 { font: 400 30px/1.15 var(--serif); margin: 26px 0 4px; }
-.lib .row2 { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 6px; }
-.lib .row2 .field { flex: 0 1 260px; margin-left: auto; height: 38px; }
-.vid { display: grid; grid-template-columns: 168px 1fr auto; gap: 20px; width: 100%; padding: 15px 0; border-top: 1px solid var(--line); align-items: center; }
-.vid img { width: 168px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; display: block; background: var(--off); }
-.vid h3 { font-size: 16px; font-weight: 600; line-height: 1.35; }
-.vid:hover h3 { color: var(--green); }
-.vid .gist { font: 400 20px/1.25 var(--serif); margin-top: 4px; max-width: 62ch; text-wrap: pretty; }
-.vid small { display: block; font-size: 13.500px; color: var(--muted); margin-top: 5px; }
-.call { font-weight: 650; color: var(--green); white-space: nowrap; }
-.call.skim { color: var(--skim); } .call.skip { color: var(--faint); }
-.new { display: grid; grid-template-columns: 1fr auto; gap: 18px; padding: 11px 0; border-top: 1px solid var(--line); align-items: center; }
-.new small { color: var(--muted); font-size: 13.500px; }
-.set { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; gap: 10px 26px; flex-wrap: wrap; align-items: center; color: var(--muted); }
-.set select { padding: 6px 10px; border-radius: 8px; background: var(--off); color: var(--ink); }
-.set label { display: flex; gap: 8px; align-items: center; }
-.set input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
-.hello { max-width: 720px; padding: 6vh 0 0; }
-.hello h1 { font: 400 clamp(3rem, 7vw, 5.250rem)/1 var(--serif); letter-spacing: -.015em; }
-.hello p { font-size: 18px; color: var(--muted); margin: 20px 0 26px; max-width: 56ch; text-wrap: pretty; }
-.hello .btn { margin: 0 8px 10px 0; }
-
-/* Search and sentences */
-.ask { display: flex; align-items: center; box-shadow: inset 0 -1.500px var(--line); transition: box-shadow .2s; }
-.ask:focus-within { box-shadow: inset 0 -2px var(--green); }
-#q { flex: 1; min-width: 0; width: 100%; height: clamp(3.400rem, 7vw, 5.750rem); font: 400 clamp(2.250rem, 5.400vw, 4.500rem)/1.2 var(--serif); letter-spacing: -.01em; outline: 0; }
-.sum { display: flex; gap: 4px 20px; flex-wrap: wrap; align-items: center; margin: 10px 0 2px; min-height: 32px; }
-.sum p { margin-right: auto; color: var(--muted); }
-.sum p b { color: var(--ink); font-weight: 650; }
-.sum button { font-weight: 550; padding: 5px 0; }
-.try { display: flex; gap: 2px 20px; flex-wrap: wrap; height: 30px; overflow: hidden; color: var(--muted); }
-.try button { height: 30px; }
-
-.two { display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; gap: 36px; padding-top: 18px; align-items: start; }
-.two > * { min-width: 0; }
-.stage { position: sticky; top: 82px; }
-.screen { position: relative; aspect-ratio: 16/9; background: #0d0c0b; overflow: hidden; border-radius: 10px; }
-.deck { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-.deck.on { opacity: 1; }
-.deck iframe { width: 100%; height: 100%; border: 0; display: block; }
-#poster { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; background: #0d0c0b center/cover; }
-#poster span { display: flex; align-items: center; gap: 11px; min-height: 52px; padding: 0 26px 0 22px; border-radius: 99px; background: #2d5038; color: #fff; font-weight: 650; font-size: 17px; transition: scale .25s var(--ease); }
-#poster:hover span { scale: 1.04; }
-.bar { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
-.key { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--off); }
-.key:hover { background: var(--tint); }
-.key:disabled { opacity: .4; pointer-events: none; }
-.cut { display: flex; margin-left: auto; background: var(--off); border-radius: 99px; padding: 3px; }
-.cut button { height: 36px; padding: 0 13px; border-radius: 99px; color: var(--muted); font-weight: 550; }
-.cut button[aria-pressed=true] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0/14%); }
-#who { margin-top: 15px; color: var(--muted); display: flex; gap: 2px 14px; flex-wrap: wrap; }
-#who b { color: var(--ink); font-weight: 650; }
-#line { margin-top: 10px; font: 400 clamp(1.450rem, 2.200vw, 1.900rem)/1.24 var(--serif); text-wrap: pretty; }
-#line mark { background: var(--green); color: var(--on-green); padding: 0 .18em .04em; margin: 0 -.04em; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-#line i { font-style: normal; color: var(--faint); }
-#line i.past { color: var(--ink); } #line i.now { color: var(--green); }
-
-.reel { display: grid; grid-template-columns: minmax(130px, 34%) minmax(0, 1fr); column-gap: 16px; align-items: center; }
-.reel .label { display: flex; gap: 10px; height: 27px; align-items: center; width: 100%; min-width: 0; font-size: 14px; }
-.reel .label span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reel .label .num { margin-left: auto; flex: none; font-weight: 650; }
-.reel .label:hover { color: var(--green); }
-.reel canvas { height: 17px; width: 100%; display: block; cursor: pointer; border-radius: 3px; }
-.reel.live .label { font-weight: 650; color: var(--green); }
-.lines { grid-column: 1/-1; list-style: none; padding: 4px 0 14px; }
-.lines button { width: 100%; display: grid; grid-template-columns: 5.500ch 1fr; gap: 12px; padding: 7px 10px; border-radius: 8px; color: var(--muted); }
-.lines button:hover { background: var(--off); }
-.lines b { color: var(--ink); font-weight: 650; }
-summary { cursor: pointer; padding: 14px 0 8px; color: var(--muted); }
-.none { font: 400 25px/1.3 var(--serif); max-width: 30ch; color: var(--muted); }
-
-.note { display: flex; flex-wrap: wrap; gap: 20px 8px; align-items: flex-start; }
-.scrap { max-width: 100%; }
-.scrap .bit { display: block; background: var(--green); color: var(--on-green); padding: 7px 15px 10px; font: 400 clamp(1.750rem, 3.300vw, 2.900rem)/1.08 var(--serif); border-radius: 5px; overflow-wrap: anywhere; transition: background .15s, color .15s; }
-.scrap .bit:hover { background: var(--deep); }
-.scrap.live .bit { background: var(--ink); color: var(--paper); }
-.scrap.gone .bit { background: none; color: var(--faint); box-shadow: inset 0 0 0 1.500px var(--line); text-decoration: line-through; text-decoration-thickness: 2px; }
-.scrap div { display: flex; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 5px; max-width: 230px; }
-.scrap div span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scrap div button { flex: none; }
-.foot { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--muted); }
-
-/* One video */
-.back { padding: 6px 0; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
-.back:hover { color: var(--green); }
-.talk { max-width: 74ch; }
-.talk h2 { font: 400 clamp(1.900rem, 3.300vw, 2.600rem)/1.1 var(--serif); letter-spacing: -.01em; }
-.talk .gist { font: 400 clamp(1.450rem, 2.200vw, 1.750rem)/1.28 var(--serif); margin: 12px 0; text-wrap: pretty; }
-.talk .body { color: var(--muted); text-wrap: pretty; margin-bottom: 14px; }
-.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 14px 0 18px; }
-.tabs button { padding: 9px 0; font-weight: 600; color: var(--muted); }
-.tabs button[aria-selected=true] { color: var(--ink); box-shadow: inset 0 -2px var(--green); }
-.good { display: flex; gap: 14px; align-items: center; margin: 18px 0; flex-wrap: wrap; color: var(--muted); }
-.moment { display: grid; grid-template-columns: 6ch 1fr; gap: 14px; width: 100%; padding: 14px 12px; margin: 0 -12px; border-radius: 10px; }
-.moment:hover { background: var(--off); }
-.moment .num { color: var(--green); font-weight: 600; }
-.moment h3 { font-size: 16px; font-weight: 650; }
-.moment p { color: var(--muted); }
-.moment q { display: block; font: italic 400 19px/1.3 var(--serif); color: var(--ink); margin-top: 5px; }
-.moment.live { background: var(--tint); }
-.script p { font-size: 16.500px; line-height: 1.65; margin-bottom: 14px; }
-.script h3 { font-size: 17px; font-weight: 650; margin: 26px 0 6px; }
-.script span { cursor: pointer; border-radius: 3px; }
-.script span:hover { background: var(--off); }
-.script span.now { background: var(--green); color: var(--on-green); box-shadow: 0 0 0 2px var(--green); }
-#echoes { background: var(--off); border-radius: 12px; padding: 14px 18px 8px; margin-top: 16px; }
-#echoes h3 { font-size: 15px; font-weight: 650; }
-#echoes div { padding: 8px 0; }
-#echoes small { display: block; font-size: 13px; color: var(--muted); }
-#toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; background: var(--ink); color: var(--paper); padding: 11px 20px; border-radius: 99px; font-weight: 550; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100vw - 32px); z-index: 9; }
-#toast.show { opacity: 1; }
-@media (max-width: 860px) {
-  header { padding: 10px 16px; gap: 16px; } nav { gap: 16px; } header .mark b { display: none; }
-  .wrap { padding: 14px 16px 48px; } #adder form { padding: 14px 16px; } #jobs { padding: 0 16px; }
-  .two { grid-template-columns: minmax(0, 1fr); gap: 22px; } .stage { position: static; }
-  .vid { grid-template-columns: 104px 1fr; gap: 14px; } .vid img { width: 104px; } .vid .call { grid-column: 2; }
-  .reel { grid-template-columns: minmax(0, 1fr); margin-bottom: 8px; } .reel canvas { height: 22px; }
-  .cut { width: 100%; } .cut button { flex: 1; text-align: center; } .try { height: 60px; }
-}
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .spin { animation-duration: 3s; } }
+@@TOKENS@@
+@@PARTS@@
+@@APP@@
 </style>
 </head>
 <body>
 <header>
-  <span class="mark"><svg width="21" height="23" viewBox="2 2 26 28" aria-hidden="true"><path d="M10 2h8l-8 20H2zM20 10h8l-8 20h-8z" fill="currentColor"/></svg><b>ytmd</b></span>
+  <span class="brand" role="img" aria-label="ytmd">@@LOGO@@</span>
   <nav aria-label="Views">
     <button data-view="library">Library</button><button data-view="say">Say it</button><button data-view="find">Find it</button>
   </nav>
-  <button class="btn" id="add" aria-expanded="false">Add videos</button>
+  <button class="button quiet" id="add" aria-expanded="false">Add videos</button>
 </header>
 <section id="adder" hidden>
   <form id="addForm">
     <input class="field" id="links" aria-label="YouTube links" placeholder="Paste a YouTube video, playlist or channel" autocomplete="off" spellcheck="false">
-    <button class="btn go">Add</button>
+    <button class="button">Add</button>
   </form>
 </section>
 <section id="jobs" aria-live="polite"></section>
 <main class="wrap">
-  <section id="library" class="lib" hidden></section>
+  <section id="library" hidden></section>
   <section id="studio" hidden>
     <div id="asking">
       <label class="ask"><span class="vh" id="qLabel"></span><input id="q" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="400"></label>
@@ -205,7 +40,7 @@ summary { cursor: pointer; padding: 14px 0 8px; color: var(--muted); }
     <button class="back" id="back" hidden><svg width="15" height="13" viewBox="0 0 18 16" aria-hidden="true"><path d="M8 0L0 8l8 8 2-2-4.600-4.600H18V6.600H5.400L10 2z" fill="currentColor"/></svg><span></span></button>
     <div class="two">
       <section class="stage" aria-label="Player">
-        <div class="screen" id="screen"><button id="poster"><span><svg width="15" height="17" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 0l15 9-15 9z" fill="currentColor"/></svg><em style="font-style:normal" id="posterText">Play</em></span></button></div>
+        <div class="screen" id="screen"><button class="start-play" id="poster"><span class="button"><svg width="14" height="16" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 0l15 9-15 9z" fill="currentColor"/></svg><span id="posterText">Play</span></span></button></div>
         <div class="bar">
           <button class="key" id="prev" aria-label="Previous clip"><svg width="16" height="14" viewBox="0 0 18 16" aria-hidden="true"><path d="M0 0h3v16H0zM17 0v16L4 8z" fill="currentColor"/></svg></button>
           <button class="key" id="play" aria-label="Play"></button>
@@ -243,11 +78,15 @@ const tell = async (path, body = {}) => {
     return a.ok
   } catch { toast("ytmd isn't answering. Give it a second, then try again."); return false }
 }
+/* Shown inside Pi Roam: `?in=pi` drops the logo, and `theme` follows Pi's own light or dark. */
+const query = new URLSearchParams(location.search), inPi = query.get("in") === "pi"
+const theme = t => { if (t === "light" || t === "dark") { document.documentElement.dataset.theme = t; paint() } }
 let shelf, view = "library", cut = "line", takes = [], marks = [], at = -1, seed = 1, open = null, talk = null, from = "library"
 
 /* ---------- Playing ---------- */
 const span = t => t.free ? [t.from, Infinity]
   : view === "say" ? [Math.max(0, t.from - 90), t.to + 40]
+  : view === "reel" ? [t.from, t.to]
   : view === "talk" ? [Math.max(0, t.line_from - 150), t.line_to + 300]
   : cut === "word" ? [Math.max(0, t.from - 90), t.to + 160]
   : cut === "line" ? [Math.max(0, t.line_from - 120), t.line_to + 220]
@@ -274,13 +113,15 @@ function show(i) {
 function poster(id) { $("poster").hidden = false; $("poster").style.backgroundImage = `url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)` }
 function who(v, ms, act) {
   const video = shelf.videos[v]
-  $("who").replaceChildren(...(view === "talk" ? [] : [el("b", { textContent: video.title })]), el("span", { textContent: video.channel }), el("span", { className: "num", id: "when", textContent: clock(ms) }), ...(act ? [el("button", { className: "link", textContent: "Open video", onclick: act })] : []))
+  if (!video) return $("who").replaceChildren(el("span", { className: "time", id: "when", textContent: clock(ms) }))
+  $("who").replaceChildren(...(view === "talk" ? [] : [el("b", { textContent: video.title })]), el("span", { textContent: video.channel }), el("span", { className: "time", id: "when", textContent: clock(ms) }), ...(act ? [el("button", { className: "link", textContent: "Open video", onclick: act })] : []))
 }
 function line(t) {
   const box = $("line")
   box.hidden = false
   $("echoes").hidden = view !== "talk" || !$("echoes").childElementCount
-  who(t.v, t.from, view === "talk" ? null : () => openTalk(t.v, t.w))
+  who(t.v, t.from, view === "talk" ? null : () => openTalk(t.v, t.w ?? null, t.w == null ? t.from : null))
+  if (view === "reel") { sung = []; return box.replaceChildren(el("mark", { textContent: t.text })) }
   const words = s => s ? s.split(" ").map(w => el("i", { textContent: w })) : []
   box.replaceChildren(...[...words(t.before), el("mark", { textContent: t.text }), ...words(t.after)].flatMap(p => [p, " "]))
   sung = []; sungAt = -1
@@ -308,20 +149,20 @@ function sing(t) {
 }
 
 /* ---------- Library ---------- */
-const CALL = v => v.verdict === "watch" ? "Watch" : v.verdict === "skim" ? `Skim, ${v.minutes} min` : v.verdict === "skip" ? "Just the good parts" : ""
+const CALL = v => v.verdict === "watch" ? "Watch" : v.verdict === "skim" ? `Skim ${v.minutes} min` : v.verdict === "skip" ? "Skip" : ""
 const ago = at => { const d = Math.floor((Date.now() / 1000 - at) / 86400); return d < 1 ? "today" : d < 2 ? "yesterday" : d < 14 ? `${d} days ago` : new Date(at * 1000).toLocaleDateString("en", { day: "numeric", month: "short" }) }
-const thumb = id => el("img", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy", width: 168, height: 94 })
+const thumb = id => el("img", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy", width: 176, height: 99 })
 function row(v) {
   const x = shelf.videos[v]
   return el("button", { className: "vid", onclick: () => openTalk(v) }, thumb(x.id),
     el("div", {}, el("h3", { textContent: x.title }), x.gist ? el("p", { className: "gist", textContent: x.gist }) : null, el("small", { textContent: `${x.channel} · ${clock(x.ms)}` })),
-    el("span", { className: `call ${x.verdict}`, textContent: CALL(x) }))
+    el("span", { className: `verdict ${x.verdict}`, textContent: CALL(x) }))
 }
 function hello(box) {
-  box.replaceChildren(el("div", { className: "hello" }, el("h1", { textContent: "Skip to the good part." }),
+  box.replaceChildren(el("div", { className: "hello" }, el("h1", {}, "Skip to the ", el("em", { textContent: "good part" }), "."),
     el("p", { textContent: "Add talks from YouTube. ytmd tells you which are worth your time, plays the parts that matter back to back, and finds every time anyone said anything." }),
-    el("button", { className: "btn go", textContent: "Start with three popular talks", onclick: async e => { e.target.disabled = true; if (await tell("add", { text: STARTERS.join(" ") })) poll(); else e.target.disabled = false } }),
-    el("button", { className: "btn", textContent: "Add your own", onclick: () => adder(true) })))
+    el("button", { className: "button", textContent: "Start with three popular talks", onclick: async e => { e.target.disabled = true; if (await tell("add", { text: STARTERS.join(" ") })) poll(); else e.target.disabled = false } }),
+    el("button", { className: "button quiet", textContent: "Add your own", onclick: () => adder(true) })))
 }
 function library() {
   const box = $("library")
@@ -329,11 +170,11 @@ function library() {
   const saved = new Map(shelf.videos.map((v, i) => [v.id, i])), kids = []
   if (shelf.channels.length) {
     const since = Date.now() / 1000 - 14 * 86400, fresh = shelf.uploads.filter(u => u.at > since).slice(0, 12)
-    kids.push(el("div", { className: "row2" }, el("h2", { textContent: "New from your channels" }), el("button", { className: "link", textContent: "Check now", onclick: async () => { if (await tell("refresh")) poll() } })))
+    kids.push(el("div", { className: "head" }, el("h2", { textContent: "New from your channels" }), el("button", { className: "link", textContent: "Check now", onclick: async () => { if (await tell("refresh")) poll() } })))
     if (!fresh.length) kids.push(el("p", { className: "none", textContent: "Nothing new in two weeks." }))
     for (const u of fresh) {
       if (saved.has(u.id)) { kids.push(row(saved.get(u.id))); continue }
-      const b = el("button", { className: "btn", textContent: "Brief it", onclick: async () => { b.disabled = true; if (await tell("write", { id: u.id })) poll(); else b.disabled = false } })
+      const b = el("button", { className: "button quiet", textContent: "Brief it", onclick: async () => { b.disabled = true; if (await tell("write", { id: u.id })) poll(); else b.disabled = false } })
       kids.push(el("div", { className: "new" }, el("div", {}, el("button", { className: "link", textContent: u.title, onclick: () => tell("open", { text: `https://www.youtube.com/watch?v=${u.id}` }) }), el("br"), el("small", { textContent: `${u.channel} · ${ago(u.at)}` })), b))
     }
   }
@@ -342,7 +183,7 @@ function library() {
   const order = shelf.videos.map((_, i) => i).sort((a, b) => shelf.videos[b].saved.localeCompare(shelf.videos[a].saved))
   const fill = () => { const q = filter.value.trim().toLowerCase(); list.replaceChildren(...order.filter(v => !q || `${shelf.videos[v].title} ${shelf.videos[v].channel}`.toLowerCase().includes(q)).map(row)) }
   fill()
-  kids.push(el("div", { className: "row2" }, el("h2", { textContent: "Saved" }), el("small", { textContent: `${count(shelf.videos.length, "video")}, ${count(shelf.words, "word")}` }), filter), list, settings())
+  kids.push(el("div", { className: "head" }, el("h2", { textContent: "Saved" }), el("small", { textContent: `${count(shelf.videos.length, "video")}, ${count(shelf.words, "word")}` }), filter), list, settings())
   box.replaceChildren(...kids)
 }
 function settings() {
@@ -377,7 +218,7 @@ function wall() {
 }
 function strip(v) {
   const video = shelf.videos[v], n = marks[v].length
-  const label = el("button", { className: "label", title: `${video.title} (${video.channel})` }, el("span", { textContent: video.title }), n ? el("span", { className: "num", textContent: n }) : null)
+  const label = el("button", { className: "label", title: `${video.title} (${video.channel})` }, el("span", { textContent: video.title }), n ? el("span", { className: "time", textContent: n }) : null)
   const canvas = el("canvas"), box = el("div", { className: "reel" }, label, canvas)
   canvas.setAttribute("aria-hidden", "true")
   box.dataset.v = v
@@ -406,14 +247,16 @@ function lines(v) {
   takes.forEach((t, i) => {
     if (t.v !== v) return
     const said = el("span", {}, t.before ? t.before + " " : "", el("b", { textContent: t.text }), t.after ? " " + t.after : "")
-    list.append(el("li", {}, el("button", { onclick: () => decks.go(i) }, el("span", { className: "num", textContent: clock(t.from) }), said)))
+    const b = el("button", { onclick: () => decks.go(i) }, el("span", { className: "time", textContent: clock(t.from) }), said)
+    b.dataset.take = i
+    list.append(el("li", {}, b))
   })
   return list
 }
 function paint() {
   if (!rows.size) return
   const probe = el("i", { style: "display:none" }); document.body.append(probe)
-  const [tape, off, green, ink] = ["--tape", "--off", "--green", "--ink"].map(n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color })
+  const [tape, off, green, ink] = ["--line-strong", "--line", "--green", "--ink"].map(n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color })
   probe.remove()
   const live = view === "find" ? takes[at] : null
   for (const [v, c] of rows) {
@@ -436,13 +279,13 @@ function note() {
   if (!text) return side.replaceChildren(el("p", { className: "none", textContent: "Type any sentence. You'll hear it in clips of people in your library really saying it." }))
   const box = el("div", { className: "note" })
   takes.forEach((t, i) => {
-    if (t.missing) return box.append(el("div", { className: "scrap gone" }, el("span", { className: "bit", textContent: t.text }), el("div", {}, el("span", { textContent: "nobody says this" }))))
+    if (t.missing) return box.append(el("div", { className: "scrap" }, el("span", { className: "bit gone", textContent: t.text }), el("small", {}, el("span", { textContent: "nobody says this" }))))
     const s = el("div", { className: `scrap${i === at ? " live" : ""}` }, el("button", { className: "bit", textContent: t.text, onclick: () => decks.go(i) }),
-      el("div", {}, el("span", { textContent: shelf.videos[t.v].title, title: shelf.videos[t.v].title }), el("button", { className: "link", textContent: "Swap", ariaLabel: `Another voice for ${t.text}`, onclick: () => swap(i) })))
+      el("small", {}, el("span", { textContent: shelf.videos[t.v].title, title: shelf.videos[t.v].title }), el("button", { className: "link", textContent: "Swap", ariaLabel: `Another voice for ${t.text}`, onclick: () => swap(i) })))
     s.dataset.take = i
     box.append(s)
   })
-  side.replaceChildren(box, el("div", { className: "foot" }, el("button", { className: "btn", textContent: "All different voices", onclick: () => { seed++; ask(true) } }), el("span", { textContent: "Cut from real talks. They never said it like this." })))
+  side.replaceChildren(box, el("div", { className: "foot" }, el("button", { className: "button quiet", textContent: "All different voices", onclick: () => { seed++; ask(true) } }), el("span", { textContent: "Cut from real talks. They never said it like this." })))
 }
 /* Another take of one piece, by someone else if there is one. */
 async function swap(i) {
@@ -456,6 +299,29 @@ async function swap(i) {
   decks.go(i)
 }
 
+/* ---------- A reel: clips someone put together, such as an agent in Pi Roam ---------- */
+function reel() {
+  rows.clear()
+  const kids = []
+  let last = null
+  takes.forEach((t, i) => {
+    const video = shelf.videos[t.v]
+    if (t.id !== last) kids.push(el("h3", { textContent: video?.title ?? "A video outside your library" }))
+    last = t.id
+    const b = el("button", { className: "moment", onclick: () => decks.go(i) }, el("span", { className: "time", textContent: clock(t.from) }), el("q", { textContent: t.text }))
+    b.dataset.take = i
+    kids.push(b)
+  })
+  $("side").replaceChildren(...(kids.length ? kids : [el("p", { className: "none", textContent: "This reel is empty." })]))
+}
+function openReel(packed) {
+  view = "reel"; frame()
+  takes = unpackClips(packed).filter(t => !t.missing).map(t => ({ ...t, v: shelf.videos.findIndex(x => x.id === t.id), before: "", after: "" }))
+  at = -1
+  reel(); controls()
+  if (takes.length) { show(0); $("posterText").textContent = takes.length > 1 ? `Play all ${takes.length}` : "Play" } else $("poster").hidden = true
+}
+
 /* ---------- One video ---------- */
 async function openTalk(v, w = null, ms = null) {
   if (view !== "talk") from = view
@@ -464,7 +330,7 @@ async function openTalk(v, w = null, ms = null) {
   view = "talk"; talk = { v, kept, tab: "" }; takes = []; at = -1
   rows.clear(); frame()
   const x = shelf.videos[v]
-  $("back").querySelector("span").textContent = { library: "Library", find: "Back to results", say: "Back to your sentence" }[from]
+  $("back").querySelector("span").textContent = { library: "Library", find: "Back to results", say: "Back to your sentence", reel: "Back to the reel" }[from]
   $("line").hidden = true; $("echoes").hidden = true; $("echoes").replaceChildren()
   who(v, ms ?? 0); poster(x.id); $("posterText").textContent = "Play"
   scrollTo(0, 0)
@@ -488,17 +354,17 @@ function tab(id) {
 }
 function briefTab(x) {
   if (!talk.page) {
-    const b = el("button", { className: "btn go", textContent: "Write a brief", onclick: async () => { b.disabled = true; if (await tell("write", { id: x.id })) poll(); else b.disabled = false } })
-    return talk.body.replaceChildren(el("p", { className: "none", textContent: shelf.writers.length ? "No brief yet. It takes about half a minute." : "Briefs need Claude Code or Codex on this Mac, signed in." }), el("div", { className: "good" }, shelf.writers.length ? b : null))
+    const b = el("button", { className: "button", textContent: "Write a brief", onclick: async () => { b.disabled = true; if (await tell("write", { id: x.id })) poll(); else b.disabled = false } })
+    return talk.body.replaceChildren(el("p", { className: "none", textContent: shelf.writers.length ? "No brief yet. It takes about half a minute." : "Briefs need Claude Code or Codex on this Mac, signed in." }), el("div", { className: "actions" }, shelf.writers.length ? b : null))
   }
   const { brief, takes: parts } = talk.page, ok = brief.points.filter(p => p.verified).length
   const start = brief.startAt != null && brief.verdict !== "skip" ? el("button", { className: "link", textContent: `Start at ${clock(brief.startAt * 1000)}`, title: brief.startReason, onclick: () => jumpTo(brief.startAt * 1000) }) : null
   talk.body.replaceChildren(
-    el("div", { className: "good" }, el("span", { className: `call ${x.verdict}`, textContent: { watch: "Worth watching in full", skim: `Worth ${x.minutes} minutes`, skip: "Skip it, the good parts are enough" }[x.verdict] ?? "" }), start),
+    el("div", { className: "actions" }, el("span", { className: `verdict ${x.verdict}`, textContent: CALL(x) }), el("span", { textContent: { watch: "Worth it in full.", skim: "One stretch is worth it.", skip: "The good parts cover it." }[x.verdict] ?? "" }), start),
     el("p", { className: "gist", textContent: brief.gist }), el("p", { className: "body", textContent: brief.summary }),
-    parts.length ? el("div", { className: "good" }, el("button", { className: "btn go", id: "goodBtn", onclick: () => { decks.wanted && !decks.deck.clip?.free ? decks.stop() : decks.go(at >= 0 && decks.deck.clip === takes[at] ? at : 0) } }), el("span", { textContent: `${clock(parts.reduce((n, t) => n + span(t)[1] - span(t)[0], 0))} of ${clock(x.ms)}` })) : null,
-    ...brief.points.map((p, i) => { const b = el("button", { className: "moment", onclick: () => decks.go(i) }, el("span", { className: "num", textContent: clock(p.seconds * 1000) }), el("div", {}, el("h3", { textContent: p.title }), el("p", { textContent: p.detail }), p.verified && p.quote ? el("q", { textContent: p.quote }) : null)); b.dataset.take = i; return b }),
-    ...(brief.caveats.length ? [el("h3", { textContent: "Keep in mind", style: "font-weight:650;margin:22px 0 4px" }), ...brief.caveats.map(c => el("p", { className: "body", style: "margin-bottom:4px", textContent: c }))] : []),
+    parts.length ? el("div", { className: "actions" }, el("button", { className: "button", id: "goodBtn", onclick: () => { decks.wanted && !decks.deck.clip?.free ? decks.stop() : decks.go(at >= 0 && decks.deck.clip === takes[at] ? at : 0) } }), el("span", { textContent: `${clock(parts.reduce((n, t) => n + span(t)[1] - span(t)[0], 0))} of ${clock(x.ms)}` })) : null,
+    ...brief.points.map((p, i) => { const b = el("button", { className: "moment", onclick: () => decks.go(i) }, el("span", { className: "time", textContent: clock(p.seconds * 1000) }), el("div", {}, el("h3", { textContent: p.title }), el("p", { textContent: p.detail }), p.verified && p.quote ? el("q", { textContent: p.quote }) : null)); b.dataset.take = i; return b }),
+    ...(brief.caveats.length ? [el("div", { className: "mind" }, el("h3", { textContent: "Keep in mind" }), ...brief.caveats.map(c => el("p", { className: "body", textContent: c })))] : []),
     el("div", { className: "foot" }, el("span", { textContent: `${brief.audience} Written by ${brief.agent}; ${ok} of ${brief.points.length} quotes match the captions word for word.` })),
     tools(x))
   good()
@@ -576,7 +442,7 @@ function fit() { // long sentences shrink to fit; below a readable size they scr
   const full = parseFloat(getComputedStyle(q).fontSize)
   if (q.scrollWidth > q.clientWidth) q.style.fontSize = Math.max(26, full * q.clientWidth / q.scrollWidth * .98) + "px"
 }
-const draw = () => view === "find" ? wall() : note()
+const draw = () => view === "find" ? wall() : view === "reel" ? reel() : note()
 let pending = null, timer = 0
 async function ask(playIt) {
   const q = $("q").value.trim()
@@ -615,7 +481,8 @@ function controls() {
 function frame() {
   $("library").hidden = view !== "library"
   $("studio").hidden = view === "library"
-  $("asking").hidden = view === "talk"
+  $("asking").hidden = view === "talk" || view === "reel"
+  document.querySelector("header").hidden = inPi && (view === "reel" || from === "reel" && view === "talk")
   $("back").hidden = view !== "talk"
   document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === (view === "talk" ? from : view) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"))
 }
@@ -694,6 +561,10 @@ addEventListener("resize", () => { if (view !== "library") fit(); paint() })
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint)
 /* Coming back to the window picks up anything saved elsewhere, and looks at the channels every few hours. */
 addEventListener("focus", () => { if (shelf && view === "library") reload().catch(() => {}) })
+if (inPi) document.querySelector(".brand").hidden = true
+theme(query.get("theme"))
+addEventListener("message", e => { if (inPi && e.source === parent) theme(e.data?.ytmdTheme) })
+if (inPi && parent !== window) parent.postMessage({ ytmd: "ready" }, "*")
 ;(async () => {
   for (let n = 0; ; n++) { // the window can open a moment before the server does
     try { shelf = await get("library"); break } catch { if (n > 20) return toast("ytmd couldn't read your library. Quit and open it again.") }
@@ -702,7 +573,8 @@ addEventListener("focus", () => { if (shelf && view === "library") reload().catc
   marks = shelf.videos.map(() => [])
   let m = null
   try { m = decodeURIComponent(location.hash).match(/^#(find|say)=(.*)$/s) } catch {}
-  m ? go(m[1], m[2]) : go("library")
+  const packed = location.hash.match(/^#reel=(.*)$/s)
+  packed ? openReel(packed[1]) : m ? go(m[1], m[2]) : go("library")
   const stale = shelf.channels.length && Date.now() / 1000 - shelf.checked > 4 * 3600
   if (stale) await tell("refresh")
   poll()

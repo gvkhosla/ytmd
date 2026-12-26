@@ -13,27 +13,29 @@ const HELP: str = """
       --port N                       another port (default 4747)
       --home DIR                     another library folder (default $$YTMD_DIR, or ~/ytmd)
       --also DIR                     read one more library folder; repeat for more
+      --frame ORIGINS                pages that may show ytmd in a frame, such as "http://localhost:*"
 
     In a search, * is any word and | is or. "Quotes" match exactly.
 
     """
 
-struct Args { verb: str, rest: Vec<str>, port: u16, home: str, more: Vec<str>, owned: bool }
+struct Args { verb: str, rest: Vec<str>, port: u16, home: str, more: Vec<str>, owned: bool, framers: str }
 
 struct BadArgs { why: str }
 
 priv fn parse_args(args: Vec<str>, home: str) -> Args fails { BadArgs } {
-    let out = Args { verb: "window", rest: [], port: 4747, home: home.clone(), more: [], owned: false }
+    let out = Args { verb: "window", rest: [], port: 4747, home: home.clone(), more: [], owned: false, framers: "" }
     let i: u64 = 0
     let named = false
     let verbs: Vec<str> = ["serve", "add", "brief", "find", "say", "job"]
     while i < args.len() {
         let a = args[i].clone()
-        if a == "--port" || a == "--home" || a == "--also" {
+        if a == "--port" || a == "--home" || a == "--also" || a == "--frame" {
             i += 1
             if i == args.len() { fail BadArgs { why: "$a needs a value" } }
             match a {
                 "--home" => out.home = args[i].clone()
+                "--frame" => out.framers = args[i].clone()
                 "--also" => out.more.push(args[i].clone())
                 _ => {
                     let port = std.num.parse_u64(args[i]) ?? 0
@@ -41,7 +43,7 @@ priv fn parse_args(args: Vec<str>, home: str) -> Args fails { BadArgs } {
                     out.port = port.to_u16()
                 }
             }
-        } else if a == "--window" { out.owned = true }
+        } else if a == "--window" || a == "--owned" { out.owned = true }
         else if a == "-h" || a == "--help" || a == "help" { out.verb = "help" }
         // Finder adds arguments of its own to apps it starts.
         else if a.starts_with("-psn") { () }
@@ -168,7 +170,7 @@ pub fn main() -> u8 {
                 provide { Cocoa } { run_window(me, args, port)? }
                 return 0
             }
-            let desk = Desk.open(home, args.more, me, writers())?
+            let desk = Desk.open(home, args.more, me, args.framers, writers())?
             if !args.owned { std.sys.Stdio.eprintln("http://localhost:$port") }
             let owned = args.owned
             provide { Studio.App(move desk), Family } {

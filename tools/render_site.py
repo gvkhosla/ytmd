@@ -20,7 +20,7 @@ BETA = 'https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.1'
 # Three clips from talks in the library below, packed the way the app's Copy link does; see blood/web/decks.js.
 SENTENCE = 'YS9In813jJ0.17ady.ua.this%20meeting%2C~We7BZVKbCVw.299e6.qt.could%20have%20been%2E~87Pm0SGTtN8.1g8sl.rt.an%20email%2E'
 REPO = 'https://github.com/gvkhosla/ytmd'
-ASSET_V = '2.0'
+ASSET_V = '2.1'
 AGENT_PROMPT = ('Install ytmd using https://gvkhosla.github.io/ytmd/llms.txt. Read the instructions and installer first. '
                 'Check dependencies, ask before making system changes, and install the CLI and skill for my agent. '
                 'Verify with ytmd doctor.')
@@ -309,6 +309,18 @@ def render_brief(v, prev, nxt, lib):
     return '\n'.join(out)
 
 
+def render_say():
+    page = head('Said with ytmd', 'A sentence cut together from clips of real talks.', BASE + 'say/', '../',
+                extra=f'\n  <meta name="robots" content="noindex">\n  <link rel="stylesheet" href="../say.css?v={ASSET_V}">'
+                      f'\n  <script src="../say.js?v={ASSET_V}" defer></script>')
+    return page + '''  <main id="main" class="wrap">
+    <h1 class="vh">A sentence said with ytmd</h1>
+    <div class="sayit"></div>
+    <p class="actions"><a class="button" href="../">Make your own with ytmd</a></p>
+  </main>
+''' + foot('../')
+
+
 def order(lib, videos):
     """Featured first, then group order, matching the home page."""
     featured = [v for v in videos if v.get('featured')]
@@ -318,7 +330,7 @@ def order(lib, videos):
 
 def render_all():
     lib, videos = load()
-    pages = {SITE / 'index.html': render_index(lib, videos)}
+    pages = {SITE / 'index.html': render_index(lib, videos), SITE / 'say' / 'index.html': render_say()}
     ordered = order(lib, videos)
     for i, v in enumerate(ordered):
         pages[SITE / 'v' / v['id'] / 'index.html'] = render_brief(v, ordered[i - 1], ordered[(i + 1) % len(ordered)], lib)

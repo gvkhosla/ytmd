@@ -141,9 +141,11 @@ class Decks {
     if (this.wanted) return this.stop()
     const d = this.deck, clips = this.ui.clips(), at = this.ui.at(), clip = clips[at]
     if (d.clip && (d.clip.free || (d.clip === clip && this.now() < this.ui.span(clip)[1] - 50))) {
+      this.want(true)
+      if (!d.clip.free) this.ui.show(at)
       d.loud = true; d.primed = false
       d.player.unMute(); d.player.playVideo()
-      this.watch(); this.want(true)
+      this.watch()
     } else if (this.over) { this.over = false; const n = this.follow(-1, 1); if (n >= 0) this.go(n) }
     else if (clip) this.go(at)
   }
@@ -159,10 +161,10 @@ const packClips = (clips, span) => clips.map(c => {
   const [a, b] = span(c)
   return `${c.id}.${Math.round(a).toString(36)}.${Math.round(b - a).toString(36)}.${text}`
 }).join("~")
-const unpackClips = hash => hash.slice(0, 8000).split("~").slice(0, 60).map(part => {
+const unpackClips = hash => hash.slice(0, 40000).split("~").slice(0, 60).map(part => {
   const [id, a, n, ...rest] = part.split(".")
   let text = ""
-  try { text = decodeURIComponent(rest.join(".")).slice(0, 200) } catch { return null }
+  try { text = decodeURIComponent(rest.join(".")).slice(0, 600) } catch { return null }
   if (!text) return null
   if (!id) return { missing: true, text }
   const from = parseInt(a, 36), long = parseInt(n, 36)
@@ -174,16 +176,16 @@ document.querySelectorAll(".sayit").forEach(root => {
   let clips = [], at = -1
   const span = c => [c.from, c.to]
   const note = el("div", { className: "note" }), status = el("p", { className: "say-status", role: "status" })
-  const button = el("button", { className: "say-play", type: "button" })
+  const button = el("button", { className: "start-play", type: "button" })
   const screen = el("div", { className: "screen" }, button)
   root.append(screen, el("div", {}, note, status))
   const decks = new Decks(screen, {
     clips: () => clips, at: () => at, span, sing() {},
     show(i) { at = i; note.querySelectorAll(".live").forEach(n => n.classList.remove("live")); note.children[i]?.classList.add("live") },
-    state(on) { button.classList.toggle("on", on); label(on) },
+    state(on) { label(on) },
     trouble(text) { status.textContent = text },
   })
-  const label = on => { button.innerHTML = on ? `<span class="vh">Pause</span>` : `<span>${PLAY}${decks.over ? "Again" : "Play"}</span>` }
+  const label = on => { button.innerHTML = on ? `<span class="vh">Pause</span>` : `<span class="button">${PLAY}${decks.over ? "Again" : "Play"}</span>` }
   button.onclick = () => { status.textContent = ""; decks.toggle() }
   const read = () => {
     decks.stop(); decks.over = false

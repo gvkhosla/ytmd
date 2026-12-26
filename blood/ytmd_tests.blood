@@ -106,7 +106,7 @@ test "any sentence is fully covered" (seed: u64, mut random: std.Tape) {
 }
 
 test "the server answers localhost only and survives bad input" {
-    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Process.Test, Studio.App(Desk { home: Home { dir: "/y" }, more: [], me: "ytmd", writers: [], stamp: 0, lib: shelf() }) } {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Process.Test, Studio.App(Desk { home: Home { dir: "/y" }, more: [], me: "ytmd", framers: "", writers: [], stamp: 0, lib: shelf() }) } {
         assert http.call(.Get, "/api/find?q=taste", "Host: evil.example").status == 403
         assert http.call(.Get, "/api/find?q=taste", "Host: localhost:4747").status == 200
         assert http.call(.Get, "/api/script?n=99999999999999999999999", "Host: localhost").status == 200
@@ -187,10 +187,19 @@ test "writers get no tools" {
 }
 
 test "changes need ytmd's own header" {
-    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Process.Test, Studio.App(Desk { home: Home { dir: "/y" }, more: [], me: "ytmd", writers: [], stamp: 0, lib: shelf() }) } {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Process.Test, Studio.App(Desk { home: Home { dir: "/y" }, more: [], me: "ytmd", framers: "", writers: [], stamp: 0, lib: shelf() }) } {
         assert http.call(.Post, "/api/remove", "Host: localhost", "{\"id\":\"aircAruvnKk\"}").status == 403
         assert http.call(.Post, "/api/open", "Host: localhost\r\nx-ytmd: 1", "{\"text\":\"file:///etc/passwd\"}").status == 400
         assert http.call(.Post, "/api/add", "Host: localhost\r\nx-ytmd: 1", "{\"text\":\"https://evil.com\"}").status == 400
         assert http.call(.Post, "/api/settings", "Host: localhost\r\nx-ytmd: 1", "nope").status == 400
+    }
+}
+
+test "no other site may frame the app unless it's named" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Process.Test, Studio.App(Desk { home: Home { dir: "/y" }, more: [], me: "ytmd", framers: "", writers: [], stamp: 0, lib: shelf() }) } {
+        assert http.call(.Get, "/", "Host: localhost").headers.contains("frame-ancestors 'none'")
+    }
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, std.sys.Process.Test, Studio.App(Desk { home: Home { dir: "/y" }, more: [], me: "ytmd", framers: "http://localhost:*", writers: [], stamp: 0, lib: shelf() }) } {
+        assert http.call(.Get, "/", "Host: localhost").headers.contains("frame-ancestors http://localhost:*")
     }
 }

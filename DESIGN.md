@@ -75,3 +75,9 @@ without JavaScript.
 - **Do** keep quotes exact, and label what is the model's reading or ours.
 - **Don't** add a second solid button, marketing panels, or colour beyond the verdicts.
 - **Don't** filter or invert screenshots for dark mode. Use the dark capture.
+
+## One source
+
+The values live in `blood/web/tokens.css` and the shared parts in `blood/web/parts.css`. `blood/tools/embed.sh` writes both
+into the app and into `site/style.css`; change them there, never in a copy. Sizes, weights (400 to read, 500 to press, 600 to
+name) and corners (4px for words, 12px for panels, pills for controls) come from tokens only.
