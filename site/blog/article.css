@@ -1,0 +1,23 @@
+.reading-page { padding-bottom: 56px; }
+.article-body { padding-block: 32px 16px; font-size: var(--text-b); line-height: 1.75; overflow-wrap: break-word; }
+.article-body > header { padding-bottom: 32px; margin-bottom: 32px; border-bottom: 1px solid var(--line); }
+.article-body h1 { font: 400 var(--serif-l)/1.05 var(--serif); letter-spacing: -.005em; text-wrap: pretty; }
+.article-deck { margin-top: 18px; font-size: var(--text-l); line-height: 1.55; color: var(--muted); }
+.article-meta { margin-top: 16px; font-size: var(--text-m); color: var(--faint); }
+.article-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-top: 24px; border: 0; border-radius: var(--radius); background: var(--stage); }
+.article-body h2 { margin-top: 44px; font: 400 var(--serif-m)/1.2 var(--serif); }
+.article-body > p + p, .article-body h2 + p, .article-body li + li, .article-body li + p, .article-body section > p { margin-top: 14px; }
+.article-body ol, .article-body ul { margin-block: 16px; padding-left: 26px; }
+.article-body li::marker { color: var(--green); }
+.article-conclusion { margin-top: 28px !important; font: italic 400 var(--serif-m)/1.3 var(--serif); }
+.article-source { margin-top: 44px; padding: 28px; border-radius: var(--radius); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.article-source h2 { margin-top: 0; }
+.article-prompt { margin-top: 14px; padding: 18px 20px; border-radius: var(--radius); background: var(--tint); font: 400 var(--text-s)/1.7 var(--mono); overflow-wrap: anywhere; }
+.article-cta { margin-top: 24px; }
+.citation { display: inline-flex; align-items: center; padding-inline: 6px; border-radius: var(--radius-s); background: var(--tint); color: var(--green); font: 500 var(--text-s)/1.6 var(--mono); font-variant-numeric: tabular-nums; text-decoration: none; }
+.citation:hover { background: var(--green); color: var(--on-green); }
+.coverage { font-size: var(--text-s); color: var(--faint); }
+@media (max-width: 720px) {
+  .article-body { padding-block: 20px 8px; }
+  .article-source { padding: 20px; }
+}

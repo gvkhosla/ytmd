@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fafafa">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
   <meta name="color-scheme" content="light dark">
-  <script src="../../theme.js?v=1.0"></script>
+  <script src="../../theme.js?v=2.2"></script>
   <title>Don't add AI to your company. Redesign it around AI. — ytmd</title>
   <meta name="description" content="Michael Dell's approach to AI transformation, specification-driven development, and a practical exercise for founders.">
   <link rel="canonical" href="https://gvkhosla.github.io/ytmd/blog/michael-dell-ai-native-company/">
@@ -17,21 +18,20 @@
   <meta name="twitter:title" content="Don't add AI to your company. Redesign it around AI.">
   <meta name="twitter:description" content="Michael Dell's approach to AI transformation, and a practical exercise for founders.">
   <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
-  <link rel="stylesheet" href="../../style.css?v=2.1">
-  <link rel="stylesheet" href="../article.css?v=3">
+  <link rel="stylesheet" href="../../style.css?v=2.2">
+  <link rel="stylesheet" href="../article.css?v=2.2">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header wrap">
     <a class="brand" href="../../" aria-label="Homepage"><img class="brand-light" src="../../assets/wordmark.svg" width="92" height="28" alt=""><img class="brand-dark" src="../../assets/wordmark-dark.svg" width="92" height="28" alt=""></a>
     <nav class="site-nav" aria-label="Site">
+      <a class="nav-optional" href="../../#say">Say it</a>
       <a class="nav-optional" href="../../#library">Briefs</a>
+      <a class="nav-optional" href="../../#agents">For agents</a>
       <a href="https://github.com/gvkhosla/ytmd">GitHub</a>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/>
-          <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/></g>
-        </svg>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.8 13.2A9 9 0 0 1 10.8 3.2a9 9 0 1 0 10 10Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
       </button>
     </nav>
   </header>
@@ -87,6 +87,15 @@
       </section>
     </article>
   </main>
-  <footer class="site-footer wrap"><nav aria-label="Documentation"><a href="../../llms.txt">Agent guide</a><a href="https://github.com/gvkhosla/ytmd">GitHub</a></nav><a href="../../">ytmd · MIT</a></footer>
+  <footer class="site-footer wrap">
+    <nav aria-label="More about ytmd">
+      <a href="https://github.com/gvkhosla/ytmd/releases/latest">Download</a>
+      <a href="https://github.com/gvkhosla/ytmd/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="../../llms.txt">Agent guide</a>
+      <a href="../../blog/michael-dell-ai-native-company/">Blog</a>
+      <a href="https://github.com/gvkhosla/ytmd">Source</a>
+    </nav>
+    <p>Free and open source · MIT</p>
+  </footer>
 </body>
 </html>

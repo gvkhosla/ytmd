@@ -1,6 +1,6 @@
 ---
 name: ytmd
-description: Know what's worth watching. Checked briefs, editorial calm.
+description: Skip to the good part. Checked briefs, editorial calm.
 colors:
   paper: "#f7f5f0"
   card: "#fffdf9"
@@ -12,22 +12,25 @@ colors:
   tint: "#e6ede7"
   line: "rgb(28 27 25 / 10%)"
   skim: "#8a5a12"
+  stage: "#0d0c0b"
   dark-paper: "#141312"
   dark-card: "#1c1b19"
   dark-ink: "#f2efe9"
   dark-muted: "#b5afa6"
   dark-green: "#8fc29e"
+  dark-on-green: "#0f2116"
   dark-skim: "#e0b26a"
 typography:
   display: { fontFamily: "'Instrument Serif', serif", fontSize: "clamp(3rem, 7.4vw, 5.75rem)", fontWeight: 400, lineHeight: 1 }
   section: { fontFamily: "'Instrument Serif', serif", fontSize: "clamp(2.25rem, 4.4vw, 3rem)", fontWeight: 400 }
-  body: { fontFamily: "InterVariable, system-ui, sans-serif", fontSize: "16px", lineHeight: 1.65 }
-  card-title: { fontFamily: "InterVariable, system-ui, sans-serif", fontSize: "17px", fontWeight: 600 }
-  label: { fontFamily: "ui-monospace, SFMono-Regular, monospace", fontSize: "12px", letterSpacing: "0.08em", textTransform: uppercase }
+  speech: { fontFamily: "'Instrument Serif', serif", fontSize: "1.75rem", fontWeight: 400 }
+  body: { fontFamily: "InterVariable, system-ui, sans-serif", fontSize: "1rem", lineHeight: 1.65 }
+  control: { fontFamily: "InterVariable, system-ui, sans-serif", fontSize: ".9375rem", fontWeight: 600 }
+  label: { fontFamily: "ui-monospace, SFMono-Regular, monospace", fontSize: ".75rem", letterSpacing: ".06em", textTransform: uppercase }
 rounded:
+  word: "4px"
   card: "12px"
   pill: "999px"
-  screenshot: "min(1.2vw, 14px)"
 ---
 
 # Design System: ytmd

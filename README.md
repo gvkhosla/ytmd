@@ -9,7 +9,7 @@ ytmd tells you which YouTube talks are worth watching, plays the parts that matt
 - **Find it.** Type a word and see every time it was said across your library. Press play for a supercut.
 - **Follow channels.** New uploads from up to 12 channels, each with a verdict and a one-line gist.
 
-**[Download the 1.0 beta for Mac](https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.1)** · [Website and 30 example briefs](https://gvkhosla.github.io/ytmd/) · [Source and build](blood/README.md)
+**[Download the 1.0 beta for Mac](https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.2)** · [Website and 30 example briefs](https://gvkhosla.github.io/ytmd/) · [Source and build](blood/README.md)
 
 **Requirements:** macOS 15+ on Apple silicon. Briefs use your own Claude Code, Codex or Pi, signed in with their own login; everything else works without one. yt-dlp is bundled. Videos need captions, and playing them needs a connection: ytmd never downloads audio or video.
 

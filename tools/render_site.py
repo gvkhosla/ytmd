@@ -16,11 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / 'site'
 BASE = 'https://gvkhosla.github.io/ytmd/'
 DOWNLOAD = 'https://github.com/gvkhosla/ytmd/releases/latest'
-BETA = 'https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.1'
+BETA = 'https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.2'
 # Three clips from talks in the library below, packed the way the app's Copy link does; see blood/web/decks.js.
 SENTENCE = 'YS9In813jJ0.17ady.ua.this%20meeting%2C~We7BZVKbCVw.299e6.qt.could%20have%20been%2E~87Pm0SGTtN8.1g8sl.rt.an%20email%2E'
 REPO = 'https://github.com/gvkhosla/ytmd'
-ASSET_V = '2.1'
+ASSET_V = '2.2'
 AGENT_PROMPT = ('Install ytmd using https://gvkhosla.github.io/ytmd/llms.txt. Read the instructions and installer first. '
                 'Check dependencies, ask before making system changes, and install the CLI and skill for my agent. '
                 'Verify with ytmd doctor.')
@@ -251,7 +251,7 @@ def render_brief(v, prev, nxt, lib):
     </header>
     <a class="player" href="{watch_url(vid, start or None)}" aria-label="Watch on YouTube{f' from {clock(start)}' if start else ''}">
       <img src="{root}assets/videos/{e(vid)}.jpg" width="768" height="432" alt="">
-      <span class="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>{'Watch from ' + clock(start) if start else 'Watch on YouTube'}</span>
+      <span class="play button"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.3-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5Z"/></svg>{'Watch from ' + clock(start) if start else 'Watch on YouTube'}</span>
     </a>
     <p class="verdict-row"><span class="verdict {brief["verdict"]}">{e(verdict_label(brief))}</span></p>
     <p class="gist-line">{e(brief["gist"])}</p>

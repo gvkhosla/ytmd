@@ -91,7 +91,7 @@ class LandingPage(unittest.TestCase):
         main = self.doc.text["main"]
         self.assertEqual(sum(tag == "h1" for tag, _ in self.doc.elements), 1)
         self.assertIn("good part", self.doc.text["hero-title"])
-        self.assertIn("https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.1", [a.get("href") for tag, a in self.doc.elements if tag == "a"])
+        self.assertIn("https://github.com/gvkhosla/ytmd/releases/tag/v1.0.0-beta.2", [a.get("href") for tag, a in self.doc.elements if tag == "a"])
         hrefs = [a.get("href") for tag, a in self.doc.elements if tag == "a"]
         self.assertIn("https://github.com/gvkhosla/ytmd/releases/latest", hrefs)
         self.assertIn("Not notarized", main)
@@ -111,6 +111,15 @@ class LandingPage(unittest.TestCase):
         self.assertTrue((SITE / demo["data-poster"]).exists())
         self.assertNotIn("youtube.com/iframe_api\"", (SITE / "index.html").read_text(), "The player loads only when asked")
         self.assertIn("noindex", (SITE / "say/index.html").read_text())
+
+    def test_every_stylesheet_uses_the_shared_tokens(self):
+        tokens = (ROOT / "blood/web/tokens.css").read_text()
+        self.assertIn(tokens, (SITE / "style.css").read_text(), "Run blood/tools/embed.sh")
+        for path in ("site/style.css", "site/blog/article.css", "site/say.css", "blood/web/app.css"):
+            own = (ROOT / path).read_text().split("/* tokens end */")[-1]
+            self.assertGreater(len(own), 200, f"{path} is empty")
+            strays = re.findall(r"font-size: [\d.]+(?:rem|px)|font: [^;]* [\d.]+(?:rem|px)/|font-weight: (?!400|500|600|100 900)\d+|border-radius: [1-9][\d.]*(?:rem|px)|#[0-9a-fA-F]{6}\b", own)
+            self.assertEqual(strays, [], path)
 
     def test_old_mac_page_redirects_home(self):
         text = (SITE / "mac/index.html").read_text()

@@ -1,6 +1,6 @@
 # Changelog
 
-## ytmd 1.0.0-beta.2 — unreleased
+## ytmd 1.0.0-beta.2 — 2026-12-26
 
 - **One look everywhere.** The app, shared links and the website take their colours, type, weights and corners from one file, `blood/web/tokens.css`, and share their buttons, player, verdicts and times. The app now uses Inter and ytmd's own logo.
 - Verdicts read the same in the app as on the site: Watch, Skim, Skip.

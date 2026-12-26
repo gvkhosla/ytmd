@@ -1,6 +1,6 @@
 Package {
     name: "ytmd"
-    version: "1.0.0"
+    version: "1.0.0-beta.2"
     entry: "ytmd.main"
     toolchain: "0.0.23"
     deps: [
